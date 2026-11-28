@@ -59,7 +59,7 @@ The mission nodes act in milliseconds and Gemini takes seconds, so Gemini never 
 
 Retired with the arms-up mission: `candidate`, `locked`, `blocked`, `lost`, `reacquired`. A sender that still posts one gets HTTP 422 and is told what replaced it.
 
-Two rules that the keyword detector depends on: Pupper never says "saved me" in any line (its own voice reaches its own microphones; a desk check reads every line for it), and the comfort steps are done once, whether Gemini heard the phrase itself first or the `saved` event came first.
+Two rules that the keyword detector depends on: Pupper never says "found me" in any line (the survivor's phrase is "You found me, Pupper!" since 2026-11-28, "You saved me, Pupper!" before; its own voice reaches its own microphones, and a desk check reads every line for it), and the comfort steps are done once, whether Gemini heard the phrase itself first or the `saved` event came first.
 
 ## How a line gets said
 

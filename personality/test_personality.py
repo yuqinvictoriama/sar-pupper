@@ -66,7 +66,7 @@ HEADINGS = ["Who you are", "How you talk", "On duty and off duty", "Your reflexe
             "When you reach someone", "What you never do", "How you move", "When a tool says no",
             "Follow mode", "Tricks", "Safety"]
 MAX_WORDS = 1500  # Google's Live API guidance warns against long, multi-page prompts
-PHRASE = "saved me"  # the survivor's phrase; the keyword detector must never hear it from Pupper
+PHRASE = "found me"  # from the survivor's phrase, "You found me, Pupper!"; the keyword detector must never hear it from Pupper
 
 
 # ------------------------------------------------------------------ stand-ins
