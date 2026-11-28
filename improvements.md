@@ -16,26 +16,59 @@ Two Claude sessions write this file, each in its own sections:
 
 ## Projectile dodging: calibration, room, rolling balls, two balls
 
-### 1. Measure the two rear lenses, step C4 (you, about 10 min, once)
+### 1. Check the rear lenses with throws from behind, instead of step C4 (you, about 10 min, once)
+
+The checkerboard (step C4 in `DEPLOY.md`) is replaced by throwing balls. You
+don't need a screen or a checkerboard.
 
 - **Why:** the rear lenses have never been measured.
   - Straight behind, the ball is at the outer edge of both rear pictures,
     which is where an unmeasured lens is furthest off.
-  - In simulation, a lens 4° off at its edge cut straight-behind dodges from
-    97 % to 60 %.
-  - This calibration is done once, not again in each room.
+  - When both rear cameras see the same ball straight behind, they should
+    agree on where it is, apart from a known 2° from the 63 mm between them.
+    How much they disagree beyond that shows how far off the lenses are.
+  - Your 26 Nov recordings had 20 such moments. They show the lenses are only
+    slightly off: about a quarter of the error the checkerboard step was
+    written for.
+  - In simulation, that small error costs straight-behind lobs about 17
+    points (100 → 83 % for high lobs, 88 → 71 % for shoulder-height). Other
+    directions are unchanged. Corrected, straight behind is back to 100 %.
+  - 20 moments, most from two recordings, are too few to set the correction.
+    Each lob from behind adds a few more.
 - **How:**
-  1. On the Mac, open `projectile-dodging/tools/checkerboard_9x6.png` full
-     screen on a laptop or tablet.
-  2. On the Pupper, run `python3 tools/calibrate_camera.py elp_left`, then
-     `python3 tools/calibrate_camera.py elp_right`.
-  3. Spend at least a third of the views at the picture's outer edge and its
-     top corners.
-- **Full steps:** `projectile-dodging/DEPLOY.md`, step C4.
-- **Done when:** each run ends with a reprojection error under 1 px and
-  writes `config/calib/elp_..._intrinsics.yaml`.
-- **Then** tell Claude "calibrated", so the files are copied off the Pupper
-  and committed.
+  1. Start Pupper with `bash robot/start.sh` and leave it in dry run (not
+     armed).
+  2. Stand it up with `bash robot/walk.sh`. It must be standing: lying down,
+     the cameras sit lower and the measurement would be wrong.
+  3. Stand directly behind it, in line with its spine (within about a step
+     to either side), 2–3 m away.
+  4. Throw about 15 high lobs, one at a time, a few seconds apart. Each
+     should peak above head height and come down on or just past the robot.
+  5. Count how many Pupper Dodging View (`http://192.168.1.73:8077`) shows as
+     dodges.
+- **Then** tell the "Projectile dodging" session "thrown" and the count. It
+  copies the recordings off Pupper (that moves nothing) and works out the
+  correction from them. It checks the correction in simulation and on the
+  saved recordings before it goes into `config/dodge.yaml`.
+- **Will it work?** Very likely.
+  - The disagreement changes steadily with the lens error. In simulation,
+    the measured error moves it by about 1.7°, and twice that error by about
+    3.4°. So with enough moments, even ones that scatter by a degree, the
+    average sets the error closely.
+  - It only corrects the outer edges where both rear pictures overlap. Those
+    are the only parts that matter for straight behind. Directions seen by
+    one rear camera alone were unaffected in simulation.
+  - The correction needs to be about right: half of it gave no gain in
+    simulation. So the count matters.
+  - Moments where both cameras see clutter are left out. Only marked throws
+    are used.
+  - **Not built yet:** there is no tool for this in the repo. Working out the
+    correction is done by hand from the recordings, and it has not been run
+    on new throws.
+- **If the fit is unclear,** for example too few moments where both cameras
+  see the ball: roll the ball slowly along a broom handle laid on the floor
+  about 1 m and 1.5 m behind each rear camera. A straight path that curves in
+  the picture also shows the lens error. That tool isn't built either.
 
 ### 2. Redo the colour and size calibration, steps C1–C3 (you, about 20 min; again in the demo room)
 
@@ -231,7 +264,7 @@ ball thrown 0.8–1.6 s after the first is dodged too).
   release.
 - **Options:**
   - **(code)** Take the ball's range from both rear cameras at once (stereo),
-    not from its size. This needs C4 first.
+    not from its size. This needs item 1 first.
   - **(hardware)** Add a camera looking up.
   - Either is a project of its own. Say if you want one.
 
