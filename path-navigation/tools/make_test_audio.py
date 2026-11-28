@@ -145,4 +145,11 @@ def main():
     ap.add_argument("--voice", required=True, help="path to en_US-libritts_r-medium.onnx")
     ap.add_argument("--espeak", help="espeak-ng-data folder, if Piper cannot find its own")
     ap.add_argument("--measure", action="store_true", help="measure instead of writing the test files")
-    ap.add_argument("--speake
+    ap.add_argument("--speakers", type=int, default=40)
+    a = ap.parse_args()
+    v = voice(a.voice, a.espeak)
+    measure(v, a.speakers) if a.measure else write_yes(v)
+
+
+if __name__ == "__main__":
+    main()
