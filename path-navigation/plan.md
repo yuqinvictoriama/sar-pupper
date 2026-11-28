@@ -1,8 +1,10 @@
 # Path navigation – the demo mission (plan v3)
 
-Written 2026-11-26. This is the module that runs the demo from start to finish: hear a cry for help, turn to it, cross two obstacles, walk through thrown balls, reach the hidden survivor, stop on "You saved me, Pupper!", and comfort them. It sits beside `terrain-agility/plan.md`, `projectile-dodging/plan.md` and the mission personality, and it is the one thing that drives them in order.
+Written 2026-11-26. This is the module that runs the demo from start to finish: hear a cry for help, turn to it, cross two obstacles, walk through thrown balls, reach the hidden survivor, stop on "You saved me, Pupper!" (since 2026-11-28: "You found me, Pupper!"), and comfort them. It sits beside `terrain-agility/plan.md`, `projectile-dodging/plan.md` and the mission personality, and it is the one thing that drives them in order.
 
-**2026-11-27: no obstacle course.** The step-over bar and the scale-across slab are dropped from the demo and will not be developed further. The first 2 m are open floor; ZONE1 runs terrain agility in `avoid` (walk around anything, never cross), and `course.obstacles` is empty. Everything below about the low box, the tall obstacle, crossings and their timing describes the earlier layout and is kept as the record of why the numbers are what they are; the README is the current demo. What Pupper does at the cover next (circle a cardboard sheet until it sees the survivor) is planned separately in `../survivor-search/plan.md`.
+**2026-11-27: no obstacle course.** The step-over bar and the scale-across slab are dropped from the demo and will not be developed further. The first 2 m are open floor; ZONE1 runs terrain agility in `avoid` (walk around anything, never cross), and `course.obstacles` is empty. Everything below about the low box, the tall obstacle, crossings and their timing describes the earlier layout and is kept as the record of why the numbers are what they are; the README is the current demo. 
+
+**2026-11-28: the phrase is "You found me, Pupper!"** (it was "You saved me, Pupper!"; every mention of the old phrase below means the new one). Pupper does not have to see the survivor: the phrase ends the search and starts the comfort steps, and the survivor puts the cardboard cover down while Pupper talks with them. The idea of circling the cover until Pupper sees the survivor was dropped the same day.
 
 **This file is the why. `README.md` is the how: it holds "Demo instructions" (materials, course, script, both calls), how to start a run, and what has been verified.**
 

@@ -11,7 +11,7 @@ What it starts
                                                  used as it is, with one value changed: the mux reads
                                                  robot/demo_mux.yaml, which puts navigation above Gemini.
   terrain-agility/robot/terrain.launch.py        the step-over and walk-around nodes
-  robot/keyword_node.py                          hears "You saved me, Pupper!"
+  robot/keyword_node.py                          hears "You found me, Pupper!"
   robot/nav_node.py                              the mission
   robot/sound_node.py                            the partner's sound-direction script (sound-localization/
                                                  localize_angle.py, unchanged) on /sound/bearing and /sound/status

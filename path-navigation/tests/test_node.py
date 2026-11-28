@@ -138,13 +138,13 @@ def test_node_with_motion_turns_walks_and_arms_the_dodge_only_in_the_gauntlet(tm
     r.cmd("end"); r.run(3.0)
     r.cmd("goto:ZONE2"); r.run(2.0)
     assert r.armed() is True and r.sent("/terrain/mode")[-1].data == "report"
-    r.bus.publish("/keyword/detected", fake_ros.String(data='{"phrase": "YOU_SAVED_ME_PUPPER", "channel": 0}'))
+    r.bus.publish("/keyword/detected", fake_ros.String(data='{"phrase": "YOU_FOUND_ME_PUPPER", "channel": 0}'))
     r.run(0.2)
     assert json.loads(r.sent("/nav/state")[-1].data)["state"] == "ZONE2"     # too early: ignored
     r.cmd("end"); r.run(3.0)
     assert r.armed() is False
     r.cmd("goto:ARRIVE"); r.run(1.0)
-    r.bus.publish("/keyword/detected", fake_ros.String(data='{"phrase": "YOU_SAVED_ME_PUPPER", "channel": 0}'))
+    r.bus.publish("/keyword/detected", fake_ros.String(data='{"phrase": "YOU_FOUND_ME_PUPPER", "channel": 0}'))
     r.run(1.5)
     assert json.loads(r.sent("/nav/state")[-1].data)["state"] == "RESCUE" and r.armed() is False
     saved = [e for e in r.events() if e["event"] == "saved"]

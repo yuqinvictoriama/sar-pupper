@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ROS 2 node: listens on the microphones and says when it hears "You saved me, Pupper!".
+"""ROS 2 node: listens on the microphones and says when it hears "You found me, Pupper!".
 
 Publishes
   /keyword/detected  std_msgs/String  JSON {"phrase", "channel", "stamp"}   once per time it is heard

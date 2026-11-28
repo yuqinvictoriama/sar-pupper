@@ -158,3 +158,8 @@ def test_tools_pupper_drives_the_server(server, capsys):
     assert pupper.main(["--url", base, "motion", "off"]) == 0
     assert get(base, "/api/console?since=0")["lines"][-1]["text"] == "pupper motion off"
     assert pupper.main(["--url", "http://127.0.0.1:9", "status"]) == 2             # nobody there: says so
+    assert pupper.main(["--url", base, "goto", "comfort"]) == 0                      # the comfort state's alias
+    assert get(base, "/api/console?since=0")["lines"][-1]["text"] == "pupper goto RESCUE"
+    assert pupper.main(["--url", base, "end"]) == 0
+    assert pupper.main(["--url", base, "start", "--anyway"]) == 0                    # not taken for an option
+    assert get(base, "/api/console?since=0")["lines"][-1]["text"] == "pupper start --anyway"

@@ -1,4 +1,4 @@
-"""Phrase detector for "You saved me, Pupper!".
+"""Phrase detector for "You found me, Pupper!".
 
 Pure Python: no ROS and no audio device. Audio goes in as numpy arrays,
 detections come out. The ROS node and the test tool both wrap this.
@@ -34,7 +34,7 @@ def find_model(model_dir: str | os.PathLike | None = None) -> Path:
 
 @dataclass
 class Detection:
-    phrase: str      # which line of keywords.txt matched, e.g. "YOU_SAVED_ME_PUPPER"
+    phrase: str      # which line of keywords.txt matched, e.g. "YOU_FOUND_ME_PUPPER"
     channel: int     # which microphone heard it
     time_s: float    # seconds of audio fed so far when it fired
 
@@ -86,12 +86,18 @@ class PhraseSpotter:
         )
         self.channels = channels
         self.refractory_s = refractory_s
-        self._streams = [self._spotter.create_stream() for _ in range(channels)]
-        self._levels = [LevelControl() if level_control else None for _ in range(channels)]
-        self._pending = [np.zeros(0, np.float32) for _ in range(channels)]
+        self._level_control = level_control
+        self.reset()
+
+    def reset(self) -> None:
+        """Forget everything heard so far (the model stays loaded): as if just made."""
+        n = self.channels
+        self._streams = [self._spotter.create_stream() for _ in range(n)]
+        self._levels = [LevelControl() if self._level_control else None for _ in range(n)]
+        self._pending = [np.zeros(0, np.float32) for _ in range(n)]
         self._fed_s = 0.0
         self._last_hit_s = -1e9
-        self.level_db = [-120.0] * channels  # input level before levelling, for a meter
+        self.level_db = [-120.0] * n  # input level before levelling, for a meter
 
     def feed(self, pcm: np.ndarray, sample_rate: int = 16000) -> list[Detection]:
         """pcm: float32 in [-1, 1], shape (n,) or (n, channels). Any sample rate."""

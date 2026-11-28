@@ -201,7 +201,7 @@
       <div class="sense">
         <svg id="compass" viewBox="0 0 150 150" role="img" aria-label="Bearings to the cry, Pupper's nose at the top. Click a direction to send that bearing by hand."></svg>
         <dl id="sounddl"></dl>
-        <div class="row"><button id="phrase" title="Stand in for the phrase detector: press when the survivor has said &quot;You saved me, Pupper!&quot; and Pupper has not answered.&#10;Terminal: pupper phrase">Survivor said the phrase</button>
+        <div class="row"><button id="phrase" title="Stand in for the phrase detector: press when the survivor has said &quot;You found me, Pupper!&quot; and Pupper has not answered. Pupper stops searching and starts comforting them.&#10;Terminal: pupper phrase">Survivor said “You found me”</button>
           <span class="levels" id="levels" title="Microphone level per channel, as the phrase detector hears it"></span></div>
         <div class="hint">Click the dial to send a bearing by hand (stands in for the sound module while Pupper is listening). Terminal: <code>pupper bearing 30</code>, left positive.</div>
       </div>
@@ -288,7 +288,7 @@ const C = { robot: "#2456D6", sound: "#7A3FD1", terrain: "#C96A0A", ball: "#63C4
 const STAGES = [
   ["SEEK", "Seek", "listen for a cry"], ["ORIENT", "Orient", "turn to the voice"], ["CONFIRM", "Confirm", "listen again, nose-on"],
   ["ZONE1", "Approach", "0–2 m: walk to the voice"], ["REFIX", "Second call", "redraw the line"],
-  ["ZONE2", "Gauntlet", "2–6 m: dodge"], ["ARRIVE", "At the cover", "wait for the phrase"], ["RESCUE", "Rescue", "comfort and report"]];
+  ["ZONE2", "Gauntlet", "2–6 m: dodge"], ["ARRIVE", "At the cover", "“You found me”"], ["RESCUE", "Comfort", "comfort, report"]];
 const ACTIVE = ["PREFLIGHT", "SEEK", "ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2", "ARRIVE"];
 let snap = null, picked = null, trail = [], courseKey = "", failures = 0;
 
@@ -360,6 +360,9 @@ function drawRoom(s) {
   if (s.dodge.state === "DODGE") add("circle", { cx: X(me.x), cy: Y(me.y), r: 42, fill: "none", stroke: C.stop, "stroke-width": 3 });
   d.appendChild(dog(me.x, me.y, me.yaw));
   // who is speaking
+  if (["RESCUE", "DONE"].includes(nav.state)) {   // the survivor lifts the cardboard away once Pupper is comforting them
+    add("circle", { cx: X(c.cover_near + 0.45), cy: 0, r: 22, fill: "none", stroke: C.ok, "stroke-width": 3 });
+    add("text", { x: X(c.cover_near + 0.45), y: 54, "text-anchor": "middle", class: "lab", fill: C.ok }, "found: cardboard down"); }
   if (truth && truth.survivor_says) add("text", { x: X(c.cover_near + 0.45), y: -34, "text-anchor": "middle", class: "bubble", fill: C.sound }, "“" + truth.survivor_says + "”");
   if (s.said && s.said.line && s.said.age != null && s.said.age < 5) { const t = s.said.line.length > 46 ? s.said.line.slice(0, 44) + "…" : s.said.line;
     add("text", { x: Math.max(120, Math.min(X(me.x), 560)), y: Y(me.y) - 40, "text-anchor": "middle", class: "bubble", fill: C.robot }, "“" + t + "”"); }
@@ -535,10 +538,10 @@ document.addEventListener("keydown", e => {
 const VERBS = [
   ["start", "run the mission from the start mark"], ["start --anyway", "run without what is missing"],
   ["pause", "pause the run (Space)"], ["resume", "carry on (Space)"], ["end", "end the run"],
-  ["phrase", "the survivor said the phrase (stands in for the detector)"],
+  ["phrase", "the survivor said “You found me, Pupper!” (stands in for the detector)"],
   ["motion on", "allow motion: someone at the e-stop"], ["motion off", "dry run: no velocity"],
   ["goto approach", "start from 0 m: walk to the voice"], ["goto second-call", "start from the second call"],
-  ["goto gauntlet", "start from the gauntlet"], ["goto cover", "start at the cover"],
+  ["goto gauntlet", "start from the gauntlet"], ["goto cover", "start at the cover"], ["goto comfort", "skip to the comfort steps"],
   ["bearing 30", "a cry 30° to the LEFT (negative: right)"],
   ["stand", "robot: stand Pupper up"], ["relax", "robot: let the legs go"],
   ["actions", "list the checks this Mission Control can run"], ["run stop", "stop the check that is running"],
@@ -586,7 +589,7 @@ function helpTable() {
   $("helpcmds").innerHTML = VERBS.map(([v, d]) => `<tr><td><code>${esc(v)}</code></td><td>${esc(d)}</td></tr>`).join("") +
     actList.map(a => `<tr><td><code>run ${esc(a.id)}</code></td><td>${esc(a.label)}: <code>${esc(a.shell)}</code></td></tr>`).join("");
 }
-const STAGE_ALIAS = { approach: "ZONE1", zone1: "ZONE1", "second-call": "REFIX", refix: "REFIX", gauntlet: "ZONE2", zone2: "ZONE2", cover: "ARRIVE", arrive: "ARRIVE", rescue: "RESCUE", seek: "SEEK", orient: "ORIENT", confirm: "CONFIRM" };
+const STAGE_ALIAS = { approach: "ZONE1", zone1: "ZONE1", "second-call": "REFIX", refix: "REFIX", gauntlet: "ZONE2", zone2: "ZONE2", cover: "ARRIVE", arrive: "ARRIVE", rescue: "RESCUE", comfort: "RESCUE", seek: "SEEK", orient: "ORIENT", confirm: "CONFIRM" };
 function parse(line) {
   const w = line.trim().split(/\s+/).filter(Boolean), v = (w[0] || "").toLowerCase(), r = w.slice(1);
   if (!v) return null;

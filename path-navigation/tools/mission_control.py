@@ -13,7 +13,7 @@ balls, what Pupper is saying, and one cue for the people in the room. Its button
     Allow motion     the dry-run switch: until it is on, navigation publishes no velocity
     Pause / Resume, End run
     a stage          start the run from that stage instead (Pupper placed there, facing along the line)
-    Survivor said it stand in for the phrase detector
+    Survivor said "You found me"  stand in for the phrase detector: the search ends, comfort starts
     the compass      click a direction to stand in for the sound module
     Stand up / Relax (robot only) ask the lab's robot server to stand Pupper up or let the legs go
 

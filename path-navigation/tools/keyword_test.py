@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Try the "You saved me, Pupper!" detector without ROS.
+"""Try the "You found me, Pupper!" detector without ROS.
 
   python3 tools/keyword_test.py --list                    # which microphones are there
   python3 tools/keyword_test.py --wav a.wav b.wav         # run on recordings
@@ -60,7 +60,7 @@ def main() -> int:
     if args.live:
         spotter = PhraseSpotter(channels=args.channels)
         kept, start, last, count = [], time.time(), 0.0, 0
-        print("listening. Say: You saved me, Pupper!   (Ctrl+C to stop)")
+        print("listening. Say: You found me, Pupper!   (Ctrl+C to stop)")
         try:
             for block, rate in mic_blocks(args.device, args.channels, args.rate):
                 if args.record:

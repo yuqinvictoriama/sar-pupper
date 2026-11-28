@@ -9,9 +9,9 @@
     tools/pupper pause | resume | end
     tools/pupper motion on|off    the dry-run switch (on: someone at the e-stop!)
     tools/pupper goto ZONE2       start from a stage: SEEK ORIENT CONFIRM ZONE1 REFIX ZONE2 ARRIVE RESCUE
-                                  (or approach, second-call, gauntlet, cover, rescue)
+                                  (or approach, second-call, gauntlet, cover, comfort)
     tools/pupper bearing 30       stand in for the sound module: a cry 30 degrees to the LEFT
-    tools/pupper phrase           stand in for the phrase detector
+    tools/pupper phrase           stand in for the phrase detector ("You found me, Pupper!")
     tools/pupper stand | relax    robot only: the lab's robot server stands Pupper up / lets the legs go
 
     tools/pupper actions          the checks Mission Control can run here (robot log, audio devices, tests ...)
@@ -39,7 +39,7 @@ import webbrowser
 
 STAGES = ("SEEK", "ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2", "ARRIVE", "RESCUE")
 ALIASES = {"approach": "ZONE1", "zone1": "ZONE1", "second-call": "REFIX", "refix": "REFIX", "gauntlet": "ZONE2",
-           "zone2": "ZONE2", "cover": "ARRIVE", "arrive": "ARRIVE", "rescue": "RESCUE", "seek": "SEEK",
+           "zone2": "ZONE2", "cover": "ARRIVE", "arrive": "ARRIVE", "rescue": "RESCUE", "comfort": "RESCUE", "seek": "SEEK",
            "orient": "ORIENT", "confirm": "CONFIRM"}
 TTY = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
 COLOURS = {"cmd": "1;34", "event": "0", "say": "1;34", "state": "1", "shell": "2", "out": "0", "err": "1;31",
@@ -198,7 +198,11 @@ def main(argv=None) -> int:
                     help="Mission Control's address (default $PUPPER_URL or http://localhost:8078)")
     ap.add_argument("--yes", action="store_true", help="do not ask before motion on, stand, or an action that asks")
     ap.add_argument("words", nargs="*", help="status | watch | log | start | pause | ... (see above)")
-    a = ap.parse_args(argv)
+    a, extra = ap.parse_known_args(argv)        # so "start --anyway" and "-f" reach the command
+    unknown = [w for w in extra if w not in ("--anyway", "-f")]
+    if unknown:
+        ap.error("unrecognized arguments: " + " ".join(unknown))
+    a.words += [w for w in extra if w not in unknown]
     client = Client(a.url)
     words = a.words or ["status"]
     verb = words[0].lower()

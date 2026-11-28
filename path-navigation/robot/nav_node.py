@@ -9,7 +9,7 @@ simulator runs). This file is the ROS plumbing around it.
 
 In
   the sound module's topic        a bearing to the cry (config/demo.yaml, `topics`; robot/sound_adapter.py)
-  /keyword/detected, /keyword/status   "You saved me, Pupper!" (robot/keyword_node.py)
+  /keyword/detected, /keyword/status   "You found me, Pupper!" (robot/keyword_node.py)
   /imu_sensor_broadcaster/imu     heading and tilt
   /cmd_vel, /cmd_vel_mux/active_source   what the legs were really told, and by whom
   /terrain/state, /terrain/obstacles, /terrain/crossing_status

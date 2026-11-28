@@ -1,8 +1,8 @@
-# Keyphrase: hearing "You saved me, Pupper!"
+# Keyphrase: hearing "You found me, Pupper!"
 
-The survivor ends the search by saying **"You saved me, Pupper!"**. This is the part that hears it. It runs on the robot, needs no network, and does not depend on the sound-direction module. `plan.md` says how navigation uses it; this file is how to run it.
+The survivor ends the search by saying **"You found me, Pupper!"** (since 2026-11-28; it was "You saved me, Pupper!", which no longer does anything). Pupper does not need to see them: the phrase alone stops the search and starts the comfort steps. This is the part that hears it. It runs on the robot, needs no network, and does not depend on the sound-direction module. `plan.md` says how navigation uses it; this file is how to run it.
 
-**Status.** Built and tested off the robot only (23 tests, all on synthetic voices). It has never heard a real microphone, the real room, or a real person. The first job on the robot is step 3 below.
+**Status.** Built and tested off the robot only (24 tests, all on synthetic voices; re-run with the new phrase on 2026-11-28). It has never heard a real microphone, the real room, or a real person. The first job on the robot is step 3 below.
 
 ## What is here
 
@@ -15,12 +15,13 @@ The survivor ends the search by saying **"You saved me, Pupper!"**. This is the 
 | `tools/get_keyword_model.sh` | Fetches the model (18 MB) into `models/` |
 | `tools/make_keywords.py` | Rebuilds `config/keywords.txt` after editing the phrases in `config/keyword.yaml` |
 | `config/keyword.yaml` | The phrases, how eagerly to accept them, and which microphone |
-| `tests/test_keyphrase.py`, `tests/audio/` | 23 tests and 17 short synthetic recordings |
+| `tests/test_keyphrase.py`, `tests/audio/` | 24 tests and 17 short synthetic recordings |
+| `tools/make_test_audio.py` | Remakes the `yes_*` recordings with the phrase in `nav/events.py`, and `--measure` prints the tables below |
 
 ## How it works
 
 - A small English speech model (sherpa-onnx's keyword spotter, 3.3 million parameters) listens continuously and fires when the sounds match one of the phrases in `config/keyword.yaml`. The phrases are plain text; nothing is trained.
-- "Pupper" is not a dictionary word, so the list holds what the model tends to hear instead: *Pupper, Pepper, Puppy, Papa*. All of them need "saved me" in front.
+- "Pupper" is not a dictionary word, so the list holds what the model tends to hear instead: *Pupper, Pepper, Puppy, Papa*. All of them need "found me" in front.
 - Quiet audio is brought up to a steady level first. Without that, a voice turned down by 30–40 dB was mostly missed in testing.
 - One detector per microphone channel; a hit on any counts. Hits within 2 s of each other are reported once.
 - It only reports. Navigation decides whether a report ends the search (it must be past 4 m along the line).
@@ -30,7 +31,7 @@ The survivor ends the search by saying **"You saved me, Pupper!"**. This is the 
 ```bash
 pip install sherpa-onnx sounddevice numpy pyyaml      # on Ubuntu 24.04 add --break-system-packages, or use the venv the other nodes use
 bash tools/get_keyword_model.sh
-python3 -m pytest tests/test_keyphrase.py -q          # 23 passed (laptop or robot; pytest needed)
+python3 -m pytest tests/test_keyphrase.py -q          # 24 passed (laptop or robot; pytest needed)
 ```
 
 Check that `pip` finds a ready-built `sherpa-onnx` for the Pi (64-bit ARM) before demo week; this was only installed on a desktop-class machine.
@@ -57,33 +58,39 @@ Everything is in `config/keyword.yaml`; run `python3 tools/make_keywords.py` aft
 | It fires on something else | `threshold` up toward 0.25, `boost` down toward 1.5; or remove the phrase variant named in the detection |
 | Never fires on the robot, fires on the test files | Wrong device or channel, or the level is far too low |
 
-Do not add the bare phrase "YOU SAVED ME". It also fired on "he saved me a slice of pizza" and "you shaved me".
+Do not add the bare phrase "YOU FOUND ME": without "Pupper", "found me" is ordinary talk. (The old bare "YOU SAVED ME" also fired on "he saved me a slice of pizza".)
+
+**Changing the phrase again** means: edit `PHRASE` in `nav/events.py` and the phrases in `config/keyword.yaml`, run `tools/make_keywords.py`, then `tools/make_test_audio.py --voice …` to remake the recordings, the tests, and `--measure` to compare.
 
 ## What was measured
 
-Synthetic voices only (40 different speakers), with simulated noise and echo. Shipped settings.
+**The phrase "You found me, Pupper!", 2026-11-28** (`tools/make_test_audio.py --measure`). Synthetic voices only: 40 Piper speakers, with simulated hiss and echo, shipped settings. The old phrase was measured the same way on the same voices, so the two columns compare fairly.
 
-| Condition | Phrase heard |
-|---|---|
-| Clean | 40 of 40 |
-| Hiss 15 dB below the voice | 36–38 of 40 |
-| Hiss 10 dB below the voice | 32–35 of 40 |
-| Hiss 5 dB below the voice | 20 of 40 |
-| Room echo, short (0.3 s) and long (0.6 s) | 38–39 of 40 |
-| Said slowly, quickly, or with a pause after "me" (clean, noisy, echo) | 175 of 180 |
+| Condition | "You found me, Pupper!" | Old: "You saved me, Pupper!" |
+|---|---|---|
+| Clean | 39 of 40 | 37 of 40 |
+| Hiss 15 dB below the voice | 38 of 40 | 34 of 40 |
+| Hiss 10 dB below the voice | 30 of 40 | 24 of 40 |
+| Hiss 5 dB below the voice | 15 of 40 | 11 of 40 |
+| Room echo, 0.3 s | 37 of 40 | 32 of 40 |
+| Room echo, 0.6 s | 9 of 40 | 10 of 40 |
+| Said slowly | 39 of 40 | 40 of 40 |
+| Said quickly | 36 of 40 | 36 of 40 |
+| A pause after "me" | 33 of 40 | 37 of 40 |
 
 | Other sound | False detections |
 |---|---|
-| 26 sentences × 6 voices × 3 conditions: Pupper's own lines, "Help! Help me!", demo chatter | 0 of 468 |
-| 60 more sentences × 5 voices × 3 conditions, written to be confusable | 7 of 900, all on two sentences: "Are you safe? Me and Pupper are fine." and "You saved my puppy from the rain." |
-| 15 minutes of noise (hiss, rumble, thumps) | 0 |
+| 30 sentences (Pupper's 10 lines and 20 written to be confusable, including the old phrase) × 5 voices × clean, hiss, echo | 2 of 450, both on "You found my puppy." |
 
-- **Noise is the weak point, not echo.** The demo script has the survivor repeat the phrase every 3 s; at 80 % per try, three tries reach 99 %.
-- **Speed**: 20 s of audio takes 0.45 s for one microphone and 1.6 s for four, on a desktop core. The Pi is slower but has plenty of room.
-- **Not known**: real voices, shouting, accents, the clip-on mics, motor noise while standing, the real cover and room.
+- **The new phrase is heard as well as the old one, or better**, except with a pause after "me" (33 against 37 of 40). Tell the survivor to say it in one go.
+- **"You found my puppy" can set it off.** Nobody near the robot says anything like it during a run. With the old phrase this run had no false detections; the earlier, larger test of the old phrase had 7 in 900 on two such sentences.
+- **Long echo is the weak point here** (0.6 s: 9 of 40 for either phrase). This echo model is harsher than the one used for the first measurement of the old phrase (which got 38–39 of 40 at 0.6 s), so the numbers are not comparable with that table, only with each other. A real room is the test that counts (step 3 above).
+- **Noise**: the demo script has the survivor repeat the phrase every 3 s; at 75 % per try, three tries reach about 98 %.
+- **Speed** (old phrase, desktop core): 20 s of audio takes 0.45 s for one microphone and 1.6 s for four. The Pi is slower but has plenty of room.
+- **Not known**: real voices, shouting, accents, the clip-on mics, motor noise while standing, the cardboard and the room.
 
 ## Limits
 
 - English, and one phrase. A different phrase means editing the YAML and re-testing, not retraining.
-- Sentences that sound like the phrase can trigger it. Nobody near the robot should say "saved me" during a run, and Pupper's own lines must not contain it.
+- Sentences that sound like the phrase can trigger it. Nobody near the robot should say "found me" (or "you found my…") during a run, and Pupper's own lines must not contain it.
 - The test voices are text-to-speech. Real results will differ; step 3 above is what counts.

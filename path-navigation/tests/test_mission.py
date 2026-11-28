@@ -150,7 +150,7 @@ def test_the_lines_are_the_personalitys_and_never_say_the_phrase():
     if "callouts.py" in EV.LINES_SOURCE:
         assert EV.LINES == EV.FALLBACK_LINES, "personality/callouts.py changed a line: copy it into nav/events.py"
     for name, line in list(EV.LINES.items()) + [("dodge", EV.DODGE_LINE)]:
-        assert "saved me" not in line.lower(), name
+        assert not any(w in line.lower() for w in EV.FORBIDDEN_IN_LINES), name
     assert EV.speak_time("refix") == 4.0 and EV.speak_time("fix") == 0.0
 
 
@@ -397,10 +397,10 @@ def cover(rng, bearing=0.0, width=1.2):
 def test_the_phrase_is_ignored_early_and_ends_the_search_late():
     r = Rig()
     r.to_zone2()
-    r.tick(keyword="YOU_SAVED_ME_PUPPER")           # at 2 m: too early
+    r.tick(keyword="YOU_FOUND_ME_PUPPER")           # at 2 m: too early
     assert r.m.state == M.ZONE2 and "keyword_ignored" in r.events
     r.m.reck.set_s(4.5)
-    r.tick(keyword="YOU_SAVED_ME_PUPPER")
+    r.tick(keyword="YOU_FOUND_ME_PUPPER")
     assert r.m.state == M.RESCUE and "saved" in r.events
     assert r.out.arm_dodge is False and r.out.terrain_mode == "off"
     r.tick(1.0, commands=["resume"])                # it was not the phrase: carry on

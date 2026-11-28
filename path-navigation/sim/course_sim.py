@@ -248,7 +248,7 @@ class CourseSim:
                 self.survivor_says, self.survivor_says_until = EV.PHRASE, self.t + 1.6
                 near = math.hypot(self.survivor[0] - self.pose[0], self.survivor[1] - self.pose[1]) < 2.5
                 if near and self.rng.random() < self.opt.phrase_p:
-                    self.board.keyword_heard(self.t + 1.2, "YOU_SAVED_ME_PUPPER")
+                    self.board.keyword_heard(self.t + 1.2, "YOU_FOUND_ME_PUPPER")
                 self.phrase_at = self.t + 3.0
         due = [b for b in self.pending_bearings if b[0] <= self.t]
         self.pending_bearings = [b for b in self.pending_bearings if b[0] > self.t]

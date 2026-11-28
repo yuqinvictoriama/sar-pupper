@@ -62,8 +62,8 @@ SILENT = {
 }
 
 # The phrase the survivor says. Pupper must never say it: no line above may contain these words.
-PHRASE = "You saved me, Pupper!"
-FORBIDDEN_IN_LINES = ("saved me",)
+PHRASE = "You found me, Pupper!"
+FORBIDDEN_IN_LINES = ("found me",)
 
 MIN_SPEAK_S = 3.0
 WORDS_PER_S = 3.0
@@ -119,9 +119,9 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None, crossin
     if state == "ARRIVE":
         if quiet:
             return c("Survivor", "Wait for \"Can you hear me?\" to finish.")
-        return c("Survivor", "THE PHRASE: \"You saved me, Pupper!\" clearly, toward Pupper. Repeat every 3 seconds.", "go")
+        return c("Survivor", "THE PHRASE: \"You found me, Pupper!\" clearly, toward Pupper. Repeat every 3 seconds.", "go")
     if state == "RESCUE":
-        return c("Survivor", "Answer Pupper: your name, are you hurt, can you walk, is anyone else here. "
+        return c("Survivor", "Put the cardboard down and answer Pupper: your name, are you hurt, can you walk, is anyone else here. "
                              "Operator: press End run when it has reported.", "done")
     if state == "PAUSED":
         return c("Operator", f"Paused: {reason or 'operator'}. Press Resume when Pupper is standing and clear.", "stop")

@@ -1,4 +1,4 @@
-"""Off-robot tests for the "You saved me, Pupper!" detector.
+"""Off-robot tests for the "You found me, Pupper!" detector.
 
 Run:  python3 -m pytest tests/test_keyphrase.py -q
 Needs sherpa-onnx, numpy, and the model (tools/get_keyword_model.sh); skipped without them.
@@ -94,3 +94,11 @@ def test_wav_round_trip(tmp_path):
     write_wav(tmp_path / "a.wav", x, 48000)
     y, rate = read_wav(tmp_path / "a.wav")
     assert rate == 48000 and y.shape == x.shape and np.abs(x - y).max() < 1e-3
+
+
+def test_reset_forgets_what_was_heard():
+    pcm, rate = read_wav(AUDIO / "yes_clean_1.wav")
+    spotter = PhraseSpotter()
+    assert len(spotter.feed(pcm, rate)) == 1
+    spotter.reset()
+    assert len(spotter.feed(pcm, rate)) == 1      # not held off by the first hit
