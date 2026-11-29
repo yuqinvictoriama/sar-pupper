@@ -83,7 +83,9 @@ def generate_launch_description():
         DeclareLaunchArgument("dodge", default_value="true"),
         DeclareLaunchArgument("sound", default_value=os.environ.get("PUPPER_SOUND_CMD", "dji")),
         DeclareLaunchArgument("gemini_dir", default_value=os.environ.get("GEMINI_PUPPER_DIR", "~/gemini_pupper")),
-        DeclareLaunchArgument("config", default_value=""),
+        # Always pass a real config path to the ROS nodes. Passing an empty
+        # `-p config:=` override makes rclpy reject the process arguments.
+        DeclareLaunchArgument("config", default_value=str(ROOT / "config" / "demo.yaml")),
     ]
     stack = dodge_stack()
     if stack is None:
