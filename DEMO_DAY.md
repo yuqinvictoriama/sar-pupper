@@ -187,13 +187,15 @@ Pupper stops by itself if the page goes quiet, if it falls, or on the gamepad e-
 
 ### Handing the legs back (before the next take)
 
-While the player's controller holds the legs, the lab's Stand up and Relax cannot switch it off. So **Mission Control's Stand up and Relax first run `robot/stop_game.sh`**: the game stops, Pupper lies down if the player was holding the legs, and the player's server goes. Then Stand up works as usual. Same thing by hand, on the Pupper:
+While the player's controller holds the legs, the lab's Stand up and Relax cannot switch it off. So **Mission Control's Stand up and Relax first take the legs back from the game**: the game stops and lets the legs go (Pupper lies down), then they do their usual job. The game's page stays up, so Start on it plays again (useful if you Relax to carry Pupper to the monitor). If the game is not holding the legs, they leave it alone.
+
+To stop the game altogether, on the Pupper:
 
 ```bash
 bash ~/sar-pupper/path-navigation/robot/stop_game.sh
 ```
 
-`robot/stop_demo.sh` runs it first too. The next comfort starts a fresh player.
+`robot/stop_demo.sh` runs it first too.
 
 ### Test the hand-off before the first take
 
@@ -203,7 +205,7 @@ Motion off, Pupper standing still:
 path-navigation/tools/pupper goto comfort
 ```
 
-Within about 10 s the game's page opens at `http://localhost:8770` (with the tunnel). Do **not** press Start for this test. Then press **Stand up** in Mission Control (it stops the game) and run `path-navigation/tools/pupper end`.
+Within about 10 s the game's page opens at `http://localhost:8770` (with the tunnel). Do **not** press Start for this test. Then run `path-navigation/tools/pupper end`, and on the Pupper `bash ~/sar-pupper/path-navigation/robot/stop_game.sh`.
 
 ### The signal, for anything else
 
@@ -258,7 +260,7 @@ bash ~/sar-pupper/path-navigation/robot/stop_demo.sh
 
 **Between takes:**
 
-1. Press **End run**. If the game was played, press **Stand up** in Mission Control (it stops the game and lays Pupper down first, then stands it up).
+1. Press **End run**. If the game was played, press **Stand up** in Mission Control (it takes the legs back from the game, which lays Pupper down, then stands it up).
 2. Drive Pupper back to the start mark with the gamepad and face it roughly away from the cardboard. The start direction is random on purpose: it shows the listening.
 3. Collect the balls and stand the cardboard back up.
 4. Press **Start**.

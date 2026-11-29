@@ -18,7 +18,8 @@
 #
 # Nothing moves here. The player stands Pupper up and plays only when Start is pressed on its page
 # (http://localhost:8770 on the laptop, through: ssh -N -L 8770:localhost:8770 pi@<pupper>).
-# Pressing Start hands the legs to the player's own controller, sar_walk. Hand them back with robot/stop_game.sh.
+# Pressing Start hands the legs to the player's own controller, sar_walk. Mission Control's Stand up and Relax take
+# them back first; robot/stop_game.sh also stops the player.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(dirname "$(dirname "$HERE")")

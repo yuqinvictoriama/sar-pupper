@@ -164,3 +164,41 @@ def test_tools_pupper_drives_the_server(server, capsys):
     assert pupper.main(["--url", base, "end"]) == 0
     assert pupper.main(["--url", base, "start", "--anyway"]) == 0                    # not taken for an option
     assert get(base, "/api/console?since=0")["lines"][-1]["text"] == "pupper start --anyway"
+
+
+def test_stand_up_and_relax_take_the_legs_back_from_the_game_only_when_it_holds_them():
+    import http.server
+    import json as _json
+    import threading as _threading
+    posts, status = [], {"ready": False, "state": "not standing"}
+
+    class Game(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            body = _json.dumps(status).encode()
+            self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            posts.append(self.path)
+            self.send_response(200); self.send_header("Content-Length", "2"); self.end_headers()
+            self.wfile.write(b"{}")
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Game)
+    _threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        rb = object.__new__(MC.RobotBackend)
+        rb.game = "http://127.0.0.1:%d" % server.server_address[1]
+        assert rb._release_game() == "" and posts == []              # the demo's controller holds the legs
+        status.update(ready=True, state="playing")
+        assert "let the legs go" in rb._release_game()
+        assert posts == ["/stop", "/lie_down"]                       # the game lets go; its server stays up
+        status.update(ready=False, state="fell over: set Pupper upright")
+        rb._release_game()
+        assert posts[-2:] == ["/stop", "/lie_down"]
+    finally:
+        server.shutdown()
+    rb.game = "http://127.0.0.1:9"                                   # no game running
+    assert rb._release_game() == ""

@@ -16,8 +16,8 @@ balls, what Pupper is saying, and one cue for the people in the room. Its button
     Survivor said "You found me"  stand in for the phrase detector: the search ends, comfort starts
     Projectiles / over  the team's signal: dodging armed from "Projectiles" until "Projectiles over"
     the compass      click a direction to stand in for the sound module
-    Stand up / Relax (robot only) ask the lab's robot server to stand Pupper up or let the legs go (stopping the
-                                  subway-surfers player first if it runs: robot/stop_game.sh)
+    Stand up / Relax (robot only) ask the lab's robot server to stand Pupper up or let the legs go (first taking
+                                  the legs back from the subway-surfers player if it holds them)
 
 In --robot mode it is a small ROS node: it reads /nav/telemetry and writes /nav/command, and
 nothing else. It cannot arm the dodge node or move a leg by itself; everything goes through
@@ -369,6 +369,7 @@ class SimBackend:
 # ------------------------------------------------------------------ robot backend
 class RobotBackend:
     mode = "robot"
+    game = "http://127.0.0.1:8770"                               # the subway-surfers player (robot/start_game.sh)
 
     def __init__(self, robot_server: str = "http://127.0.0.1:8000"):
         import rclpy
@@ -414,19 +415,28 @@ class RobotBackend:
             return False, "the robot server did not answer (%r). Is Pupper's voice started?" % (exc,)
 
     def _release_game(self) -> str:
-        """Stop the subway-surfers player and free the legs from its controller (robot/stop_game.sh).
+        """Take the legs back from the subway-surfers player, if its controller (sar_walk) holds them.
 
-        The lab's server cannot switch the player's sar_walk off, so Stand up and Relax do this first."""
+        The lab's server cannot switch sar_walk off, so Stand up and Relax do this first: the player stops and lets
+        the legs go (Pupper lies down). Its server and page stay up: Start on the page plays again. Nothing happens
+        when the player is not running or not holding the legs."""
+        base = self.game
         try:
-            urllib.request.urlopen("http://127.0.0.1:8770/status", timeout=1.0).close()
+            with urllib.request.urlopen(base + "/status", timeout=1.0) as r:
+                status = json.loads(r.read().decode("utf-8", "replace"))
         except Exception:
-            return ""                                             # no player running: nothing to do
+            return ""
+        if not (status.get("ready") or str(status.get("state", "")).startswith("fell")):
+            return ""
         try:
-            out = subprocess.run(["bash", str(ROOT / "robot" / "stop_game.sh")], capture_output=True, text=True,
-                                 timeout=20)
-            return out.stdout.strip().splitlines()[-1] + "; " if out.stdout.strip() else ""
+            for path, timeout in (("/stop", 2.0), ("/lie_down", 8.0)):
+                req = urllib.request.Request(base + path, data=b"{}", method="POST",
+                                             headers={"Content-Type": "application/json"})
+                urllib.request.urlopen(req, timeout=timeout).close()
+            time.sleep(1.0)
+            return "the game let the legs go; "
         except Exception as exc:
-            return "could not stop the game (%r); " % (exc,)
+            return "could not free the legs from the game (%r); " % (exc,)
 
     def command(self, text: str) -> tuple[bool, str]:
         if text in ("robot:stand", "robot:relax"):

@@ -11,8 +11,8 @@
 # 3. The player's server goes.
 #
 # Never the teammate's plain surfer/stop.sh during the demo: it also runs pupper/stack.sh stop, which kills
-# every ros2 launch on the Pupper, the demo's included. Mission Control's Stand up and robot/stop_demo.sh run
-# this first by themselves.
+# every ros2 launch on the Pupper, the demo's included. robot/stop_demo.sh runs this first by itself. Mission
+# Control's Stand up and Relax do only step 2 (the game's page stays up, so Start on it plays again).
 PORT=8770
 STATUS=$(curl -s -m 2 localhost:$PORT/status 2>/dev/null)
 if [ -z "$STATUS" ]; then
