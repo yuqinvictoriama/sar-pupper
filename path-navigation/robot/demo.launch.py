@@ -25,7 +25,7 @@ Arguments
                     none: nothing (send bearings with tools/fake_sound.py or Mission Control's compass).
                     Anything else is run as a shell command instead.
   gemini_dir:=~/gemini_pupper
-  config:=''        another demo.yaml
+  demo_config:=...  another path-navigation demo.yaml
 
 Not run on the robot yet (written without ROS at hand): check each node comes up the first time.
 """
@@ -64,15 +64,13 @@ def sound_module(context):
         return [LogInfo(msg="[demo] sound:=none : the sound module is not started here. Start it yourself, or send "
                             "bearings by hand with tools/fake_sound.py or Mission Control's compass.")]
     if cmd.lower() == "dji":
-        args = ["--ros-args", "-p", "config:=" + LaunchConfiguration("config").perform(context)]
+        args = ["--ros-args", "-p", "config:=" + LaunchConfiguration("demo_config").perform(context)]
         return [ExecuteProcess(cmd=["python3", "-u", str(HERE / "sound_node.py"), *args], cwd=str(ROOT),
                                output="both", respawn=True, respawn_delay=3.0)]
     return [ExecuteProcess(cmd=["bash", "-c", cmd], output="both", respawn=True, respawn_delay=3.0)]
 
 
 def generate_launch_description():
-    config = LaunchConfiguration("config")
-
     def py(script, *args, **kw):
         return ExecuteProcess(cmd=["python3", "-u", str(HERE / script), *args], cwd=str(ROOT), output="both", **kw)
 
@@ -83,9 +81,10 @@ def generate_launch_description():
         DeclareLaunchArgument("dodge", default_value="true"),
         DeclareLaunchArgument("sound", default_value=os.environ.get("PUPPER_SOUND_CMD", "dji")),
         DeclareLaunchArgument("gemini_dir", default_value=os.environ.get("GEMINI_PUPPER_DIR", "~/gemini_pupper")),
-        # Always pass a real config path to the ROS nodes. Passing an empty
-        # `-p config:=` override makes rclpy reject the process arguments.
-        DeclareLaunchArgument("config", default_value=str(ROOT / "config" / "demo.yaml")),
+        # Keep this distinct from the included dodge launch's own `config` arg.
+        # An empty ROS `-p config:=` is invalid, and sharing `config` would make
+        # the dodge node load the navigation YAML.
+        DeclareLaunchArgument("demo_config", default_value=str(ROOT / "config" / "demo.yaml")),
     ]
     stack = dodge_stack()
     if stack is None:
@@ -100,7 +99,8 @@ def generate_launch_description():
                                                 condition=IfCondition(LaunchConfiguration("terrain"))))
     actions += [
         py("keyword_node.py", condition=IfCondition(LaunchConfiguration("keyword")), respawn=True, respawn_delay=3.0),
-        py("nav_node.py", "--ros-args", "-p", ["motion:=", LaunchConfiguration("motion")], "-p", ["config:=", config],
+        py("nav_node.py", "--ros-args", "-p", ["motion:=", LaunchConfiguration("motion")],
+           "-p", ["config:=", LaunchConfiguration("demo_config")],
            respawn=True, respawn_delay=2.0),
         OpaqueFunction(function=sound_module),
     ]
