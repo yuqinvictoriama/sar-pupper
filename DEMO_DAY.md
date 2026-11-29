@@ -59,9 +59,9 @@ What to watch: Mission Control's **Projectiles** panel shows each camera's pictu
 
 | Item | Notes |
 |---|---|
-| Floor | About **8 m long and 6–7 m wide**, flat, matte, evenly lit. The same light as the dodging colour calibration |
+| Floor | At least **8 m long and 7 m wide**, flat, matte, evenly lit. The same light as the dodging colour calibration |
 | Cardboard sheet | At least **1.2 m wide and 0.8 m tall**, matte, standing on its own, not green |
-| Monitor for subway surfers | On a table or stand **beside** the cardboard (about 1 m to one side), screen facing where Pupper will stand. Not in the walking line |
+| Monitor for subway surfers | On a table or stand **beside** the cardboard, its nearest edge **at least 1.5 m from the line**, screen angled towards where Pupper stops. Dark, or on a still page with no green, during the take (see below) |
 | Balls | The neon green foam pickleballs, 6–8, in a basket **behind** each thrower |
 | Tape | Start mark; side markers at **2 m, 3 m and 5.2 m**; two thrower spots |
 | Tape measure | 8 m. **Remove it before each take** (it is an obstacle) |
@@ -75,13 +75,18 @@ The layout, measured along the line from the start mark:
 ```
  start                 2 m        3 m                       5.2 m       6.0 m  6.4 m
    X--------------------|----------|-------------------------|------------P----#####  cardboard (survivor behind)
-   Pupper                second     throwers stand level with 4 m,          Pupper      [monitor ~1 m to one side
-                         listen     3 m either side of the line             stops here   of the cardboard]
+   Pupper                second     throwers stand level with 4 m,          Pupper      [monitor beside the cardboard,
+                         listen     3 m either side of the line             stops here   nearest edge 1.5 m+ from the line]
 ```
 
 - Survivor sits or kneels **behind the cardboard, near its middle**, about 0.4 m back.
-- Throwers stand **3 m to each side of the line, level with the 4 m mark**, at least 2 m from Pupper at all times.
-- Nobody else stands in the line or within 1 m of it.
+- Throwers stand **3 m to each side of the line, level with the 4 m mark**, at least 2 m from Pupper at all times. Their baskets sit about 0.5 m further out, behind them.
+- Nothing within 1 m of the line; nobody within 1.5 m of it. Operator and film camera stand behind the start mark or behind the throwers.
+- **Why 8 × 7 m:** 0.5 m behind the start, 6.4 m to the cardboard, about 1 m behind it for the survivor; 3 m out to each thrower plus 0.5 m for the basket, on each side.
+- **Why the monitor must be 1.5 m out:** past 4.8 m (`arrive.cover_from`), navigation takes any tall thing within 35° of straight ahead (`arrive.cover_cone_deg`) for the cardboard and steers at it. A monitor 1 m from the line is about 32° off when Pupper is at 4.8 m; at 1.5 m it is 43° or more. Keep it dark or on a still page with no green during the take: the dodge node looks for the balls' green.
+- **Nothing on or across the line** in the first 6.4 m: no tape, cables, rugs or floor seams (terrain agility takes a stripe for an obstacle). Tape strips, about 30 cm, sit 1 m to the side.
+- **At least 2.5 m clear overhead** where they throw: a high lob peaks about 1 m above the hand.
+- **Check at bring-up, never tried on the robot:** walls (a reflection can give a wrong direction; if you can, keep the survivor 1.5 m from any wall and out of corners, and do not run the line along a wall; reasoned, not measured), and side throws from 3 m (dodging was tried from 2 m; if it misses, the throwers step in to 2.5 m).
 
 ## 4. Who does what
 
