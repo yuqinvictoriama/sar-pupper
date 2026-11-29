@@ -293,8 +293,13 @@ def test_zone1_keeps_asking_while_terrain_walks_around_and_says_so():
     assert "walked_around" in r.events and r.out.terrain_mode == "avoid"
 
 
+def by_distance():
+    """The behaviour before 2026-11-29: dodging armed by distance, the phrase only late in the run."""
+    return apply(DemoConfig(), {"gauntlet": {"team_signal": False}, "arrive": {"keyword_anywhere": False}})
+
+
 def test_second_listen_waits_for_the_walk_around_then_redraws_the_line():
-    r = Rig()
+    r = Rig(cfg=by_distance())
     r.to_zone1()
     r.m.reck.set_s(2.1)
     r.terrain.update(state="AVOID"); r.tick(1.0)
@@ -329,7 +334,7 @@ def cover(rng, bearing=0.0, width=1.2):
 
 
 def test_the_phrase_is_ignored_early_and_ends_the_search_late():
-    r = Rig()
+    r = Rig(cfg=by_distance())
     r.to_zone2()
     r.tick(keyword="YOU_FOUND_ME_PUPPER")           # at 2 m: too early
     assert r.m.state == M.ZONE2 and "keyword_ignored" in r.events
@@ -342,7 +347,7 @@ def test_the_phrase_is_ignored_early_and_ends_the_search_late():
 
 
 def test_it_stops_at_the_cover_and_waits_for_the_phrase():
-    r = Rig()
+    r = Rig(cfg=by_distance())
     r.to_zone2()
     r.obstacles = [cover(1.5)]
     r.tick(0.5)
@@ -364,6 +369,52 @@ def test_it_stops_at_the_cover_and_waits_for_the_phrase():
     assert "hold" in r.events and r.m.state == M.ARRIVE     # tells the team, keeps waiting
     r.tick(commands=["phrase"])                     # the operator stands in for the detector
     assert r.m.state == M.RESCUE
+
+
+def test_the_team_arms_and_disarms_dodging_wherever_pupper_is():
+    r = Rig()
+    r.to_zone1()
+    assert r.out.arm_dodge is False and r.out.terrain_mode == "avoid"
+    r.tick(0.2, commands=["throws_on"])
+    assert r.out.arm_dodge is True and r.out.terrain_mode == "report" and "throws_on" in r.events
+    assert r.m.status()["throws"] is True and r.m.status()["cue"]["who"] == "Throwers"
+    assert r.out.cmd is not None and r.out.cmd[0] > 0           # still walking toward the voice
+    r.m.reck.set_s(2.1); r.tick(1.0)
+    assert r.m.state == M.REFIX and r.out.arm_dodge is True     # listening again, still armed
+    r.tick(5.0); r.cry(-4.0, n=2)
+    assert r.m.state == M.ZONE2 and r.out.arm_dodge is True
+    r.tick(0.2, commands=["throws_off"])
+    assert r.out.arm_dodge is False and "throws_off" in r.events
+    assert r.out.cmd is not None and r.out.cmd[0] > 0           # and carries on to the survivor
+
+
+def test_without_the_signal_dodging_stays_off_all_the_way():
+    r = Rig()
+    r.to_zone2()
+    r.m.reck.set_s(4.0); r.tick(1.0)
+    assert r.out.arm_dodge is False
+    r.tick(commands=["throws_off"])                             # off when already off: nothing happens
+    assert "throws_off" not in r.events
+
+
+def test_the_phrase_ends_the_search_from_any_stage():
+    for stage in ("SEEK", "ZONE1", "REFIX", "ZONE2"):
+        r = Rig()
+        r.tick(commands=["goto:" + stage]); r.tick(0.5)
+        r.tick(0.2, commands=["throws_on"])
+        r.tick(keyword="YOU_FOUND_ME_PUPPER")
+        assert r.m.state == M.RESCUE and "saved" in r.events, stage
+        assert r.out.arm_dodge is False and r.out.terrain_mode == "off" and r.m.throws is False
+        assert r.m.status()["zone"] == "comfort"
+        r.tick(1.0)
+        assert r.out.cmd is None                                # stands still: nothing on the legs from navigation
+    r = Rig()
+    r.to_zone2()
+    r.tick(commands=["pause"])
+    r.tick(keyword="YOU_FOUND_ME_PUPPER")                       # paused, and still it ends the search
+    assert r.m.state == M.RESCUE
+    r.tick(commands=["resume"])                                 # "not the phrase": back to where it was paused from
+    assert r.m.state == M.ZONE2
 
 
 def test_hard_stop_and_blind_stop():

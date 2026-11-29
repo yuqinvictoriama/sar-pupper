@@ -41,7 +41,7 @@ from nav import events as EV  # noqa: E402
 from nav.board import Board  # noqa: E402
 from nav.config import DemoConfig, load_config  # noqa: E402
 from nav.heading import wrap  # noqa: E402
-from nav.mission import IDLE, RESCUE, ZONE1, ZONE2, Mission  # noqa: E402
+from nav.mission import ARRIVE, IDLE, REFIX, RESCUE, ZONE1, ZONE2, Mission  # noqa: E402
 from sim.avoid_sim import Rect, to_obstacles  # noqa: E402  (terrain-agility/sim)
 from terrain import state_machine as SM  # noqa: E402
 
@@ -63,7 +63,7 @@ class SimOptions:
     # In synthetic quiet-room recordings about 40 % of them fail the bridge's checks (SOUND_INTEGRATION.md).
     per_cry: int = 1                        # bearings the sound module reports for one cry
     drop_p: float = 0.4                     # chance that a cry gives no usable bearing
-    call_every_s: float = 4.0               # the first call's rhythm (Demo instructions)
+    call_every_s: float = 5.0               # the survivor's "Help!" rhythm (Demo instructions, 2026-11-29)
     speed_factor: float = 0.92              # true walking speed / what the mission believes (reckon.forward_factor)
     walk_lag: float = 0.25
     yaw_drift_deg_min: float = 1.5          # IMU drift
@@ -71,6 +71,9 @@ class SimOptions:
     # {"near": m from the start mark, "depth": along the line, "width": across it}. All tall: walked around.
     obstacles: list = field(default_factory=list)
     throws: bool = True
+    # The sim stands in for the team: "projectiles" when Pupper passes the first markers, "projectiles over"
+    # at the last (only with gauntlet.team_signal; the buttons and `pupper throws on|off` work as well).
+    team_signals: bool = True
     throw_gap_s: float = 3.0
     flight_s: float = 1.0
     aim_sigma: float = 0.12                 # m, how well the throwers hit where Pupper is
@@ -121,6 +124,7 @@ class CourseSim:
         self.burst = None                   # (cmd, until, recover_until)
         self.next_throw = 0.0
         self.throw_side = 1
+        self.team_said = ""                     # the team's stand-in: "", "on", "off"
         self.throws = self.hits = self.dodged = 0
         # the survivor
         self.voice_until = -1e9             # Pupper is talking until then (the survivor waits)
@@ -152,6 +156,8 @@ class CourseSim:
             self.vel[:] = 0.0
             self.path = [(float(self.pose[0]), 0.0)]
             self.balls = []
+        if text in ("start", "start!") or text.startswith("goto:"):
+            self.team_said = ""
         self.board.command(text)
 
     # ------------------------------------------------------------------ geometry
@@ -291,7 +297,18 @@ class CourseSim:
         c, t, opt = self.cfg.course, self.t, self.opt
         self.dodge_armed = bool(self.board.wanted["arm_dodge"])
         x, y, th = self.pose
-        in_window = c.throw_from <= x <= c.throw_to and self.mission.state == ZONE2
+        if self.cfg.gauntlet.team_signal:
+            m = self.mission
+            if opt.throws and opt.team_signals and m.state in (ZONE1, REFIX, ZONE2, ARRIVE):
+                if self.team_said == "" and x >= c.throw_from:
+                    self.team_said = "on"
+                    self.command("throws_on")
+                elif self.team_said == "on" and x > c.throw_to:
+                    self.team_said = "off"
+                    self.command("throws_off")
+            in_window = m.throws and m.state in (ZONE1, REFIX, ZONE2, ARRIVE)
+        else:
+            in_window = c.throw_from <= x <= c.throw_to and self.mission.state == ZONE2
         if opt.throws and in_window and t >= self.next_throw and not any(b["flying"] for b in self.balls):
             side = self.throw_side
             self.throw_side = -side

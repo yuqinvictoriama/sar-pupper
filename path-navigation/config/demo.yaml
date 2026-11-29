@@ -97,13 +97,15 @@ refix:
 # The last 4 m: dodging.
 gauntlet:
   arm_dodge: true
+  team_signal: true               # dodging armed only between the team's "projectiles" and "projectiles over"
   obstacle_stop_range: 0.6        # m: something tall this close in the lane, before the cover is expected
   obstacle_wait_s: 3.0            # stand this long; if it is still there, walk around it
   lane_half: 0.2
 
 # Stopping at the cover and waiting for the phrase.
 arrive:
-  keyword_from: 4.0               # the phrase is ignored (and logged) before this distance
+  keyword_anywhere: true          # "You found me, Pupper!" ends the search from any stage
+  keyword_from: 4.0               # with keyword_anywhere false: the phrase is ignored before this distance
   cover_from: 4.8                 # a tall thing ahead past this distance is the cover
   cover_cone_deg: 35.0
   stop_range: 0.45                # m from the lens to the cover at which to stop
@@ -113,6 +115,11 @@ arrive:
   blind_stop: 6.0                 # m: stop here if terrain agility's camera has gone quiet
   repeat_s: 10.0                  # say "I'm here" again this often while waiting for the phrase
   give_up_s: 30.0                 # then tell the team and wait for the operator
+
+# When the search ends: the comfort state, then the subway-surfers game.
+comfort:
+  command: ""                     # run once when comfort starts, e.g. "python3 /home/pi/subway/run.py"; "" = none
+  cwd: ""                         # folder to run it in ("" = home). The game can also watch /mission/mode
 
 # What must be alive before a run starts, and what pauses one.
 safety:

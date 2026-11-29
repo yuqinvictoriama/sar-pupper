@@ -58,6 +58,7 @@ SILENT = {
     "preflight_failed", "fix", "fix_rejected", "line_set", "line_redrawn", "refix_rejected", "refix_timeout",
     "walked_around", "cover_seen", "keyword_ignored", "paused", "resumed",
     "blocked", "jumped", "motion", "stand_down", "turning_to_listen", "dodged", "no_answer", "backing_off",
+    "throws_on", "throws_off",
 }
 
 # The phrase the survivor says. Pupper must never say it: no line above may contain these words.
@@ -82,10 +83,11 @@ def is_spoken(event: str) -> bool:
 
 
 def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
-        reason: str = "", motion: bool = True) -> dict:
+        reason: str = "", motion: bool = True, throws: bool | None = None) -> dict:
     """The one thing the people in the room should be doing now: {"who", "text", "tone"}.
 
     tone: go (do this now), wait (be silent, keep clear), stop, done.
+    throws: None when the throw window goes by distance; True/False when the team signals it.
     """
     def c(who, text, tone="wait"):
         return {"who": who, "text": text, "tone": tone}
@@ -97,14 +99,23 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
     if state == "SEEK":
         if quiet:
             return c("Survivor", "Wait for Pupper to stop talking.")
-        return c("Survivor", "FIRST CALL: \"Help! Help me!\" loudly toward Pupper, once every 4 seconds.", "go")
+        return c("Survivor", "CALL: \"Help!\" loudly toward Pupper, once every 5 seconds. Keep going until Pupper reaches you.", "go")
     if state in ("ORIENT", "CONFIRM"):
-        return c("Survivor", "Keep calling \"Help! Help me!\" every 4 seconds until Pupper starts walking.", "go")
+        return c("Survivor", "Keep calling \"Help!\" every 5 seconds.", "go")
+    walking = state in ("ZONE1", "REFIX", "ZONE2", "ARRIVE")
+    if throws is not None and walking and throws:
+        return c("Throwers", "PROJECTILES. Underhand lobs from your marks, one at a time, 3 seconds apart. "
+                             "Operator: press Projectiles over when you stop. Survivor: keep calling \"Help!\" every 5 s.", "go")
+    if throws is not None and state in ("ZONE1", "ZONE2"):
+        return c("Survivor", "Keep calling \"Help!\" every 5 seconds. Throwers: wait for the operator's Projectiles signal. "
+                             "Say \"You found me, Pupper!\" when Pupper reaches you.", "go")
     if state == "ZONE1":
         return c("Everyone", "Silence. Pupper is walking to the voice. No throws until it passes the 3 m markers.", "stop")
     if state == "REFIX":
         if quiet:
             return c("Survivor", "Get ready: wait for \"Call out again, so I can find you.\" to finish.")
+        if throws is not None:
+            return c("Survivor", "Pupper is listening: keep calling \"Help!\" every 5 seconds.", "go")
         return c("Survivor", "SECOND CALL: \"Help! Help me!\" twice, 2 seconds apart. Then stay quiet.", "go")
     if state == "ZONE2":
         lo, hi = (course.throw_from, course.throw_to) if course is not None else (3.0, 5.2)
@@ -118,8 +129,8 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
             return c("Survivor", "Wait for \"Can you hear me?\" to finish.")
         return c("Survivor", "THE PHRASE: \"You found me, Pupper!\" clearly, toward Pupper. Repeat every 3 seconds.", "go")
     if state == "RESCUE":
-        return c("Survivor", "Put the cardboard down and answer Pupper: your name, are you hurt, can you walk, is anyone else here. "
-                             "Operator: press End run when it has reported.", "done")
+        return c("Survivor", "Pupper found you: comfort and subway surfers. Put the cardboard down, answer Pupper, "
+                             "then set Pupper in front of the game monitor and play together.", "done")
     if state == "PAUSED":
         return c("Operator", f"Paused: {reason or 'operator'}. Press Resume when Pupper is standing and clear.", "stop")
     if state == "HOLD":

@@ -122,6 +122,10 @@ class Refix:
 @dataclass
 class Gauntlet:
     arm_dodge: bool = True
+    # True: the dodge node is armed only between the team's "projectiles" and "projectiles over" signals
+    # (Mission Control, or `pupper throws on|off`), in whichever walking stage Pupper is in. False: armed for
+    # all of zone 2, by distance, as before 2026-11-29.
+    team_signal: bool = True
     obstacle_stop_range: float = 0.60   # m: something tall this close in the lane, before the cover is expected
     obstacle_wait_s: float = 3.0        # stand this long; if it is still there, walk around it
     lane_half: float = 0.20
@@ -129,7 +133,10 @@ class Gauntlet:
 
 @dataclass
 class Arrive:
-    keyword_from: float = 4.0       # the phrase is ignored (and logged) before this distance
+    # True: "You found me, Pupper!" ends the search from any stage of a run (2026-11-29). False: only past
+    # keyword_from metres along the line, or at the cover.
+    keyword_anywhere: bool = True
+    keyword_from: float = 4.0       # the phrase is ignored (and logged) before this distance (keyword_anywhere off)
     cover_from: float = 4.8         # a tall thing ahead past this distance is the cover
     cover_cone_deg: float = 35.0
     stop_range: float = 0.45        # m from the lens to the cover at which to stop
@@ -139,6 +146,15 @@ class Arrive:
     blind_stop: float = 6.0         # m: stop here if terrain agility's camera has gone quiet
     repeat_s: float = 10.0          # say "I'm here" again this often while waiting for the phrase
     give_up_s: float = 30.0         # then tell the team and wait for the operator
+
+
+@dataclass
+class Comfort:
+    """What happens when the search ends: the comfort state, then the subway-surfers game."""
+    # Run once by robot/nav_node.py when the comfort state starts, e.g. "python3 /home/pi/subway/run.py".
+    # Empty: nothing is run; the game's own code can watch /mission/mode instead (it reads "comfort").
+    command: str = ""
+    cwd: str = ""                   # folder to run it in (empty: the user's home)
 
 
 @dataclass
@@ -178,6 +194,7 @@ class DemoConfig:
     refix: Refix = field(default_factory=Refix)
     gauntlet: Gauntlet = field(default_factory=Gauntlet)
     arrive: Arrive = field(default_factory=Arrive)
+    comfort: Comfort = field(default_factory=Comfort)
     safety: Safety = field(default_factory=Safety)
     topics: Topics = field(default_factory=Topics)
     source: str = "built-in defaults"

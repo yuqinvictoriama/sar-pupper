@@ -16,7 +16,7 @@ In
   /dodge/state, /dodge/event
   /emergency_stop
   /nav/command (std_msgs/String)  start | start! | pause | resume | end | abort | phrase | motion_on | motion_off |
-                                  goto:<STATE> | bearing:<degrees, left positive>
+                                  goto:<STATE> | bearing:<degrees, left positive> | throws_on | throws_off
                                   ("start!" starts even if a preflight check other than the IMU fails;
                                    "phrase" stands in for the phrase detector; "bearing:" for the sound module)
 
@@ -26,7 +26,9 @@ Out
   /nav/state        JSON, 5 Hz: state, distance along the line, offset, what it is waiting for
   /nav/telemetry    JSON, 5 Hz, only while something subscribes: everything Mission Control draws
   /terrain/mode     avoid | report | off, by zone
-  /dodge/arm        (service call) armed in the gauntlet only
+  /dodge/arm        (service call) armed while the team says projectiles are coming (throws_on .. throws_off)
+  /mission/mode     search | comfort | idle, on every change and once a second. The subway-surfers game can
+                    start on "comfort". config comfort.command, if set, is also run once when comfort starts
 
 Every run is logged to data/runs/<date-time>.jsonl: after a bad run that file is the
 only way to tell a bad bearing from a bad distance estimate.
@@ -38,6 +40,9 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import shlex
+import subprocess
 import sys
 import threading
 import time
@@ -58,7 +63,7 @@ from std_srvs.srv import SetBool  # noqa: E402
 
 from nav.board import Board  # noqa: E402
 from nav.config import load_config  # noqa: E402
-from nav.mission import IDLE, Mission  # noqa: E402
+from nav.mission import DONE, IDLE, RESCUE, Mission  # noqa: E402
 from sound_adapter import SoundAdapter  # noqa: E402
 
 TICK_HZ = 20.0
@@ -102,6 +107,9 @@ class NavNode(Node):
         self.pub_state = self.create_publisher(String, "/nav/state", 10)
         self.pub_telemetry = self.create_publisher(String, "/nav/telemetry", 5)
         self.pub_mode = self.create_publisher(String, "/terrain/mode", 10)
+        self.pub_mission_mode = self.create_publisher(String, "/mission/mode", 10)
+        self.mission_mode, self.mission_mode_t = None, -1e9
+        self.comfort_proc = None
 
         self.create_subscription(self.adapter.message_type(), topics.sound, self._on_sound, 20)
         self.create_subscription(String, topics.sound_status, self._on_sound_status, 5)
@@ -229,6 +237,8 @@ class NavNode(Node):
                 self.arm_client.call_async(SetBool.Request(data=bool(out.arm_dodge)))
                 self.get_logger().warning("asked the dodge node to %s" % ("ARM" if out.arm_dodge else "disarm"))
 
+        self._mission_mode(now)
+
         if now - self.last_state_pub >= 0.2:
             self.last_state_pub = now
             status = self.mission.status()
@@ -242,6 +252,36 @@ class NavNode(Node):
         if now - self.last_telemetry >= 0.2 and self.pub_telemetry.get_subscription_count() > 0:
             self.last_telemetry = now
             self.pub_telemetry.publish(String(data=json.dumps(self.board.snapshot(now, self.mission, mode="robot"))))
+
+    def _mission_mode(self, now: float) -> None:
+        """search | comfort | idle on /mission/mode, and the comfort command when comfort starts."""
+        state = self.mission.state
+        mode = "comfort" if state == RESCUE else "idle" if state in (IDLE, DONE) else "search"
+        changed = mode != self.mission_mode
+        if changed or now - self.mission_mode_t >= 1.0:
+            self.mission_mode, self.mission_mode_t = mode, now
+            self.pub_mission_mode.publish(String(data=mode))
+        if changed and mode == "comfort":
+            self._start_comfort(now)
+
+    def _start_comfort(self, now: float) -> None:
+        cmd = (self.cfg.comfort.command or "").strip()
+        if not cmd:
+            return
+        if self.comfort_proc is not None and self.comfort_proc.poll() is None:
+            return                                  # still running from the last time: never twice
+        cwd = os.path.expanduser(self.cfg.comfort.cwd or "~")
+        try:
+            folder = ROOT / "data" / "runs"
+            folder.mkdir(parents=True, exist_ok=True)
+            out = open(folder / ("comfort-" + time.strftime("%Y%m%d-%H%M%S") + ".log"), "a")
+            self.comfort_proc = subprocess.Popen(shlex.split(cmd), cwd=cwd, stdout=out, stderr=subprocess.STDOUT,
+                                                 start_new_session=True)
+            self.get_logger().warning("comfort: started %r (pid %d), output in %s" % (cmd, self.comfort_proc.pid, out.name))
+            self._log({"k": "event", "t": round(now, 3), "event": "comfort_started", "command": cmd,
+                       "pid": self.comfort_proc.pid})
+        except (OSError, ValueError) as exc:
+            self.get_logger().error("comfort: could not start %r: %r" % (cmd, exc))
 
     def _each_second(self, now: float) -> None:
         if not self.sound_heartbeat and self.count_publishers(self.sound_topic) > 0:

@@ -12,6 +12,7 @@
                                   (or approach, second-call, gauntlet, cover, comfort)
     tools/pupper bearing 30       stand in for the sound module: a cry 30 degrees to the LEFT
     tools/pupper phrase           stand in for the phrase detector ("You found me, Pupper!")
+    tools/pupper throws on|off    the team's signal: projectiles coming (dodging armed) / projectiles over
     tools/pupper stand | relax    robot only: the lab's robot server stands Pupper up / lets the legs go
 
     tools/pupper actions          the checks Mission Control can run here (robot log, audio devices, tests ...)
@@ -115,7 +116,8 @@ def status_lines(s: dict) -> list[str]:
     d = s["dodge"]
     out.append("  %s %s  %s  %d dodges%s" % (
         paint("dodge  ", "ball"), d.get("state") or "-" if d.get("alive") else paint("NOT RUNNING", "stop"),
-        paint("ARMED", "stop") if d.get("armed") else "not armed", nav.get("dodges", 0),
+        (paint("ARMED", "stop") if d.get("armed") else "not armed") +
+        (paint("  PROJECTILES", "go") if nav.get("throws") else ""), nav.get("dodges", 0),
         ("  · %d thrown, %d hit" % (s["truth"]["throws"], s["truth"]["hits"])) if s.get("truth") else ""))
     names = {"imu": "IMU", "walking": "walking", "sound": "sound", "keyword": "phrase", "terrain": "terrain",
              "dodge": "dodge", "voice": "voice"}
@@ -148,6 +150,8 @@ def to_command(args: list[str]) -> str | None:
         return "start!" if rest[:1] in (["--anyway"], ["anyway"], ["-f"]) else "start"
     if verb == "motion" and rest[:1] in (["on"], ["off"]):
         return "motion_" + rest[0]
+    if verb in ("throws", "projectiles") and rest[:1] in (["on"], ["off"], ["over"]):
+        return "throws_off" if rest[0] in ("off", "over") else "throws_on"
     if verb == "goto" and len(rest) == 1:
         stage = ALIASES.get(rest[0].lower(), rest[0].upper())
         return "goto:" + stage if stage in STAGES else None

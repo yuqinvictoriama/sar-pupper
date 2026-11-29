@@ -118,7 +118,7 @@ def test_dry_run_node_listens_reports_and_publishes_no_velocity(tmp_path):
     assert snap["mode"] == "robot" and snap["alive"]["sound"] and snap["alive"]["walking"] and snap["nav"]["target_deg"] > 80
 
 
-def test_node_with_motion_turns_walks_and_arms_the_dodge_only_in_the_gauntlet(tmp_path):
+def test_node_with_motion_turns_walks_and_arms_the_dodge_on_the_teams_signal(tmp_path):
     r = Rig(True, tmp_path)
     r.run(1.5)
     r.cmd("start")
@@ -137,18 +137,25 @@ def test_node_with_motion_turns_walks_and_arms_the_dodge_only_in_the_gauntlet(tm
     assert not any(e.get("dry_run") for e in r.events())
     r.cmd("end"); r.run(3.0)
     r.cmd("goto:ZONE2"); r.run(2.0)
+    assert r.armed() is False                                       # nobody has signalled projectiles yet
+    r.cmd("throws_on"); r.run(2.0)
     assert r.armed() is True and r.sent("/terrain/mode")[-1].data == "report"
-    r.bus.publish("/keyword/detected", fake_ros.String(data='{"phrase": "YOU_FOUND_ME_PUPPER", "channel": 0}'))
-    r.run(0.2)
-    assert json.loads(r.sent("/nav/state")[-1].data)["state"] == "ZONE2"     # too early: ignored
-    r.cmd("end"); r.run(3.0)
+    r.cmd("throws_off"); r.run(2.0)
     assert r.armed() is False
+    r.cmd("throws_on"); r.run(2.0)
+    assert r.sent("/mission/mode")[-1].data == "search"
+    r.bus.publish("/keyword/detected", fake_ros.String(data='{"phrase": "YOU_FOUND_ME_PUPPER", "channel": 0}'))
+    r.run(1.5)
+    assert json.loads(r.sent("/nav/state")[-1].data)["state"] == "RESCUE"     # ends the search mid-gauntlet
+    assert r.armed() is False and r.sent("/mission/mode")[-1].data == "comfort"
+    r.cmd("end"); r.run(3.0)
+    assert r.armed() is False and r.sent("/mission/mode")[-1].data == "idle"
     r.cmd("goto:ARRIVE"); r.run(1.0)
     r.bus.publish("/keyword/detected", fake_ros.String(data='{"phrase": "YOU_FOUND_ME_PUPPER", "channel": 0}'))
     r.run(1.5)
     assert json.loads(r.sent("/nav/state")[-1].data)["state"] == "RESCUE" and r.armed() is False
     saved = [e for e in r.events() if e["event"] == "saved"]
-    assert saved and saved[0]["distance_m"] == 6
+    assert saved and saved[-1]["distance_m"] == 6
 
 
 def test_estop_message_pauses_the_run(tmp_path):
@@ -158,3 +165,32 @@ def test_estop_message_pauses_the_run(tmp_path):
     r.bus.publish("/emergency_stop", fake_ros.Empty())
     r.run(0.2)
     assert json.loads(r.sent("/nav/state")[-1].data)["state"] == "PAUSED"
+
+
+def test_comfort_runs_the_configured_command_once(tmp_path, monkeypatch):
+    started = []
+
+    class FakeProc:
+        pid = 4242
+
+        def poll(self):
+            return None                                             # still running
+
+    def fake_popen(argv, **kw):
+        started.append((argv, kw.get("cwd")))
+        return FakeProc()
+
+    r = Rig(True, tmp_path)
+    import nav_node
+    monkeypatch.setattr(nav_node.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(nav_node, "ROOT", tmp_path)
+    r.node.cfg.comfort.command = "python3 play.py --level 1"
+    r.node.cfg.comfort.cwd = str(tmp_path)
+    r.run(1.0)
+    r.cmd("goto:ZONE2"); r.run(1.0)
+    assert started == []
+    r.cmd("phrase"); r.run(1.0)
+    assert started == [(["python3", "play.py", "--level", "1"], str(tmp_path))]
+    r.cmd("resume"); r.run(1.0)                                     # "not the phrase", then the real one
+    r.cmd("phrase"); r.run(1.0)
+    assert len(started) == 1                                        # the game is still running: not started twice

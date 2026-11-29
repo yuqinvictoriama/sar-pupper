@@ -14,6 +14,7 @@ balls, what Pupper is saying, and one cue for the people in the room. Its button
     Pause / Resume, End run
     a stage          start the run from that stage instead (Pupper placed there, facing along the line)
     Survivor said "You found me"  stand in for the phrase detector: the search ends, comfort starts
+    Projectiles / over  the team's signal: dodging armed from "Projectiles" until "Projectiles over"
     the compass      click a direction to stand in for the sound module
     Stand up / Relax (robot only) ask the lab's robot server to stand Pupper up or let the legs go
 
@@ -53,13 +54,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 PAGE = HERE / "mission_control.html"
-COMMANDS = ("start", "start!", "pause", "resume", "end", "abort", "phrase", "motion_on", "motion_off")
+COMMANDS = ("start", "start!", "pause", "resume", "end", "abort", "phrase", "motion_on", "motion_off",
+            "throws_on", "throws_off")
 STAGES = ("SEEK", "ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2", "ARRIVE", "RESCUE")
 
 
 def cli_form(text: str) -> str:
     """A /nav/command string as it is typed in a terminal: `goto:ZONE2` -> `pupper goto ZONE2`."""
     named = {"start!": "start --anyway", "motion_on": "motion on", "motion_off": "motion off",
+             "throws_on": "throws on", "throws_off": "throws off",
              "robot:stand": "stand", "robot:relax": "relax"}
     if text in named:
         return "pupper " + named[text]

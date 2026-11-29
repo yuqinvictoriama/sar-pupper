@@ -49,6 +49,7 @@
   #motion { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border: 1px solid #5B6B88; border-radius: 4px; cursor: pointer; white-space: nowrap; user-select: none; }
   #motion input { accent-color: var(--stop); width: 16px; height: 16px; margin: 0; }
   #motion.on { background: var(--stop); border-color: var(--stop); font-weight: 600; }
+  #bar #throws.on { background: #63C416; border-color: #63C416; color: #10230A; font-weight: 600; }
 
   /* ---- the cue: the one thing the people in the room should be doing now */
   #cue { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 12px 22px;
@@ -170,6 +171,7 @@
   <span id="modechip">CONNECTING</span>
   <div id="run" aria-live="polite"></div>
   <label id="motion" title="The dry-run switch. Until this is on, navigation publishes no velocity: Pupper listens and reports but does not walk. Switch it on only with someone holding the gamepad (right-stick press is the e-stop).&#10;Terminal: pupper motion on | off"><input type="checkbox" id="motionbox"> Allow motion</label>
+  <button id="throws" disabled title="The team's signal. Projectiles: throwing starts, the dodge node is armed while Pupper keeps walking to the voice. Projectiles over: throwing has stopped, dodging is disarmed.&#10;Terminal: pupper throws on | off">Projectiles</button>
   <button id="pause" disabled>Pause</button>
   <button id="end" disabled title="End the run: Pupper stops and the mission goes back to idle.&#10;Terminal: pupper end">End run</button>
   <button id="start" disabled>Start</button>
@@ -470,6 +472,8 @@ function render(s) {
   const pb = $("pause"); pb.disabled = !(active || stopped || (nav.state === "RESCUE" && nav.resume_state));
   pb.textContent = stopped ? "Resume" : nav.state === "RESCUE" ? "Not the phrase: carry on" : "Pause";
   $("end").disabled = idle;
+  const tb = $("throws"); tb.hidden = nav.team_signal === false; tb.disabled = !(active || stopped || nav.throws);
+  tb.textContent = nav.throws ? "Projectiles over" : "Projectiles"; tb.className = nav.throws ? "on" : "";
   $("motionbox").checked = nav.motion; $("motion").className = nav.motion ? "on" : ""; $("motion").firstChild.nextSibling && 0;
   $("zonechip").textContent = nav.state === "IDLE" ? "ready" : nav.state + (nav.reason ? ": " + nav.reason : "");
   // stages
@@ -503,6 +507,7 @@ $("start").onclick = () => { if (!snap) return; const missing = snap.limits.requ
   if (picked) { send("goto:" + picked); picked = null; } else send(missing.length ? "start!" : "start"); };
 $("pause").onclick = () => { if (!snap) return; send(ACTIVE.includes(snap.nav.state) ? "pause" : "resume"); };
 $("end").onclick = () => send("end");
+$("throws").onclick = () => { if (snap) send(snap.nav.throws ? "throws_off" : "throws_on"); };
 $("motionbox").onchange = e => { const on = e.target.checked;
   if (on && snap && snap.server.mode === "robot" && !confirm("Allow motion?\n\nPupper will walk when a run is started. Someone must be holding the gamepad: a press on the right stick is the e-stop.")) { e.target.checked = false; return; }
   send(on ? "motion_on" : "motion_off"); };
@@ -533,6 +538,7 @@ const VERBS = [
   ["start", "run the mission from the start mark"], ["start --anyway", "run without what is missing"],
   ["pause", "pause the run (Space)"], ["resume", "carry on (Space)"], ["end", "end the run"],
   ["phrase", "the survivor said “You found me, Pupper!” (stands in for the detector)"],
+  ["throws on", "projectiles coming: dodging armed, Pupper keeps walking"], ["throws off", "projectiles over: dodging disarmed"],
   ["motion on", "allow motion: someone at the e-stop"], ["motion off", "dry run: no velocity"],
   ["goto approach", "start from 0 m: walk to the voice"], ["goto second-call", "start from the second call"],
   ["goto gauntlet", "start from the gauntlet"], ["goto cover", "start at the cover"], ["goto comfort", "skip to the comfort steps"],
@@ -590,6 +596,7 @@ function parse(line) {
   if (["pause", "resume", "end", "phrase"].includes(v) && !r.length) return { command: v };
   if (v === "start") return { command: ["--anyway", "anyway", "-f"].includes(r[0]) ? "start!" : "start" };
   if (v === "motion" && ["on", "off"].includes(r[0])) return { command: "motion_" + r[0] };
+  if ((v === "throws" || v === "projectiles") && ["on", "off", "over"].includes(r[0])) return { command: r[0] === "on" ? "throws_on" : "throws_off" };
   if (v === "goto" && r.length === 1) { const st = STAGE_ALIAS[r[0].toLowerCase()] || r[0].toUpperCase(); return STAGES.some(x => x[0] === st) ? { command: "goto:" + st } : { error: "no stage " + r[0] }; }
   if (v === "bearing" && r.length === 1 && isFinite(Number(r[0]))) return { command: "bearing:" + Number(r[0]) };
   if (v === "stand" || v === "relax") return { command: "robot:" + v };

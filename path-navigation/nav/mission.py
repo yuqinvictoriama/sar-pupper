@@ -116,6 +116,7 @@ class Mission:
         self.cover_seen = False
         self.cover_range = None
         self.keyword_ignored = 0
+        self.throws = False                     # the team has said projectiles are coming (team_signal)
         # arrive
         self.arrived_said = -1e9
         self.gave_up = False
@@ -203,6 +204,11 @@ class Mission:
                 self._go(DONE)
         elif text == "phrase":
             self._keyword("OPERATOR", operator=True)
+        elif text in ("throws_on", "throws_off"):
+            on = text == "throws_on"
+            if on != self.throws and (self.state in ACTIVE or self.state in (PAUSED, HOLD) or not on):
+                self.throws = on
+                self._note("throws_on" if on else "throws_off", s=round(self.reck.s, 1))
         elif text.startswith("bearing:"):
             try:
                 self.operator_bearing = math.radians(float(text.split(":", 1)[1]))
@@ -251,8 +257,12 @@ class Mission:
         self._say("hold")
 
     def _keyword(self, phrase: str, operator: bool = False) -> None:
-        if self.state == ARRIVE or (self.state == ZONE2 and self.reck.s >= self.cfg.arrive.keyword_from):
-            self.resume_state = self.state
+        a = self.cfg.arrive
+        anywhere = a.keyword_anywhere and (self.state in ACTIVE or self.state in (PAUSED, HOLD))
+        if anywhere or self.state == ARRIVE or (self.state == ZONE2 and self.reck.s >= a.keyword_from):
+            # "Not the phrase: carry on" goes back to where it was (paused stays paused)
+            self.resume_state = self.state if self.state not in (PAUSED, HOLD) else self.resume_state
+            self.throws = False
             self._go(RESCUE)
             self._say("saved", distance_m=int(round(self.reck.s)))
         elif self.state in ACTIVE:
@@ -316,14 +326,27 @@ class Mission:
         """What the two reflexes should be doing in this state."""
         if not self.motion:
             return False, "report" if self.state in ACTIVE else "off"
+        g = self.cfg.gauntlet
+        if g.team_signal:
+            # armed exactly while the team says projectiles are coming, wherever Pupper is on the way
+            arm = bool(g.arm_dodge and self.throws and self.state in (ZONE1, REFIX, ZONE2, ARRIVE))
+            if self.state == ZONE1:
+                return arm, "report" if arm else "avoid"
+            if self.state == REFIX:
+                return arm, "report"
+            if self.state == ZONE2:
+                return arm, "avoid" if self.blocked_avoiding else "report"
+            if self.state == ARRIVE:
+                return arm, "report"
+            return False, "off"
         if self.state == ZONE1:
             return False, "avoid"                   # anything in the way is walked around
         if self.state == REFIX:
             return False, "report"
         if self.state == ZONE2:
-            return bool(self.cfg.gauntlet.arm_dodge), "avoid" if self.blocked_avoiding else "report"
+            return bool(g.arm_dodge), "avoid" if self.blocked_avoiding else "report"
         if self.state == ARRIVE:
-            return bool(self.cfg.gauntlet.arm_dodge), "report"
+            return bool(g.arm_dodge), "report"
         return False, "off"
 
     # ------------------------------------------------------------------ listening
@@ -667,8 +690,9 @@ class Mission:
         x, y, yaw = r.course_pose()
         fix = self.collector.best(self.t) if self.state in LISTENING else None
         zone = {ZONE1: "approach", REFIX: "second listen", ZONE2: "gauntlet", ARRIVE: "at the cover",
-                RESCUE: "with the survivor"}.get(self.state, "")
-        cue = EV.cue(self.state, quiet=self.quiet, s=r.s, course=c, reason=self.reason, motion=self.motion)
+                RESCUE: "comfort"}.get(self.state, "")
+        cue = EV.cue(self.state, quiet=self.quiet, s=r.s, course=c, reason=self.reason, motion=self.motion,
+                     throws=self.throws if self.cfg.gauntlet.team_signal else None)
         would = getattr(self, "would", None)
         return {
             "state": self.state, "in_state_s": round(self.t - self.t_state, 1),
@@ -690,5 +714,6 @@ class Mission:
             "checks": self.checks, "missing": self.missing,
             "cover_seen": self.cover_seen,
             "cover_range": self.cover_range, "dodges": self.dodges, "keyword_ignored": self.keyword_ignored,
+            "throws": self.throws, "team_signal": bool(self.cfg.gauntlet.team_signal),
             "cue": cue,
         }
