@@ -59,6 +59,10 @@ _LINE = re.compile(
     r"\s*,\s*CH4=\s*" + _FLOAT + r"\s*samples\s*\|\s*bearing=(?P<angle>.*?)\s*\|\s*fit magnitude=\s*" + _FLOAT)
 _PLAIN_ANGLE = re.compile(r"^\s*" + _FLOAT + r"\s*°?\s*$")
 _SELECTED = re.compile(r"Selected \[(\d+)\] (.*) with (\d+) input channel")
+# PortAudio printing that the input stream did not start. Seen 29 Nov through "pulse": the receiver was
+# still waking up in PipeWire, the stream stayed corked, and his script waited for audio for ever (it
+# ignores Ctrl+C there). It is then not listening; poll() ends it and starts it again.
+_STREAM_FAILED = re.compile(r"AlsaStart|PaAlsaStream|Unanticipated host error|Error opening InputStream")
 
 
 def command(dji, python: str | None = None) -> list[str]:
@@ -158,6 +162,7 @@ class Localizer:
         self.stopping = False
         self.log: deque = deque(maxlen=40)
         self.device = None                 # (index, name, channels) once his script says which
+        self.stream_failed = None          # PortAudio's line saying the stream did not start, if it did
         self.started_at = None
         self.restarts = -1
         self.exit_code = None
@@ -171,7 +176,7 @@ class Localizer:
             if self.proc is not None and self.proc.poll() is None:
                 return
             self.restarts += 1
-            self.device, self.exit_code = None, None
+            self.device, self.exit_code, self.stream_failed = None, None, None
             self.started_at = self.clock()
             self.proc = subprocess.Popen(
                 self.cmd, cwd=str(Path(self.cmd[2]).parent), env=self.env, stdin=subprocess.DEVNULL,
@@ -199,6 +204,8 @@ class Localizer:
                     selected = parse_selected(line)
                     if selected:
                         self.device = selected
+                    if _STREAM_FAILED.search(line):
+                        self.stream_failed = line
             return
         with self.lock:
             self.last, self.t_last = reading, now
@@ -219,12 +226,24 @@ class Localizer:
         """Running, and it has opened a device with four channels (his script exits if it cannot)."""
         with self.lock:
             alive = self.proc is not None and self.proc.poll() is None
-            return alive and self.device is not None and self.device[2] >= 4
+            return alive and self.device is not None and self.device[2] >= 4 and not self.stream_failed
 
     def poll(self) -> bool:
-        """Restart it if it has stopped and restart_s has passed. True if it was restarted."""
-        if self.stopping or self.running():
+        """Restart it if it has stopped (or its stream never started) and restart_s has passed.
+        True if it was restarted."""
+        if self.stopping:
             return False
+        if self.running():
+            with self.lock:
+                failed, proc = self.stream_failed, self.proc
+            if not failed:
+                return False
+            proc.terminate()                # SIGTERM: he waits on a lock there that Ctrl+C does not break
+            try:
+                proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=2.0)
         with self.lock:
             if self.reader is not None and self.reader.is_alive():
                 return False                # still draining its last lines
@@ -252,7 +271,7 @@ class Localizer:
     def status(self) -> dict:
         with self.lock:
             alive = self.proc is not None and self.proc.poll() is None
-            listening = alive and self.device is not None and self.device[2] >= 4
+            listening = alive and self.device is not None and self.device[2] >= 4 and not self.stream_failed
             last = self.last
             return {
                 "alive": bool(listening),
@@ -263,6 +282,7 @@ class Localizer:
                 "pid": self.proc.pid if self.proc is not None else None,
                 "restarts": max(0, self.restarts),
                 "exit_code": self.exit_code,
+                "stream_failed": self.stream_failed,
                 "bearings": self.counts["bearings"],
                 "uncertain": self.counts["uncertain"],
                 "fit_caution": self.counts["fit"],

@@ -189,6 +189,40 @@ def test_script_that_cannot_open_four_channels_is_not_alive_and_is_restarted(tmp
     loc.stop()
 
 
+
+def test_a_stream_that_never_started_is_not_alive_and_is_restarted(tmp_path):
+    """29 Nov on the Pupper, through "pulse": PortAudio could not start the stream, and his script
+    then waited for audio for ever, ignoring Ctrl+C. Not listening; ended and started again."""
+    hang = tmp_path / "hang.py"
+    hang.write_text(
+        "import signal, sys, time\n"
+        "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
+        "print('Selected [6] pulse with 32 input channel(s).', flush=True)\n"
+        "print(\"Expression 'AlsaStart( stream, 0 )' failed in 'src/hostapi/alsa/pa_linux_alsa.c', line: 4244\", flush=True)\n"
+        "time.sleep(600)\n")
+    clock = [0.0]
+    loc = Localizer(Dji(script=str(hang), restart_s=3.0), python=sys.executable, clock=lambda: clock[0])
+    loc.start()
+    for _ in range(100):
+        if loc.stream_failed:
+            break
+        time.sleep(0.05)
+    status = loc.status()
+    assert status["running"] and not status["alive"] and "AlsaStart" in status["stream_failed"]
+    assert not loc.listening()
+    first = loc.proc
+    clock[0] = 3.5
+    restarted = loc.poll() or (loc.reader.join(5) or loc.poll())
+    assert restarted and first.poll() is not None and loc.restarts == 1
+    assert loc.proc is not first
+    loc.proc.kill(); loc.proc.wait(5)
+
+
+def test_a_stream_that_started_is_left_alone():
+    loc = Localizer(Dji(), python=sys.executable)
+    loc.feed("Selected [6] pulse with 32 input channel(s).")
+    assert loc.stream_failed is None and loc.status()["stream_failed"] is None
+
 # ------------------------------------------------------------------ liveness and the node
 def test_a_heartbeat_saying_not_alive_does_not_count():
     board = Board(DemoConfig())
