@@ -30,6 +30,8 @@ It also starts the sound module (the DJI receiver must be plugged in, in Q mode:
 
 ## Demo instructions
 
+**For filming (2026-11-29), follow [`../DEMO_DAY.md`](../DEMO_DAY.md).** Where it differs from what follows, it wins: the survivor calls "Help!" every 5 s throughout; dodging is armed by the team's **Projectiles** / **Projectiles over** signal in Mission Control (`gauntlet.team_signal`), not by the 3 m and 5.2 m markers; "You found me, Pupper!" ends the search from any stage (`arrive.keyword_anywhere`); comfort hands over to the subway-surfers game (`comfort.command`, `/mission/mode`).
+
 Everything the team needs to set up and run the demo. Mission Control shows the same cues live, one at a time, in large type: put the laptop where the survivor's helper and the throwers can see it.
 
 ### Materials
