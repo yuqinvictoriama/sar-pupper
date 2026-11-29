@@ -16,7 +16,8 @@ balls, what Pupper is saying, and one cue for the people in the room. Its button
     Survivor said "You found me"  stand in for the phrase detector: the search ends, comfort starts
     Projectiles / over  the team's signal: dodging armed from "Projectiles" until "Projectiles over"
     the compass      click a direction to stand in for the sound module
-    Stand up / Relax (robot only) ask the lab's robot server to stand Pupper up or let the legs go
+    Stand up / Relax (robot only) ask the lab's robot server to stand Pupper up or let the legs go (stopping the
+                                  subway-surfers player first if it runs: robot/stop_game.sh)
 
 In --robot mode it is a small ROS node: it reads /nav/telemetry and writes /nav/command, and
 nothing else. It cannot arm the dodge node or move a leg by itself; everything goes through
@@ -412,11 +413,26 @@ class RobotBackend:
         except Exception as exc:
             return False, "the robot server did not answer (%r). Is Pupper's voice started?" % (exc,)
 
+    def _release_game(self) -> str:
+        """Stop the subway-surfers player and free the legs from its controller (robot/stop_game.sh).
+
+        The lab's server cannot switch the player's sar_walk off, so Stand up and Relax do this first."""
+        try:
+            urllib.request.urlopen("http://127.0.0.1:8770/status", timeout=1.0).close()
+        except Exception:
+            return ""                                             # no player running: nothing to do
+        try:
+            out = subprocess.run(["bash", str(ROOT / "robot" / "stop_game.sh")], capture_output=True, text=True,
+                                 timeout=20)
+            return out.stdout.strip().splitlines()[-1] + "; " if out.stdout.strip() else ""
+        except Exception as exc:
+            return "could not stop the game (%r); " % (exc,)
+
     def command(self, text: str) -> tuple[bool, str]:
-        if text == "robot:stand":
-            return self._server("/walking/activate")
-        if text == "robot:relax":
-            return self._server("/walking/deactivate")
+        if text in ("robot:stand", "robot:relax"):
+            game = self._release_game()
+            ok, message = self._server("/walking/activate" if text == "robot:stand" else "/walking/deactivate")
+            return ok, game + message
         if not valid_command(text):
             return False, "not a command"
         self.pub.publish(self.String(data=text))

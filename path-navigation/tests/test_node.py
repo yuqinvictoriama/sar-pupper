@@ -64,6 +64,7 @@ class Rig:
         nav_node.NavNode.now = lambda *_: self.t
         nav_node.NavNode._voice_watch = lambda self_: None        # no HTTP in tests
         self.node = nav_node.NavNode()
+        self.node.cfg.comfort.command = ""                         # never the real game from a test
         self.tick = self.node.timers[0][1]
         self.bus.publishers.add("/sound/bearing")
 
@@ -194,3 +195,30 @@ def test_comfort_runs_the_configured_command_once(tmp_path, monkeypatch):
     r.cmd("resume"); r.run(1.0)                                     # "not the phrase", then the real one
     r.cmd("phrase"); r.run(1.0)
     assert len(started) == 1                                        # the game is still running: not started twice
+
+
+def test_comfort_starts_the_game_from_path_navigation_and_then_leaves_the_legs_to_it(tmp_path, monkeypatch):
+    from nav.config import DemoConfig
+    assert DemoConfig().comfort.command == "bash robot/start_game.sh"
+    assert (Path(__file__).resolve().parent.parent / "robot" / "start_game.sh").is_file()
+    started = []
+
+    class FakeProc:
+        pid = 4243
+
+        def poll(self):
+            return None
+
+    r = Rig(True, tmp_path)
+    import nav_node
+    monkeypatch.setattr(nav_node.subprocess, "Popen", lambda argv, **kw: started.append((argv, kw.get("cwd"))) or FakeProc())
+    monkeypatch.setattr(nav_node, "ROOT", tmp_path)                # stands in for path-navigation/ (logs go there too)
+    r.node.cfg.comfort.command = DemoConfig().comfort.command
+    r.run(1.0)
+    r.cmd("goto:ZONE2"); r.run(1.0)
+    assert r.sent("/nav_cmd_vel"), "navigation walks in zone 2"
+    r.cmd("phrase"); r.run(1.0)                                     # the brake: half a second of zeros
+    assert started == [(["bash", "robot/start_game.sh"], str(tmp_path))]
+    n = len(r.sent("/nav_cmd_vel"))
+    r.run(3.0)
+    assert len(r.sent("/nav_cmd_vel")) == n                         # then silence: /llm_cmd_vel (the game) gets the legs

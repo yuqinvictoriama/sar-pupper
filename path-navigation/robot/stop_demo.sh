@@ -2,6 +2,8 @@
 # Stop everything robot/start_demo.sh started. The motors relax: Pupper settles onto the floor.
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(dirname "$(dirname "$HERE")")
+# 0. The subway-surfers player, if comfort started it: it lets go of the legs if its controller holds them.
+bash "$HERE/stop_game.sh" 2>/dev/null
 # 1. Navigation first, so nothing asks for motion while the rest goes down.
 pkill -INT -f "[r]obot/nav_node.py" 2>/dev/null
 pkill -f "[t]ools/mission_control.py" 2>/dev/null

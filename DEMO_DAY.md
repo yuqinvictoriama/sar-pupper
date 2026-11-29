@@ -14,7 +14,7 @@ Written 2026-11-29 for the filming session. This is the one page to follow on th
 | "You found me, Pupper!" detector | Never on the Pupper (synthetic voices on a laptop only) |
 | Terrain agility (walk around, see the cardboard) | Walk-around shipped by the terrain team; finding the cardboard never tried on the robot |
 | Projectiles signal, phrase from any stage, comfort hand-off | New today (commit 27dde7c). Tested in simulation and in Mission Control only |
-| Subway surfers | Not in this repository: see section 6 |
+| Subway surfers (Ruikuan's `subway-surfers/`) | Starts by itself at comfort (new, this commit). Tested on a laptop with his pretend robot only; his player itself has never run on the real Pupper |
 
 So **give the bring-up in section 5 an hour before the first take**, and expect to use a fallback for at least one part (section 9). Every fallback still films as the same story.
 
@@ -31,7 +31,7 @@ So **give the bring-up in section 5 an hour before the first take**, and expect 
 | 5 | Pupper keeps walking along the direction it already has, and dodges each ball | Navigation walks the remembered line; the dodge node takes the legs for each dodge, then hands them back. It does not triangulate again while dodging |
 | 6 | The team signals the end of the projectiles; Pupper carries on to the survivor | Operator presses **Projectiles over** |
 | 7 | Pupper reaches the cardboard. The survivor says **"You found me, Pupper!"** and Pupper stops whatever it is doing and goes into comfort | The phrase detector (or the operator's button); this works from **any** stage now |
-| 8 | The survivor puts the cardboard down, Pupper comforts them, and they set Pupper in front of the monitor and play subway surfers together | Pupper's voice does the comfort lines; the game is your teammate's code (section 6) |
+| 8 | The survivor puts the cardboard down, Pupper comforts them, and they set Pupper in front of the monitor and play subway surfers together | Pupper's voice does the comfort lines; the game starts by itself and plays when Start is pressed on its page (section 6) |
 
 One thing to know: at about **2 m** Pupper stops for a few seconds to listen once more (the "second call") and corrects its direction. With the survivor calling every 5 s this costs about 5 s and halves the miss at the end. If you want it to walk without that pause, set `refix.enabled: false` in `path-navigation/config/demo.yaml`.
 
@@ -91,7 +91,7 @@ The layout, measured along the line from the start mark:
 | **Survivor** | Behind the cardboard: "Help!" every 5 s from the start, then "You found me, Pupper!" when Pupper reaches the cardboard. Then puts the cardboard down and plays |
 | **Throwers (2)** | Throw only between the operator's **Projectiles** and **Projectiles over** |
 | **Camera** | Films. Stays out of the line and behind the throwers |
-| **Subway-surfers teammate** | Starts and watches the game (section 6) |
+| **Subway-surfers teammate** | Keeps the game's page open on the monitor, presses Stop at the end, watches the game (section 6) |
 
 Mission Control shows the next thing each person should do in large type at the top of the page. Point the laptop at the room.
 
@@ -147,49 +147,75 @@ If the room or light differs from the last dodging calibration, do `projectile-d
 
 See section 6, and do its test before the first take.
 
-## 6. Subway surfers: connecting your teammate's code
+## 6. Subway surfers: the game at the end
 
-I could not find the subway-surfers code in this repository or on GitHub, so navigation offers two ways to hand over, and either works without changing navigation's code.
+Ruikuan's code is in `subway-surfers/` (his README explains it). The player is `subway-surfers/surfer/server.py`: a web page with two runners side by side, the survivor on the left (arrow keys, or the webcam) and Pupper on the right. Pupper plays by moving its body: a sidestep of 0.25 m changes lane, and it also jumps and squats. Two games:
 
-**Way A: navigation starts their program.** In `path-navigation/config/demo.yaml`:
+- **Lane Hound** (the default): his own runner, drawn so Pupper can read it.
+- **The real Subway Surfers** (`--game real`): the laptop opens the real game twice with `subway-surfers/real/play.py`. His own README says Pupper does not survive it on colour rules alone (about 2 game seconds); it needs a model trained on a person's play first (`real/README.md`, "Teach Pupper"). Ask him which to film.
 
-```yaml
-comfort:
-  command: "python3 /home/pi/<their folder>/<their script>.py"
-  cwd: "/home/pi/<their folder>"
-```
+### What happens by itself
 
-The command is run once, the moment comfort starts. Its output goes to `path-navigation/data/runs/comfort-<time>.log`. Navigation never stops it, and does not start it a second time while it is still running.
+When comfort starts ("You found me, Pupper!", or the button), navigation runs `robot/start_game.sh` once (`comfort.command` in `path-navigation/config/demo.yaml`; its output goes to `path-navigation/data/runs/comfort-<time>.log`). That script starts his player on the demo's robot stack. It does **not** move Pupper: Pupper stands up for the game and plays only when **Start** is pressed on the game's page.
 
-**Way B: their program waits for the signal.** Navigation publishes `/mission/mode` (`std_msgs/String`):
+Not his own `surfer/start.sh`: it starts its own robot stack first, and refuses next to the demo's. Never his plain `surfer/stop.sh` during the demo either: it kills every ROS launch on the Pupper, the demo included.
 
-- `search` during a run;
-- `comfort` from the moment Pupper is found;
-- `idle` otherwise.
+Options when starting the demo (section 7):
 
-It publishes on every change and once a second. Their node subscribes and starts playing on `comfort`. To watch it:
+- `--game "--game real"`: the real Subway Surfers;
+- `--game "--source camera"`: Pupper reads Lane Hound through its own camera, looking at the monitor (it must then really face the screen);
+- `--no-game`: comfort starts nothing (navigation still publishes `/mission/mode`, below).
+
+### The monitor and the game's page
+
+The monitor is the laptop's screen (plug it into the laptop). On the laptop, in its own terminal, keep this running:
 
 ```bash
-ros2 topic echo /mission/mode
+ssh -N -L 8770:localhost:8770 pi@<pupper-address>
 ```
 
-**Questions to settle with your teammate before filming:**
+Then open `http://localhost:8770` on the monitor. The page answers only once comfort has started the player. For the real game, run `python3 subway-surfers/real/play.py` on the laptop instead (Chrome; set-up in `subway-surfers/real/README.md`).
 
-| Question | Why it matters |
-|---|---|
-| Which camera does the game's CNN use, and how does it open it? | The front fisheye is shared through ROS (`/camera/image_raw/compressed`), so subscribing is fine. Opening a `/dev/video` device directly will fail while the camera node or the dodge node holds it |
-| Does their code move Pupper (publish velocity)? On which topic? | In comfort, navigation, terrain and dodging send nothing. The mux order is joystick > dodge > terrain > navigation > Gemini. Something publishing on `/cmd_vel` directly fights the mux; tell me the topic and I will give it a slot |
-| How much CPU does the CNN need? | Dodging and terrain agility keep processing pictures in comfort. If the game is slow, stop them once the search is over (section 7, "Between takes"), or start the demo with `--no-terrain` |
+### The scene
 
-**Test the hand-off** before the first take, with Pupper standing still and motion off:
+1. The survivor says the phrase; comfort starts. Pupper is standing still, held by the demo's walking controller.
+2. The **operator drives Pupper with the gamepad** to face the monitor, about 1 m in front of it, with **0.5 m of clear floor on each side** (Pupper sidesteps). The joystick ranks above everything and nothing else drives in comfort. Lifting Pupper while it stands is not safe: if you must carry it, press **Relax** first, carry it, then **Stand up**.
+3. The survivor presses **Start** (or Space) on the game's page. Pupper's player takes the legs (its own controller, `sar_walk`) and both play.
+4. To end it: **Stop** on the page. Pupper stands still.
+
+Pupper stops by itself if the page goes quiet, if it falls, or on the gamepad e-stop (right-stick press), which always works.
+
+### Handing the legs back (before the next take)
+
+While the player's controller holds the legs, the lab's Stand up and Relax cannot switch it off. So **Mission Control's Stand up and Relax first run `robot/stop_game.sh`**: the game stops, Pupper lies down if the player was holding the legs, and the player's server goes. Then Stand up works as usual. Same thing by hand, on the Pupper:
+
+```bash
+bash ~/sar-pupper/path-navigation/robot/stop_game.sh
+```
+
+`robot/stop_demo.sh` runs it first too. The next comfort starts a fresh player.
+
+### Test the hand-off before the first take
+
+Motion off, Pupper standing still:
 
 ```bash
 path-navigation/tools/pupper goto comfort
 ```
 
-Comfort starts and the game should start (Way A) or see `comfort` (Way B). Then run `path-navigation/tools/pupper end`.
+Within about 10 s the game's page opens at `http://localhost:8770` (with the tunnel). Do **not** press Start for this test. Then press **Stand up** in Mission Control (it stops the game) and run `path-navigation/tools/pupper end`.
 
-**Getting Pupper to the monitor.** After the cardboard comes down, the easiest way is for the **operator to drive Pupper with the gamepad** to face the monitor: the joystick ranks above everything, and nothing else is driving in comfort. Lifting Pupper while it stands is not safe. If you must carry it, press **Relax** first (it lies down), carry it, then **Stand up**.
+### The signal, for anything else
+
+Navigation also publishes `/mission/mode` (`std_msgs/String`): `search` during a run, `comfort` from the moment Pupper is found, `idle` otherwise, on every change and once a second. To watch it:
+
+```bash
+ros2 topic echo /mission/mode
+```
+
+### CPU
+
+Dodging and terrain agility keep processing pictures in comfort. If the game is slow (its page shows the frames per second), close Pupper Dodging View, or start the demo with `--no-terrain`.
 
 ## 7. Start-up, every session
 
@@ -215,7 +241,8 @@ Options:
 - `--no-terrain`, `--no-keyword`, `--no-dodge`: leave that part out;
 - `--no-sound`: start without Max's script (bearings come from the compass);
 - `--no-kiosk`: no face on Pupper's screen;
-- `--no-voice`: no Gemini.
+- `--no-voice`: no Gemini;
+- `--no-game`, `--game "<args>"`: no subway surfers at comfort, or its options (section 6).
 
 On the laptop, open **Mission Control** at `http://<pupper-address>:8078`. Optionally, in a terminal on the laptop, the live text view of the same thing:
 
@@ -231,7 +258,7 @@ bash ~/sar-pupper/path-navigation/robot/stop_demo.sh
 
 **Between takes:**
 
-1. Press **End run**.
+1. Press **End run**. If the game was played, press **Stand up** in Mission Control (it stops the game and lays Pupper down first, then stands it up).
 2. Drive Pupper back to the start mark with the gamepad and face it roughly away from the cardboard. The start direction is random on purpose: it shows the listening.
 3. Collect the balls and stand the cardboard back up.
 4. Press **Start**.
@@ -269,7 +296,8 @@ Measure on rung 6 where Pupper stops against the tape. If it is short or long by
 | A ball knocks Pupper over | It pauses. Stand it up (**Stand up**), **Resume** |
 | Pupper settles onto the floor | A safe stop. **Stand up**, then **Resume** |
 | The voice says nothing | Pupper's lines still appear in Mission Control. Check `personality/doctor.py` after the take |
-| The game does not start at comfort | Teammate starts it by hand; check `data/runs/comfort-*.log` (Way A) or `ros2 topic echo /mission/mode` (Way B) |
+| The game does not start at comfort | Read `path-navigation/data/runs/comfort-*.log` and `/tmp/lane-hound/server.log`. Start it by hand: `bash ~/sar-pupper/path-navigation/robot/start_game.sh` |
+| Stand up fails after the game | Run `bash ~/sar-pupper/path-navigation/robot/stop_game.sh` on the Pupper, then Stand up again |
 | Anything looks unsafe | **E-stop. Always** |
 
 If a part is not ready, it can be left out and the take still tells the story:

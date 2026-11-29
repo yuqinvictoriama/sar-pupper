@@ -270,7 +270,7 @@ class NavNode(Node):
             return
         if self.comfort_proc is not None and self.comfort_proc.poll() is None:
             return                                  # still running from the last time: never twice
-        cwd = os.path.expanduser(self.cfg.comfort.cwd or "~")
+        cwd = os.path.expanduser(self.cfg.comfort.cwd) if self.cfg.comfort.cwd else str(ROOT)
         try:
             folder = ROOT / "data" / "runs"
             folder.mkdir(parents=True, exist_ok=True)

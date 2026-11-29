@@ -118,8 +118,8 @@ arrive:
 
 # When the search ends: the comfort state, then the subway-surfers game.
 comfort:
-  command: ""                     # run once when comfort starts, e.g. "python3 /home/pi/subway/run.py"; "" = none
-  cwd: ""                         # folder to run it in ("" = home). The game can also watch /mission/mode
+  command: "bash robot/start_game.sh"   # run once when comfort starts: the subway-surfers player; "" = none
+  cwd: ""                         # folder to run it in ("" = path-navigation/). The game can also watch /mission/mode
 
 # What must be alive before a run starts, and what pauses one.
 safety:

@@ -10,6 +10,8 @@
 #   robot/start_demo.sh --no-dodge      no dodge node
 #   robot/start_demo.sh --no-sound      do not start the sound module (bearings from Mission Control's compass)
 #   robot/start_demo.sh --sound "<cmd>" start another sound module with this shell command instead
+#   robot/start_demo.sh --no-game       comfort does not start the subway-surfers player (robot/start_game.sh)
+#   robot/start_demo.sh --game "<args>" the player's arguments, e.g. --game "--game real" for the real Subway Surfers
 #   (by default robot/sound_node.py runs the partner's sound-localization/localize_angle.py, unchanged)
 #
 # Then open Mission Control from the laptop:  http://<pupper>.local:8078
@@ -33,6 +35,8 @@ while [ $# -gt 0 ]; do
     --no-dodge) DODGE=false ;;
     --sound) shift; SOUND=${1:-} ;;
     --no-sound) SOUND=none ;;
+    --no-game) export PUPPER_GAME=off ;;
+    --game) shift; export PUPPER_GAME_ARGS=${1:-} ;;
     *) echo "unknown option $1"; exit 1 ;;
   esac
   shift
@@ -88,4 +92,5 @@ echo "      Mission Control:      http://$(hostname).local:8078      (the Start 
 echo "      Pupper Dodging View:  http://$(hostname).local:8077"
 echo "      In a terminal:        $HERE/../tools/pupper watch      (pupper start | pause | end | run log ... ; --help)"
 echo "      Pupper is still lying down and nothing may move it. In Mission Control: Stand up, Allow motion, Start."
+echo "      The game starts by itself when comfort starts (robot/start_game.sh; stop it: robot/stop_game.sh)."
 echo "      Stop everything:      bash $HERE/stop_demo.sh"
