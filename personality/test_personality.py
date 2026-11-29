@@ -189,6 +189,10 @@ def test_prompt() -> None:
     steps = re.findall(r"^\s*\d\. ", games, flags=re.M)
     check("it walks the person through setting the game up, one step at a time",
           len(steps) >= 3 and all(w in games for w in ("monitor", "Use webcam", "Calibrate", "Start", "stop button")))
+    offer = reach[reach.find("Team: survivor found"):]
+    check("after the comfort steps' report, it offers Lane Hound once, and not again after a no",
+          "Lane Hound" in offer and "once" in offer and "do not offer again" in offer
+          and "Lane Hound" not in reach[:reach.find("Team: survivor found")])
     check("no games during the search, and no motion tools while the game holds the legs",
           "During the search" in games and "call no motion tool" in games and "call stop" in games)
     parts = section(p, "How your parts work")

@@ -76,6 +76,7 @@ Then it walks the person through the set-up, one step at a time, in the order of
 
 The rules that come with it:
 - Games are for after the comfort steps, or off duty, never during the search.
+- After the comfort steps' report, Pupper offers Lane Hound once by itself (decision 9 below).
 - While the game holds the legs, Gemini calls no motion tool.
 - "Press Stop on the game's page" ends it. A spoken "stop" still calls `stop` as well.
 
@@ -192,7 +193,7 @@ After changing `prompt.md`: run the desk checks, try it in text, then reconnect 
 6. **The dodge refrain follows the mission.** The plan's table gives the dodge line with "Still coming", which is right in the gauntlet. If dodging is ever armed for the whole run (decision N4), the same event says "Still searching" before the first cry.
 7. **`survivor-id/robot/event_bridge.py` is left where it is**, with the archived code that launches it. It still posts the retired names and would be refused. The planned `git mv survivor-id archive/survivor-id` no longer has to wait for it.
 8. **Subway Surfers is turned down in words, Lane Hound offered** (the user's decision, 2026-11-29). The robot can play the real game (`subway-surfers/real/`), but Pupper's own voice steers people to Lane Hound.
-9. **Games after the comfort steps, not instead of them.** The prompt does not have Pupper offer the game unasked; the survivor or the team brings it up.
+9. **Pupper offers the game itself, once, after the comfort steps** (the user's decision, 2026-11-29). When the report to the team is done and the survivor is answering calmly, it says "When you're ready, we could play a game together. It's called Lane Hound." A yes starts the set-up steps; a no, or someone still upset, and it does not ask again. It never replaces any comfort step.
 
 ## Limits
 
