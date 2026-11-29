@@ -227,48 +227,103 @@ ros2 topic echo /mission/mode
 
 Dodging and terrain agility keep processing pictures in comfort. If the game is slow (its page shows the frames per second), close Pupper Dodging View, or start the demo with `--no-terrain`.
 
-## 7. Start-up, every session
+## 7. Mission Control: deploying it and using it (every session)
 
-On the Pupper:
+Mission Control is one web page that runs the whole demo. It is served **by the Pupper** (port 8078): nothing is installed on the laptop, and any browser on the same network opens it. `robot/start_demo.sh` starts it with everything else.
 
-```bash
-bash ~/sar-pupper/path-navigation/robot/start_demo.sh
-```
+### 7.1 Deploy it, step by step
 
-It takes 1–4 minutes. It starts:
+1. **Laptop and Pupper on the same network.** The Pupper's address is on its screen or your router (29 Nov: `10.16.140.135`; it changes between networks).
+2. **Log in to the Pupper** from a laptop terminal:
 
-- the robot stack and the dodge node (not armed);
-- terrain agility;
-- the phrase detector;
-- Max's sound script;
-- navigation, with motion **off**;
-- Pupper's voice and Mission Control.
+   ```bash
+   ssh pi@<pupper-address>
+   ```
 
-It ends with the addresses. Every line should say `ok:`. Anything that says `NOT YET` or `SOUND MODULE PROBLEM`: read `/tmp/sar-demo/robot.log`.
+3. **Get the latest code** (or later, from Mission Control's console: **Update code**):
 
-Options:
+   ```bash
+   cd ~/sar-pupper && git pull
+   ```
 
+4. **Start the demo.** Pupper should be lying on the start mark, someone holding the gamepad.
+
+   ```bash
+   bash ~/sar-pupper/path-navigation/robot/start_demo.sh
+   ```
+
+   It takes 1–4 minutes. If pieces of an earlier start are still running, it says so and stops them first. Then it starts the robot stack, the dodge node (not armed), terrain agility, the phrase detector, Max's sound script, navigation (motion **off**), Pupper's voice, and Mission Control. Every check line should start with `ok:`, and one line should say **Mission Control is up**. `NOT YET`, `SOUND MODULE PROBLEM` or `MISSION CONTROL DID NOT START`: read the log it names (`/tmp/sar-demo/robot.log` or `/tmp/sar-demo/mission_control.log`).
+
+5. **Open Mission Control on the laptop:** `http://<pupper-address>:8078` (29 Nov: `http://10.16.140.135:8078`). Put the laptop where the operator, throwers and survivor's helper can read it.
+6. **Check the label next to the title says ROBOT**, and that the **Systems** panel is all green.
+
+Options for step 4:
+
+- `--motion`: navigation may walk as soon as a run starts (otherwise tick **Allow motion** on the page);
 - `--no-terrain`, `--no-keyword`, `--no-dodge`: leave that part out;
 - `--no-sound`: start without Max's script (bearings come from the compass);
-- `--no-kiosk`: no face on Pupper's screen;
-- `--no-voice`: no Gemini;
+- `--no-kiosk`: no face on Pupper's screen; `--no-voice`: no Gemini;
 - `--no-game`, `--game "<args>"`: no subway surfers at comfort, or its options (section 6).
 
-On the laptop, open **Mission Control** at `http://<pupper-address>:8078`. Optionally, in a terminal on the laptop, the live text view of the same thing:
-
-```bash
-path-navigation/tools/pupper --url http://<pupper-address>:8078 watch
-```
-
-**Stop everything:**
+**Stop everything** (the motors relax; the game stops too):
 
 ```bash
 bash ~/sar-pupper/path-navigation/robot/stop_demo.sh
 ```
 
-**Between takes:**
+Always stop with this before starting again. Never start the demo twice, and never Ctrl+C only part of it.
 
-1. Press **End run**. If the game was played, press **Stand up** in Mission Control (it takes the legs back from the game, which lays Pupper down, then stands it up).
+**Rehearse without the robot.** On any laptop with Python and numpy, from `path-navigation/`: `python3 tools/mission_control.py --sim --open`. Same page, the real mission code, a simulated room, speed buttons and **New room**.
+
+**The same thing from a terminal.** Every button has a command: `path-navigation/tools/pupper --url http://<pupper-address>:8078 watch` shows the run as text; `… start`, `… throws on` and so on act (section 11). The page's console (press `/`) takes the same words.
+
+### 7.2 The page, part by part
+
+| Part | What it shows | What you do there |
+|---|---|---|
+| **Top bar** | ROBOT / SIMULATION; the stage; seconds into the run; metres along and off the line; **legs:** which input drives the legs now (teleop, dodge, terrain, nav, llm or none) | **Allow motion**, **Projectiles**, **Pause**, **End run**, **Start**, **Terminal** |
+| **Cue band** (big type) | Who acts next (Everyone, Survivor, Throwers, Operator) and what to do; on the right, what Pupper is saying | Read it; it is written for the people in the room |
+| **Stages row** | Seek, Orient, Confirm, Approach (0–2 m), Second call, Gauntlet, At the cover, Comfort. Tick = done, dark = now | While idle, click a stage to start from there (**Start from …**) |
+| **The course** | Top view: start, throw window, throwers, cardboard, survivor. Solid Pupper = where it is; dashed = where it believes it is; violet = the line to the voice. Below it: what navigation asks for ("would ask for" in a dry run) | Look only |
+| **Sound** | Compass of bearings (nose at the top), the fix, the **phrase** chip, microphone levels | Click the dial to send a direction by hand; **Survivor said "You found me"** stands in for the phrase detector |
+| **Terrain and cover** | What the front camera sees (±80°, to 2.5 m); orange = tall, grey = low; mode | Look only |
+| **Projectiles** | Balls tracked; **ARMED** while the team's signal is on; dodges and hits; **frames per second per camera** | Below about 15 a second, see section 2 |
+| **Systems** | A dot per part; red = needed and missing | **Stand up** / **Relax** (they take the legs back from the game first if it holds them) |
+| **Console** (`/` or **Terminal**) | Every command and event, including refusals | Type commands; run checks: robot log, sound log, audio devices, ROS nodes, busiest processes, temperature, CPU load, code version, **Update code** |
+
+Keys: **Space** pause/resume, **/** or **Ctrl+K** console, **?** the list. Start, Allow motion and Stand up have no key on purpose.
+
+### 7.3 One take, click by click
+
+1. **Systems** all green (or you know which button stands in for the missing part).
+2. **Stand up.** Pupper stands on the start mark.
+3. Tick **Allow motion**. Without it, Start runs a **dry run**: the stages advance and the course shows what navigation would ask for, but Pupper does not move.
+4. **Start**. The cue band tells the survivor to call.
+5. When the throwers are ready: **Projectiles** (it turns green and reads **Projectiles over**; the Projectiles panel says ARMED).
+6. Last ball landed: **Projectiles over**.
+7. The survivor says the phrase at the cardboard: the **phrase** chip lights, the stage jumps to **Comfort**. Not heard: **Survivor said "You found me"**. Heard by mistake: **Not the phrase: carry on**.
+8. Comfort: the game starts by itself (section 6).
+9. **End run**, then the between-takes list below.
+
+Pause stops navigation but is not an e-stop. Anything unsafe: right-stick press.
+
+### 7.4 When a button seems to do nothing
+
+| What you see | Why | Do |
+|---|---|---|
+| A red message pops up at the bottom | The page says why it refused | Read it; it names the fix |
+| **Start** pressed, nothing moves, but the stages advance | **Allow motion** is off: a dry run | Tick **Allow motion** |
+| **Start** pressed, nothing at all | A part is missing (the button then reads **Start anyway**), or the IMU is missing (no start at all) | Open the console (`/`): a `preflight failed: missing …` line names the part. Stand Pupper up for "walking"; check `robot.log` for the rest |
+| "Mission Control has lost ROS" | An old Mission Control whose ROS link was stopped | `bash robot/stop_demo.sh`, then `bash robot/start_demo.sh` |
+| Label says **ROBOT: WAITING** | Navigation is not up yet | Wait a minute; then read `/tmp/sar-demo/robot.log` |
+| Label says **ROBOT: NO DATA** | Navigation stopped sending | Read `robot.log`; stop and start the demo |
+| "Mission Control's server did not answer" | The page lost the Pupper | Same network? Is the demo running? Reload |
+
+What happened on 29 Nov, for the record: a Mission Control from an earlier start got a stop signal, which stopped its ROS link while its web page kept running on port 8078. The next start could not take the port, so the page you saw was the broken one, and Start did nothing. Since the fix (29 Nov) Mission Control exits when ROS stops, and `start_demo.sh` clears what is left of an earlier start.
+
+### 7.5 Between takes
+
+1. Press **End run**. If the game was played, press **Stand up** (it takes the legs back from the game, which lays Pupper down, then stands it up).
 2. Drive Pupper back to the start mark with the gamepad and face it roughly away from the cardboard. The start direction is random on purpose: it shows the listening.
 3. Collect the balls and stand the cardboard back up.
 4. Press **Start**.
@@ -290,7 +345,7 @@ Do these in order. **Stop at the first that fails** and use section 9. The opera
 | 7 | **Dodging, standing still.** **Start from Gauntlet**: click the Gauntlet stage first, then **Start from Gauntlet**, with Pupper placed 3 m from the cardboard. Press **Projectiles**. One thrower, 3 lobs from 2.5 m | Pupper dodges and carries on along the line. Press **Projectiles over** |
 | 8 | **The whole take**, everyone in place (section 1) | Do it twice before filming |
 
-Measure on rung 6 where Pupper stops against the tape. If it is short or long by more than 0.5 m, set `reckon.forward_factor` in `config/demo.yaml` to its present value × (real distance ÷ the distance Mission Control believed), then restart the stack.
+Measure on rung 6 where Pupper stops against the tape. If it is short or long by more than 0.5 m, set `reckon.forward_factor` in `config/demo.yaml` to its present value × (real distance ÷ the distance Mission Control believed), then restart the stack (`stop_demo.sh`, then `start_demo.sh`).
 
 ## 9. If something goes wrong (and fallbacks that still film well)
 

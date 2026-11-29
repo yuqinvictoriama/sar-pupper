@@ -393,6 +393,11 @@ class RobotBackend:
                 ex.spin()
             except (ExternalShutdownException, KeyboardInterrupt):
                 pass
+            # rclpy shuts ROS down on SIGINT or SIGTERM (stop_demo.sh, start_demo.sh, Ctrl+C) but the web server
+            # would carry on: a page whose buttons all fail, holding port 8078 so a new Mission Control cannot
+            # start (seen on the Pupper, 29 Nov: Start did nothing). Without ROS there is nothing to serve: exit.
+            print("ROS has shut down (a stop signal): Mission Control exits.", flush=True)
+            os._exit(0)
 
         threading.Thread(target=spin, daemon=True, name="ros").start()
 
@@ -445,7 +450,11 @@ class RobotBackend:
             return ok, game + message
         if not valid_command(text):
             return False, "not a command"
-        self.pub.publish(self.String(data=text))
+        try:
+            self.pub.publish(self.String(data=text))
+        except Exception as exc:                                   # ROS is gone: say so instead of a traceback
+            return False, ("Mission Control has lost ROS (%s). Restart the demo: bash robot/stop_demo.sh, then "
+                           "bash robot/start_demo.sh" % (exc,))
         return True, "sent"
 
     def configure(self, body: dict) -> tuple[bool, str]:

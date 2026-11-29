@@ -43,6 +43,19 @@ while [ $# -gt 0 ]; do
 done
 ROS="source /opt/ros/jazzy/setup.bash; source $HOME/pupperv3-monorepo/ros2_ws/install/local_setup.bash; export ROS_LOCALHOST_ONLY=1"
 
+# Pieces of an earlier start whose launch has gone (killed, crashed) keep running on their own: a second velocity
+# mux, a second terrain node, a camera node holding the cameras, an old Mission Control holding port 8078 with a dead
+# ROS link (29 Nov: the page loaded but Start did nothing). Clear them first.
+if ! pgrep -f "[r]os2_control_node" >/dev/null; then
+  LEFT=$(pgrep -fa "[f]ast_mux.py|[d]odge_node.py|[t]errain_node.py|[r]obot/nav_node.py|[k]eyword_node.py|[r]obot/sound_node.py|[t]ools/mission_control.py|[c]amera_node" | cut -c1-110)
+  if [ -n "$LEFT" ]; then
+    echo "Left over from an earlier start (they would run twice and fight over the cameras and port 8078):"
+    echo "$LEFT" | sed 's/^/      /'
+    echo "      stopping them first (robot/stop_demo.sh)"
+    bash "$HERE/stop_demo.sh" 2>&1 | sed 's/^/      /'
+  fi
+fi
+
 if pgrep -f "[r]os2_control_node" >/dev/null; then
   echo "A robot stack is already running. Stop it first (robot/stop_demo.sh): the demo needs its own mux order."
   exit 1
@@ -81,7 +94,12 @@ fi
 
 echo "[3/4] Mission Control and Pupper Dodging View"
 pkill -f "[t]ools/mission_control.py" 2>/dev/null
+for i in $(seq 1 5); do pgrep -f "[t]ools/mission_control.py" >/dev/null || break; sleep 1; done
+pkill -9 -f "[t]ools/mission_control.py" 2>/dev/null && sleep 1      # an old one must not keep port 8078
 setsid nohup bash -c "$ROS; exec python3 -u $HERE/../tools/mission_control.py --robot" > $LOG/mission_control.log 2>&1 < /dev/null &
+for i in $(seq 1 15); do curl -s -m 2 -o /dev/null localhost:8078/api/state && break; sleep 1; done
+if curl -s -m 2 -o /dev/null localhost:8078/api/state; then echo "      Mission Control is up (log $LOG/mission_control.log)"
+else echo "      MISSION CONTROL DID NOT START: see $LOG/mission_control.log"; tail -3 $LOG/mission_control.log | sed 's/^/      /'; fi
 if ! pgrep -f "[t]ools/dodging_view.py" >/dev/null && [ -f "$REPO/projectile-dodging/tools/dodging_view.py" ]; then
   setsid nohup bash -c "$ROS; exec python3 -u $REPO/projectile-dodging/tools/dodging_view.py" > $LOG/dodging_view.log 2>&1 < /dev/null &
 fi
