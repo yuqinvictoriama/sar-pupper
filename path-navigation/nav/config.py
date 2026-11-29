@@ -56,7 +56,7 @@ class Dji:
     """
     script: str = "sound-localization/localize_angle.py"   # relative to path-navigation/
     python: str = "python3"         # the interpreter that has numpy and sounddevice (on the Pupper: system python3)
-    device: str = ""                # "" = his auto-select (a name with "DJI" or "Wireless Mic Rx"); or an index or name part
+    device: str = "pulse"           # through PipeWire, shared with Gemini; "" = his auto-select (a name with "DJI" or "Wireless Mic Rx"); or an index or name part
     rate: int = 48000
     width_mm: float = 120.0         # left/right spacing of the transmitters, CH1-CH2 and CH3-CH4
     height_mm: float = 234.0        # front/back spacing, CH1-CH3 and CH2-CH4

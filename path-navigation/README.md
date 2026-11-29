@@ -275,7 +275,7 @@ The bridge adds two checks to each bearing, made on his numbers. One microphone 
 Check it, in this order, motion off:
 
 1. **The receiver.** `arecord -l` lists it; `python3 sound-localization/test_channels.py --transmitters 4` peaks on four different channels for TX1 … TX4.
-2. **The stack.** `robot/start_demo.sh`; Mission Control's Sound panel shows **Module**: the receiver's name. `/tmp/sar-demo/robot.log` has "with 4 input channel(s)".
+2. **The stack.** `robot/start_demo.sh`; Mission Control's Sound panel shows **Module**: the receiver's name. `/tmp/sar-demo/robot.log` has "Selected [n] pulse with 32 input channel(s)" (the receiver through PipeWire, shared with Gemini; the raw receiver says 4).
 3. `python3 tools/fake_sound.py 30` (stack running): the compass shows rays 30° to the left and Pupper reports it would turn left. (It publishes in the configured convention, so it checks navigation, not the module.)
 4. **One clap** at 1 m straight ahead, then one from Pupper's left. In the log, straight ahead prints delays near `CH2 0, CH3 +32.7, CH4 +32.7` samples and a bearing near 0; left prints near `CH2 +16.8, CH3 0, CH4 +16.8` and a bearing near −90 (his convention), and the compass ray points **left**. A constant offset in one channel's delays at every angle is the radio link, not the room: see `SOUND_INTEGRATION.md`.
 5. One call from the cover with Pupper on the start mark, facing away. The ray points at the cover.

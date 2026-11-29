@@ -75,8 +75,14 @@ else
   sleep 20
 fi
 for name in "path navigation up" "dodge node up" "terrain agility ready" \
-            "starting the sound module" "with 4 input channel"; do
-  if grep -q "$name" $LOG/robot.log; then echo "      ok: $name"; else echo "      NOT YET: $name (see $LOG/robot.log)"; fi
+            "starting the sound module" "with 4 or more input channels"; do
+  # "pulse" (PipeWire, shared with Gemini) reports 32 channels; the raw receiver reports 4
+  if [ "$name" = "with 4 or more input channels" ]; then
+    grep -Eq "with ([4-9]|[1-9][0-9]+) input channel" $LOG/robot.log && found=1 || found=0
+  else
+    grep -q "$name" $LOG/robot.log && found=1 || found=0
+  fi
+  if [ $found = 1 ]; then echo "      ok: $name"; else echo "      NOT YET: $name (see $LOG/robot.log)"; fi
 done
 case "$SOUND" in
   ""|none) echo "      the sound module was not started here (--no-sound): start it now, or use Mission Control's compass" ;;

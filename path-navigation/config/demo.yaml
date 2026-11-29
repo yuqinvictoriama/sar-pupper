@@ -35,7 +35,9 @@ sound:
 dji:
   script: sound-localization/localize_angle.py   # relative to path-navigation/
   python: python3                 # on the Pupper: system python3 (has numpy and sounddevice 0.5.2)
-  device: ""                      # "" = his auto-select ("DJI" or "Wireless Mic Rx" in the name); or an index or name part
+  # "pulse": open the receiver through PipeWire, so Gemini (Chromium) and the tests can use it at the same time.
+  # A name like "Wireless Mic Rx" opens the raw card instead, which locks everyone else out (29 Nov).
+  device: "pulse"                 # "" = his auto-select ("DJI" or "Wireless Mic Rx" in the name); or an index or name part
   rate: 48000
   width_mm: 120.0                 # transmitters' left/right spacing (CH1-CH2, CH3-CH4)
   height_mm: 234.0                # front/back spacing (CH1-CH3, CH2-CH4)

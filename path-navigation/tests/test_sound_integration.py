@@ -44,7 +44,8 @@ def run_script(tmp_path, audio, dji=None, timeout=60):
     """His localize_angle.py on `audio` via the bridge; the readings it produced, and the Localizer."""
     path = tmp_path / "calls.npy"
     np.save(path, audio)
-    env = dict(os.environ, PYTHONPATH=str(FAKE_SD), FAKE_SD_AUDIO=str(path), FAKE_SD_SPEED="60")
+    # named like the PipeWire device demo.yaml opens (dji.device "pulse"), which reports far more than four channels
+    env = dict(os.environ, PYTHONPATH=str(FAKE_SD), FAKE_SD_AUDIO=str(path), FAKE_SD_SPEED="60", FAKE_SD_NAME="pulse")
     got = []
     loc = Localizer(dji or Dji(), on_reading=lambda r, t: got.append(r), python=sys.executable, env=env)
     loc.start()
@@ -115,7 +116,8 @@ def test_command_line_passes_every_setting():
     cmd = dji_bearing.command(Dji(device="Wireless Mic Rx", threshold=0.02), python="python3")
     assert cmd[:3] == ["python3", "-u", str(PARTNER / "localize_angle.py")]
     assert cmd[cmd.index("--threshold") + 1] == "0.02" and cmd[cmd.index("--device") + 1] == "Wireless Mic Rx"
-    assert "--device" not in dji_bearing.command(Dji())                             # "" leaves his auto-select
+    assert "--device" not in dji_bearing.command(Dji(device=""))                    # "" leaves his auto-select
+    assert dji_bearing.command(Dji())[dji_bearing.command(Dji()).index("--device") + 1] == "pulse"  # the demo: shared via PipeWire
 
 
 # ------------------------------------------------------------------ his script, end to end
@@ -171,7 +173,7 @@ def test_script_that_cannot_open_four_channels_is_not_alive_and_is_restarted(tmp
     clock = [0.0]
     path = tmp_path / "stereo.npy"
     np.save(path, stereo)
-    env = dict(os.environ, PYTHONPATH=str(FAKE_SD), FAKE_SD_AUDIO=str(path))
+    env = dict(os.environ, PYTHONPATH=str(FAKE_SD), FAKE_SD_AUDIO=str(path), FAKE_SD_NAME="pulse")
     loc = Localizer(Dji(restart_s=3.0), python=sys.executable, env=env, clock=lambda: clock[0])
     loc.start()
     loc.proc.wait(30)
