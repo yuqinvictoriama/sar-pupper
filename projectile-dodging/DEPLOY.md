@@ -27,7 +27,7 @@ would make and never moves the robot until you arm it in step G.
 | **Also fixed that night** | Balls being handled beside the robot, and balls lying still, set off about ten dry-run "dodges" in four minutes. Five recordings were replayed on the Mac: none dodges any more, the recorded real throw still does. Not yet run on the robot. |
 | **After the first armed lobs (21:36–21:40)** | Three faults read from the 22 recordings: dodges of still patches (one ended in the fall), real dodges 0.12–0.18 s before the ball, and straight behind weak. Cause of the first two: the ball's speed was read from how fast it grows in the picture, which at 2.5 m is a matter of one pixel. It is now read from how the ball's direction moves. In simulation every direction is as good or better (rear cone 70 → 80 %, front 67 → 77 %), and the false dodges in the recordings are gone. The dodge now eases to a stop instead of stopping dead. **Not yet run on the robot.** |
 | **Straight behind** | The rear cameras see only 30° above the horizontal there, so a lob is out of sight 0.1 s after release, and they cannot be tilted. The node now pools both rear cameras' looks, judges a climbing ball on two looks when no third comes, and does not wait on a ball it can no longer see. Simulated straight behind: high lobs from 2–2.5 m 60 → 85 %, shoulder-height 62 → 72 %; all directions together, the rear cone is at 90 %. Not yet run on the robot. |
-| **Accuracy check, 27 Nov (on the Mac)** | Every direction scored in simulation at the rates the cameras really ran at during the armed lobs (15–21 pictures a second each, 50–70 ms from picture to decision; the old figures assumed 43). Straight behind was the weak spot, for three reasons now fixed: the two rear cameras' looks were not combined when the ball crossed from one to the other, the 63 mm between their lenses read as sideways motion, and their size calibrations disagree by 25 % on range. Straight behind went 90 → 97 % (lobs from 2–3 m), 93 → 100 % (3–4 m), 80 → 87 % (shoulder height); no other direction got worse, and no new false dodges in simulation or in the 339 recordings. Figures per direction are under [The room and the throw](#the-room-and-the-throw). Also found: **the rear lenses have never been measured**, and a lens a few degrees off at the edge undoes most of the straight-behind gain, so step C4 now checks them with throws from behind. **Not yet run on the robot.** |
+| **Accuracy check, 27 Nov (on the Mac)** | Every direction scored in simulation at the rates the cameras really ran at during the armed lobs (15–21 pictures a second each, 50–70 ms from picture to decision; the old figures assumed 43). Straight behind was the weak spot, for three reasons now fixed: the two rear cameras' looks were not combined when the ball crossed from one to the other, the 63 mm between their lenses read as sideways motion, and their size calibrations disagree by 25 % on range. Straight behind went 90 → 97 % (lobs from 2–3 m), 93 → 100 % (3–4 m), 80 → 87 % (shoulder height); no other direction got worse, and no new false dodges in simulation or in the 339 recordings. Figures per direction are under [The room and the throw](#the-room-and-the-throw). Also found: **the rear lenses have never been measured**, and a lens a few degrees off at the edge undoes most of the straight-behind gain, so step C4 checked them with throws from behind (28 Nov): they are close enough to ideal. **Not yet run on the robot.** |
 | **Two balls, 27 Nov (on the Mac)** | After a dodge the node used to ignore every ball for about 2 s (the dodge, settling, then a further second meant to stop it dodging the same ball twice), so a second ball thrown 0.8–1.6 s after the first was mostly not dodged. Now only the ball just dodged waits; a different one, first seen at least 1.2 m away, is dodged as soon as the robot is level again. Simulated, second ball 0.8–1.6 s after the first: 28–73 % of tries untouched before, 85–93 % now (one ball alone: 95 %). Two balls arriving together from different sides cannot both be cleared most of the time: sideways is too slow (88–95 % of tries untouched either way). The e-stop still blocks every dodge for a second. **Not yet run on the robot.** |
 | **Open** | Both rear cameras share one USB controller and deliver about 43 pictures a second instead of 90 (step B). With the node running, the Pi's four cores are full and each camera gets 15–21: the camera rate is now what limits dodging most. |
 
@@ -149,33 +149,25 @@ python3 tools/view.py elp_left
 - [ ] The ball gets a red box, its range reads within about 10 % of the tape, and nothing else in the room gets a box. Same for `elp_right` and `fisheye`.
 - [ ] Ball held behind and to the robot's left reads a bearing near +135°; straight ahead (fisheye) near 0°.
 
-**C4. Check the two rear lenses with throws from behind** (about 10 min; once,
-not per room). Straight behind, the ball is at the outer edge of both rear
-pictures, where an unmeasured lens is furthest off. In simulation a lens 4°
-off at the edge cut straight-behind dodges from 97 % to 60 %. The recordings
-so far suggest these lenses are only slightly off, which in simulation still
-takes straight-behind lobs from 100 % to about 80 %; this measures it and
-corrects it, with no checkerboard. Near the edge both rear
+**C4. Rear lenses: done, nothing to do** (checked 28 Nov from throws, no
+checkerboard). Straight behind, the ball is at the outer edge of both rear
+pictures, where a lens that bends is furthest off. Near that edge both rear
 cameras see the same ball, so how far their two directions disagree shows how
-far the lenses bend.
+far the lenses bend. 61 such moments from 8 throws from behind (26–28 Nov)
+put the bend at k1 ≈ −0.004: in simulation that changes no direction's
+dodge rate, so `config/dodge.yaml` keeps the ideal 120° lens.
 
-1. On the Pupper, `bash robot/start.sh` (dry run: the dodge node starts
-   unarmed), then `bash robot/walk.sh` so it stands.
-2. Stand **straight behind** it, 2–3 m away, and throw about 15 **high lobs**
-   (peaking 0.5–1 m above your hand) that would land on it.
-3. In Pupper Dodging View (`http://192.168.1.73:8077`), count how many show
-   "would dodge".
-
-**Then tell me "thrown" and the count.** I will copy the recordings in
-`data/throws` off the Pupper (that moves nothing), fit the correction from
-the moments both rear cameras saw the ball, check it in simulation and
-commit it to `config/dodge.yaml`.
-
-If straight-behind throws keep going unseen, the checkerboard is the fallback:
-`python3 tools/calibrate_camera.py elp_left` (then `elp_right`) with
-`tools/checkerboard_9x6.png` full screen 0.4–1 m from that camera, a third of
-the 25 views at the outer edge and top corners. It should end with
-`reprojection error` under 1 px; then tell me "calibrated".
+- **Do not run `tools/calibrate_camera.py` on `elp_left` or `elp_right`.** A
+  checkerboard run that does not cover the outer edge is worse than none. The
+  one from 27 Nov 18:23 (`config/calib/elp_left_intrinsics.yaml`) bent
+  straight-behind bearings by about 4°: in simulation straight-behind lobs
+  fell from 100 to 62–83 %, and replaying the 28 Nov throws from behind,
+  7 of 9 were dodged instead of 9 of 9. On the Pupper it was renamed to
+  `elp_left_intrinsics.yaml.checkerboard-2026-11-27.off` on 28 Nov; the node
+  uses the ideal lens from its next start.
+- [ ] `ls config/calib/` on the Pupper shows no `elp_*_intrinsics.yaml`.
+- To check again later: about 15 high lobs from 2–3 m straight behind, in dry
+  run, then tell me "thrown".
 
 ### D. Dry run, nobody throwing (5 min)
 
@@ -362,7 +354,7 @@ Every calibration distance below fits in 2 m.
   for their disagreeing on range), judges a ball seen only twice when it is
   climbing out of the top of a rear picture, and does not wait for a better
   look that cannot come. **This only works if the rear lenses are close to the
-  ideal model; step C4 checks that.**
+  ideal model; step C4 found that they are.**
 - The node judges a ball by how its direction moves, so it reacts to a ball
   that will sail over the robot as well as one that will hit, and to nothing
   that is not climbing in the picture the way an incoming ball does.
@@ -395,8 +387,8 @@ in view: 0 of 20.
   at the rates they reach when the Pi is not busy (rear 43 pictures a second,
   fisheye 22, instead of 17 and 19) take shoulder-height lobs from 78 % to
   93 %. Step B and anything else that frees the Pi's cores help.
-- Without step C4: a rear lens 4° off at its edge (ordinary for a 120° lens)
-  takes straight-behind lobs from 97 % to about 60 %.
+- A rear lens 4° off at its edge (what a partial checkerboard run gave)
+  takes straight-behind lobs from 97 % to about 60 %; see step C4.
 
 These assume the robot gets up to speed as fast as the config says (step F
 measures it). A slower robot loses most from the front, where it can only
@@ -697,7 +689,7 @@ on its stand (lying on the floor it cannot move), with the camera looking at
 something lit and detailed. If the knocks reach the IMU but not the picture,
 the tool prints how far the picture moved and how far it needed to.
 
-The rear lenses: step C4 (throws from behind; straight behind depends on it). Optional, for better accuracy later:
+The rear lenses: step C4 (checked from throws; no checkerboard run on them). Optional, for better accuracy later:
 `tools/calibrate_extrinsics.py` (exact camera angles), which explains itself
 with `--help`. The camera angles from the CAD are good enough to start.
 
