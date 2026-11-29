@@ -502,9 +502,22 @@ function buildStages() {
   $("stages").innerHTML = STAGES.map((x, i) => `<button class="stage" data-stage="${x[0]}" title="Start the run from here: place Pupper at this stage, facing along the line, then press Start.&#10;Terminal: pupper goto ${x[0]}"><span class="n">${i + 1}</span><span class="t">${x[1]}</span><span class="s">${x[2]}</span></button>`).join("");
   $("stages").addEventListener("click", e => { const b = e.target.closest(".stage"); if (!b || b.disabled) return; picked = picked === b.dataset.stage || b.dataset.stage === "SEEK" ? null : b.dataset.stage; if (snap) render(snap); });
 }
-$("start").onclick = () => { if (!snap) return; const missing = snap.limits.require.filter(n => !snap.alive[n]);
-  if (!snap.nav.motion && snap.server.mode === "robot") toast("Motion is off: this is a dry run. Pupper will listen and report but not walk.");
-  if (picked) { send("goto:" + picked); picked = null; } else send(missing.length ? "start!" : "start"); };
+function startNow() { const missing = snap.limits.require.filter(n => !snap.alive[n]);
+  if (picked) { send("goto:" + picked); picked = null; } else send(missing.length ? "start!" : "start"); }
+$("start").onclick = async () => { if (!snap) return;
+  const robot = snap.server.mode === "robot";
+  if (robot && !snap.nav.motion) toast("Motion is off: this is a dry run. Pupper will listen and report but not walk.");
+  // With motion allowed, a run without a walking controller only pauses as soon as Pupper has to move
+  // (29 Nov: Start anyway, a fix, then "paused: the walking controller is not active"). Stand it up first.
+  if (robot && snap.nav.motion && !snap.alive.walking) {
+    if (!confirm("Pupper is not standing: no walking controller is active.\n\nStand it up now and then start the run? " +
+                 "It will get to its feet. Floor clear, operator at the e-stop.\n\nCancel: nothing starts.")) return;
+    $("start").disabled = true; toast("Standing Pupper up…");
+    if (!(await send("robot:stand"))) { $("start").disabled = false; return; }
+    for (let i = 0; i < 30 && !(snap && snap.alive.walking); i++) await new Promise(r => setTimeout(r, 500));
+    if (!(snap && snap.alive.walking)) { $("start").disabled = false; toast("Pupper did not report a walking controller within 15 s: check Systems, then press Start again"); return; }
+  }
+  startNow(); };
 $("pause").onclick = () => { if (!snap) return; send(ACTIVE.includes(snap.nav.state) ? "pause" : "resume"); };
 $("end").onclick = () => send("end");
 $("throws").onclick = () => { if (snap) send(snap.nav.throws ? "throws_off" : "throws_on"); };

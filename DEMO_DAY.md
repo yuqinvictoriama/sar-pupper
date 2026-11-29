@@ -296,7 +296,7 @@ Keys: **Space** pause/resume, **/** or **Ctrl+K** console, **?** the list. Start
 ### 7.3 One take, click by click
 
 1. **Systems** all green (or you know which button stands in for the missing part).
-2. **Stand up.** Pupper stands on the start mark.
+2. **Stand up.** Pupper stands on the start mark, and **Walking controller** in Systems turns green. `start_demo.sh` never stands Pupper up by itself: this click does. (If you forget, **Start** with Allow motion on asks to stand Pupper up first.)
 3. Tick **Allow motion**. Without it, Start runs a **dry run**: the stages advance and the course shows what navigation would ask for, but Pupper does not move.
 4. **Start**. The cue band tells the survivor to call.
 5. When the throwers are ready: **Projectiles** (it turns green and reads **Projectiles over**; the Projectiles panel says ARMED).
@@ -313,6 +313,7 @@ Pause stops navigation but is not an e-stop. Anything unsafe: right-stick press.
 |---|---|---|
 | A red message pops up at the bottom | The page says why it refused | Read it; it names the fix |
 | **Start** pressed, nothing moves, but the stages advance | **Allow motion** is off: a dry run | Tick **Allow motion** |
+| Run paused: "the walking controller is not active" | Pupper was never stood up (or was relaxed): navigation needs a walking controller to move | **Stand up**, then **Resume** |
 | **Start** pressed, nothing at all | A part is missing (the button then reads **Start anyway**), or the IMU is missing (no start at all) | Open the console (`/`): a `preflight failed: missing …` line names the part. Stand Pupper up for "walking"; check `robot.log` for the rest |
 | "Mission Control has lost ROS" | An old Mission Control whose ROS link was stopped | `bash robot/stop_demo.sh`, then `bash robot/start_demo.sh` |
 | Label says **ROBOT: WAITING** | Navigation is not up yet | Wait a minute; then read `/tmp/sar-demo/robot.log` |

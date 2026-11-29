@@ -93,7 +93,7 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
         return {"who": who, "text": text, "tone": tone}
 
     if state == "IDLE":
-        return c("Everyone", "Places. Operator holds the gamepad. Press Start when the room is quiet.")
+        return c("Everyone", "Places. Operator holds the gamepad, presses Stand up, then Start when the room is quiet.")
     if state == "PREFLIGHT":
         return c("Everyone", "Silence. Survivor: wait for Pupper to finish its opening line.")
     if state == "SEEK":
@@ -131,6 +131,9 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
     if state == "RESCUE":
         return c("Survivor", "Pupper found you: comfort and subway surfers. Put the cardboard down, answer Pupper, "
                              "then set Pupper in front of the game monitor and play together.", "done")
+    if state == "PAUSED" and "walking controller" in (reason or ""):
+        return c("Operator", "Paused: Pupper is not standing (no walking controller). Press Stand up, then Resume.",
+                 "stop")
     if state == "PAUSED":
         return c("Operator", f"Paused: {reason or 'operator'}. Press Resume when Pupper is standing and clear.", "stop")
     if state == "HOLD":
