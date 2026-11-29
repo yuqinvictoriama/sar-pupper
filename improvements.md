@@ -91,34 +91,18 @@ recordings, all from straight behind.
 - **Full steps:** `DEPLOY.md`, steps C1–C3.
 - **Do it again in the demo room**, in the light you will throw in.
 
-### 3. Put the rear cameras on different USB controllers, step B (you, 5 min)
+### 3. Rear cameras on one USB controller: done, nothing to do
 
-- **Why:** both rear cameras shared `xhci-hcd.0`. With the node running, each
-  camera got 15–21 pictures a second.
-  - At those rates the camera speed limits dodging most.
-  - It matters even more for two balls (item 7).
-- **Which sockets:** the Pi 5 has two USB controllers. Each drives one blue
-  (USB 3) and one black (USB 2) socket. The cameras are USB 2, so any socket
-  works for them; what matters is that they are on different controllers.
-- **Plug moved, 28 Nov 16:13** (seen in the Pi's log):
-  - the robot's left rear camera went from `xhci-hcd.0` to `xhci-hcd.1`;
-  - the right rear camera stayed on `xhci-hcd.0`;
-  - the SanDisk stick is on `xhci-hcd.1`, next to the left camera. **It is
-    Pupper's system drive: never unplug it while Pupper is on.**
-- **Still to do,** on the Pupper in `~/sar-pupper/projectile-dodging`:
-  1. `bash robot/stop.sh`. Until then the dodge node runs without the left
-     camera, because its saved socket name is now out of date.
-  2. Run `python3 tools/find_cameras.py`. It should show one camera on
-     `xhci-hcd.0` and one on `xhci-hcd.1`.
-  3. Run `python3 tools/find_cameras.py --assign`. Cover the robot's left
-     rear camera when asked. Write down the two rates it prints at the end.
-  4. `bash robot/start.sh`.
-- **If the left camera's rate is still low** (under about 25 a second): the
-  stick's recordings may be crowding it. Shut Pupper down, move the stick to
-  the free blue socket, and start it again. Not tried yet.
-- **Full steps:** `DEPLOY.md`, step B.
-- The other camera-speed changes (half-size search, fisheye JPEG quality) are
-  in the Issues session's section.
+- **Decided 28 Nov:** both rear cameras stay on `xhci-hcd.0`. The other
+  controller's sockets are the only ones the microphone receiver's plug fits.
+- **It costs nothing.** The left camera was on `xhci-hcd.1` from 16:13 to
+  17:40 that day. On the same evening and code, the rear cameras ran at:
+  - 21.7 and 24.1 pictures a second with both on one controller (14 recordings);
+  - 22.2 and 24.8 with one moved (50 recordings).
+  - With the node running, the Pi's processor is the limit, not USB.
+- **After any plug moves:** `python3 tools/find_cameras.py --assign` on the
+  Pupper, covering the robot's left rear camera when asked.
+- The SanDisk stick is Pupper's system drive: never unplug it while Pupper is on.
 
 ### 4. Check the leg screws before each session (you, 2 min)
 
@@ -260,8 +244,8 @@ Changing direction freely mid-dodge made balls thrown together worse
    - from 30–60° apart;
    - from opposite sides.
 2. The recordings show when the second ball is first seen on the real
-   cameras. That tells us whether the half-size search or step B gets the
-   second ball known in time.
+   cameras. That tells us whether the half-size search gets the second
+   ball known in time.
 3. Only then arm it.
    - Leave 1.5 m clear on every side, and keep someone on the e-stop.
 
@@ -434,7 +418,6 @@ that it comes up.
 - Send Claude the "frames a second possible" lines for `elp_left` and
   `elp_right` from both runs.
   - Half size is only worth more work if it roughly doubles the rate.
-  - Moving a camera to another USB controller (item 3) may matter more.
 
 ### 15. Leave the fisheye JPEG quality at 85
 

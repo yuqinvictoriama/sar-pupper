@@ -29,7 +29,7 @@ would make and never moves the robot until you arm it in step G.
 | **Straight behind** | The rear cameras see only 30° above the horizontal there, so a lob is out of sight 0.1 s after release, and they cannot be tilted. The node now pools both rear cameras' looks, judges a climbing ball on two looks when no third comes, and does not wait on a ball it can no longer see. Simulated straight behind: high lobs from 2–2.5 m 60 → 85 %, shoulder-height 62 → 72 %; all directions together, the rear cone is at 90 %. Not yet run on the robot. |
 | **Accuracy check, 27 Nov (on the Mac)** | Every direction scored in simulation at the rates the cameras really ran at during the armed lobs (15–21 pictures a second each, 50–70 ms from picture to decision; the old figures assumed 43). Straight behind was the weak spot, for three reasons now fixed: the two rear cameras' looks were not combined when the ball crossed from one to the other, the 63 mm between their lenses read as sideways motion, and their size calibrations disagree by 25 % on range. Straight behind went 90 → 97 % (lobs from 2–3 m), 93 → 100 % (3–4 m), 80 → 87 % (shoulder height); no other direction got worse, and no new false dodges in simulation or in the 339 recordings. Figures per direction are under [The room and the throw](#the-room-and-the-throw). Also found: **the rear lenses have never been measured**, and a lens a few degrees off at the edge undoes most of the straight-behind gain, so step C4 checked them with throws from behind (28 Nov): they are close enough to ideal. **Not yet run on the robot.** |
 | **Two balls, 27 Nov (on the Mac)** | After a dodge the node used to ignore every ball for about 2 s (the dodge, settling, then a further second meant to stop it dodging the same ball twice), so a second ball thrown 0.8–1.6 s after the first was mostly not dodged. Now only the ball just dodged waits; a different one, first seen at least 1.2 m away, is dodged as soon as the robot is level again. Simulated, second ball 0.8–1.6 s after the first: 28–73 % of tries untouched before, 85–93 % now (one ball alone: 95 %). Two balls arriving together from different sides cannot both be cleared most of the time: sideways is too slow (88–95 % of tries untouched either way). The e-stop still blocks every dodge for a second. **Not yet run on the robot.** |
-| **Open** | Both rear cameras share one USB controller and deliver about 43 pictures a second instead of 90 (step B). With the node running, the Pi's four cores are full and each camera gets 15–21: the camera rate is now what limits dodging most. |
+| **Open** | With the node running, the Pi's four cores are full and each rear camera gets 21–25 pictures a second (28 Nov): the camera rate is what limits dodging most, and it is the processor, not USB (step B). |
 
 ## What to do next
 
@@ -51,30 +51,21 @@ python3 -m unittest discover -s tests
 The line `note: the colour calibration in ... fisheye_color.yaml is for hue 9-28 ... is being ignored`
 is expected until step C.
 
-### B. Put the rear cameras on different USB controllers (5 min, optional)
+### B. Rear cameras: keep both on the same USB controller (nothing to do)
 
-Both rear cameras are on `xhci-hcd.0`. Moving one may raise their rate from
-about 43 pictures a second; this has not been tried. Skip it if you are short
-of time: A to G work without it.
-
-```bash
-bash robot/stop.sh
-```
-
-```bash
-python3 tools/find_cameras.py
-```
-
-Move **one** rear camera's plug to another socket on the Pi and run it again,
-until the list shows one camera on `xhci-hcd.0` and the other on `xhci-hcd.1`. Then:
+Both rear cameras stay on `xhci-hcd.0`: the other controller's sockets are
+kept for the microphone receiver, the only sockets its plug fits. Separate
+controllers were tried on 28 Nov (16:13–17:40) and made no difference: on the
+same evening and code the rear cameras ran at 21.7 and 24.1 pictures a second
+with both on one controller (14 recordings) and 22.2 and 24.8 with one moved
+(50 recordings). With the node running, the Pi's processor is the limit, not
+USB. After any plug moves:
 
 ```bash
 python3 tools/find_cameras.py --assign
 ```
 
-- [ ] Cover the **robot's left** rear camera when asked. It ends by running both cameras together and printing each one's rate. Write the two rates down for me.
-
-Detail: [stage 4a and 4b](#4-find-the-rear-cameras-set-their-exposure-look-through-each).
+- [ ] Cover the **robot's left** rear camera when asked.
 
 ### C. Calibrate the three cameras with the ball, and the rear lenses (30–40 min)
 
@@ -397,7 +388,7 @@ in view: 0 of 20.
 - **The cameras' rate is what limits this most.** In simulation, the cameras
   at the rates they reach when the Pi is not busy (rear 43 pictures a second,
   fisheye 22, instead of 17 and 19) took shoulder-height lobs from 78 % to
-  93 % (27 Nov, with the old moves). Step B and anything else that frees the Pi's cores help.
+  93 % (27 Nov, with the old moves). Anything that frees the Pi's cores helps.
 - A rear lens 4° off at its edge (what a partial checkerboard run gave)
   takes straight-behind lobs from 97 % to about 60 %; see step C4.
 
@@ -518,9 +509,7 @@ identified by USB socket, so run this again whenever a plug moves.
 It finishes by running both cameras **at the same time**, which is what the
 dodge node does, and prints the frame rate of each (`python3 tools/find_cameras.py --both`
 repeats just this). If each camera works alone but one fails here, they are
-starving each other: put them on different USB controllers (move one plug
-until the list in 4a shows one camera on `xhci-hcd.0` and the other on
-`xhci-hcd.1`, then `--assign` again), check the USB power note above, or lower
+starving each other: check the USB power note above, or lower
 the mode for both by creating `config/calib/mode.yaml`:
 
 ```yaml
@@ -987,7 +976,7 @@ robot idle.
 | `cannot open the camera: there is no camera on that USB socket` | That camera is not connected as far as the Pi can tell, or its plug moved | Stage 4a, then 4b |
 | An ELP picture is near-black | Short exposure at the camera's default gain | `python3 tools/tune_exposure.py <camera>` (stage 4c) |
 | An ELP picture is very yellow (or very blue) | White balance fixed at a colour temperature that does not match the room's light | `python3 tools/tune_exposure.py <camera>` (stage 4c), then the colour and size steps of stage 5 again |
-| One ELP works alone but not with the other | Shared USB bandwidth or power | Stage 4b: different controllers, `usb_max_current_enable=1`, or `fps: 60` |
+| One ELP works alone but not with the other | Shared USB bandwidth or power | `usb_max_current_enable=1`, or `fps: 60` (not separate controllers: those sockets are kept for the microphone) |
 | Red boxes around the edge of the fisheye picture | Colour fringe at the lens rim | `python3 tools/fit_image_circle.py fisheye --write` (stage 4d) |
 | Range to a ball on the floor reads far too short and its box flickers | Colour range too wide: the blob is the ball plus the floor it lights up | `calibrate_color.py` for that camera (stage 5) |
 | No track although the ball is in view | Colour settings do not match this lighting, or the ball is in poor light | `view.py <camera> --mask`: the ball should be white. If not, 4c then the colour step again; add light if the colour step reports little margin |
@@ -1059,7 +1048,6 @@ Logs: `/tmp/sar-dodge/robot.log` (the page's: `dodging_view.log`). Every throw i
   on the robot; the white-balance wake running by itself after a power-up (the
   mechanism was shown by hand on the live cameras); the fixes for false dodges
   from handled and still balls (checked on five recordings and in simulation
-  only); the colour step's new rules; whether separate USB
-  controllers raise the rear cameras' rate; and how the real robot accelerates.
+  only); the colour step's new rules; and how the real robot accelerates.
   Expect to adjust numbers in `config/` along the way. `/tmp/sar-dodge/robot.log`
   says what the node could not do.
