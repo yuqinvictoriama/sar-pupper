@@ -156,7 +156,8 @@ def test_node_with_motion_turns_walks_and_arms_the_dodge_on_the_teams_signal(tmp
     r.run(1.5)
     assert json.loads(r.sent("/nav/state")[-1].data)["state"] == "RESCUE" and r.armed() is False
     saved = [e for e in r.events() if e["event"] == "saved"]
-    assert saved and saved[-1]["distance_m"] == 6
+    from nav.config import DemoConfig
+    assert saved and saved[-1]["distance_m"] == round(DemoConfig().course.length)    # where goto:ARRIVE puts it
 
 
 def test_estop_message_pauses_the_run(tmp_path):

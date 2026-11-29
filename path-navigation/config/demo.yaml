@@ -5,13 +5,16 @@
 
 
 # The course, measured along the line from the start mark. "Demo instructions" in README.md is the same layout.
+# Measured on the demo floor, 2026-11-29: start 0, second listen 2 m, throws 3 to 5 m, survivor 5.97 m.
+# The survivor's place (cover_near, length) is for the simulation, Mission Control's map and the cues for
+# people ONLY: navigation never reads it. Pupper finds the survivor by sound and sight.
 course:
-  length: 6.0                     # Pupper's body centre when it stands in front of the cover
+  length: 5.1                     # Pupper's body centre when it stands in front of the cover (simulation, goto)
   # The first 2 m are open floor: terrain agility walks around anything in the way.
   refix_at: 2.0                   # second listen: not before this
   throw_from: 3.0                 # throw window, by Pupper's body centre
-  throw_to: 5.2
-  cover_near: 6.4                 # cover, near face
+  throw_to: 5.0
+  cover_near: 5.52                # cover, near face: the survivor (5.97 m) is about 0.45 m behind it
   cover_width: 1.2
   thrower_along: 4.0              # throwers stand level with this
   thrower_side: 3.0               # and this far either side of the line
@@ -104,15 +107,13 @@ gauntlet:
 
 # Stopping at the cover and waiting for the phrase.
 arrive:
-  keyword_anywhere: true          # "You found me, Pupper!" ends the search from any stage
-  keyword_from: 4.0               # with keyword_anywhere false: the phrase is ignored before this distance
-  cover_from: 4.8                 # a tall thing ahead past this distance is the cover
+  keyword_anywhere: true          # "You found me, Pupper!" ends the search from any stage (false: only at the cover)
+  cover_min_width: 0.8            # m: a tall thing ahead this wide or wider is the cover, at any distance
   cover_cone_deg: 35.0
   stop_range: 0.45                # m from the lens to the cover at which to stop
   home_on_cover: true             # steer at the middle of the cover once it is seen
   home_max_deg: 20.0
-  hard_stop: 7.2                  # m: stop here whatever else is true
-  blind_stop: 6.0                 # m: stop here if terrain agility's camera has gone quiet
+  hard_stop: 7.2                  # m: the end of the floor. A room limit for safety, not where the survivor is
   repeat_s: 10.0                  # say "I'm here" again this often while waiting for the phrase
   give_up_s: 30.0                 # then tell the team and wait for the operator
 

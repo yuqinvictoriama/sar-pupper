@@ -30,7 +30,7 @@ It also starts the sound module (the DJI receiver must be plugged in, in Q mode:
 
 ## Demo instructions
 
-**For filming (2026-11-29), follow [`../DEMO_DAY.md`](../DEMO_DAY.md).** Where it differs from what follows, it wins: the survivor calls "Help!" every 5 s throughout; dodging is armed by the team's **Projectiles** / **Projectiles over** signal in Mission Control (`gauntlet.team_signal`), not by the 3 m and 5.2 m markers; "You found me, Pupper!" ends the search from any stage (`arrive.keyword_anywhere`); comfort hands over to the subway-surfers game (`comfort.command`, `/mission/mode`).
+**For filming (2026-11-29), follow [`../DEMO_DAY.md`](../DEMO_DAY.md).** Where it differs from what follows, it wins: the survivor calls "Help!" every 5 s throughout; dodging is armed by the team's **Projectiles** / **Projectiles over** signal in Mission Control (`gauntlet.team_signal`), not by the 3 m and 5 m markers; "You found me, Pupper!" ends the search from any stage (`arrive.keyword_anywhere`); comfort hands over to the subway-surfers game (`comfort.command`, `/mission/mode`).
 
 Everything the team needs to set up and run the demo. Mission Control shows the same cues live, one at a time, in large type: put the laptop where the survivor's helper and the throwers can see it.
 
@@ -53,11 +53,11 @@ Everything the team needs to set up and run the demo. Mission Control shows the 
 Lay the tape measure from the start mark to where the cover will stand. That is **the line**. Every distance is read off that tape, from the start mark. **Take the tape measure away before the run**: it is an obstacle too.
 
 ```
- metres  0                                   2.0   3.0                 5.2      6.0   6.4
-         |-----------------------------------|-----|===================|--------|-----|▓▓ survivor
-       start                               second first-throw      last-throw  Pupper cover
-        mark                                 call    markers          markers    stops
-         |<------ first 2 m: open floor ----->|<------------ last 4 m: dodging ------------>|
+ metres  0                                   2.0   3.0             5.0  ~5.1  5.52   5.97
+         |-----------------------------------|-----|===============|----|-----|▓▓----survivor
+       start                               second first-throw  last-throw Pupper cover
+        mark                                 call    markers     markers  stops
+         |<------ first 2 m: open floor ----->|<------- dodging, while the team says so ------->|
                                               Thrower L: 3 m left of the line, level with 4.0 m
                                               Thrower R: 3 m right of the line, level with 4.0 m
 ```
@@ -67,12 +67,14 @@ Lay the tape measure from the start mark to where the cover will stand. That is 
 | **Start mark** | 0 m | A small cross Pupper stands over. It may face any way; facing away from the survivor shows off the turn |
 | **Second-call markers** | 2.00 m | One each side, **1 m off the line**. Pupper stops for the second call between here and about 2.8 m |
 | **First-throw markers** | 3.00 m | One each side, 1 m off the line |
-| **Last-throw markers** | 5.20 m | One each side, 1 m off the line |
-| **Cover**, near face | 6.40 m | Centred on the line, square to it. Pupper stops about 0.3 m short of it |
+| **Last-throw markers** | 5.00 m | One each side, 1 m off the line |
+| **Cover**, near face | about 5.52 m | Centred on the line, square to it, about 0.45 m in front of the survivor. Pupper stops about 0.4 m short of it |
 | **Survivor** | Behind the middle of the cover | Sitting or crouching, out of sight, head within half a metre of the cover |
 | **Throwers** | 3 m either side of the line, level with 4.0 m | Mark the two spots. They do not move during the run |
 
-These numbers are `course:` in `config/demo.yaml`. If you move anything, change it there too and run `python3 sim/course_sim.py --runs 100` before trusting the new layout.
+Measured on the demo floor on 2026-11-29: start 0 m, second listen 2 m, throws 3 to 5 m, survivor 5.97 m (the cover's 5.52 m is assumed, 0.45 m in front). These numbers are `course:` in `config/demo.yaml`, which the simulation, Mission Control's map and the cues for people use.
+
+**Navigation is never told where the survivor is**, neither the distance nor the direction. It turns to the voice from its own sound fix, judges the second listen against its own first line, and takes a tall thing ahead at least 0.8 m wide (`arrive.cover_min_width`) for the cover at whatever distance it turns up. `test_navigation_is_never_told_where_the_survivor_is` runs the same mission with the survivor's place in the config at 3 m and at 9 m and checks every command is the same; `test_it_finds_the_survivor_wherever_they_are` moves the survivor in the simulation to 3.6 m and 7.0 m. So the survivor can move without any change on the robot; if you change the layout, change `course:` too only so the simulation and the map match, and run `python3 sim/course_sim.py --runs 100`.
 
 Rules for the floor:
 
@@ -102,7 +104,7 @@ Rules for the floor:
 | 4 | Walks the open floor along the line to the voice, slowly (about 15 s), around anything in the way | – | Silence. **No throws.** Nobody near the line |
 | 5 | Stops at the 2 m markers | **"Call out again, so I can find you."** | **Second call.** Survivor waits for the sentence to end, then calls **"Help! Help me!"** twice, 2 s apart, then stays quiet. Everyone else silent |
 | 6 | Turns a little toward the voice and walks on, slowly | – | Throwers get ready |
-| 7 | Walks from the 3.0 m markers to the 5.2 m markers, dodging | "Something flew past me. I'm okay. Still coming." after a dodge | **Throw window.** Throwers follow the throwing rules below |
+| 7 | Walks from the 3.0 m markers to the 5.0 m markers, dodging | "Something flew past me. I'm okay. Still coming." after a dodge | **Throw window.** Throwers follow the throwing rules below |
 | 8 | Stops in front of the cover | **"I'm here. I can't see you. Can you hear me?"** | Throwers stop. Silence |
 | 9 | Holds still, listening | – | **The phrase.** Survivor, still behind the cardboard, says **"You found me, Pupper!"** in one go, clearly, at speaking-up volume, toward Pupper. If Pupper does not answer, again every 3 s |
 | 10 | Stops searching and stands still: the comfort state | "I've got you. You're not alone now. I'm staying right here." Then "You did the hard part…", "Breathe with me…", then its questions | **Survivor puts the cardboard down** (slowly, away from Pupper, not onto it), then answers: name, hurt or not, can walk or not, anyone else. The audience may react now |
@@ -125,7 +127,7 @@ Rules for the floor:
 
 ### Throwing rules
 
-- **Only while Pupper's body is between the 3.0 m and 5.2 m markers.** Mission Control's banner says "THROW WINDOW OPEN" and "STOP THROWING".
+- **Only while Pupper's body is between the 3.0 m and 5.0 m markers.** Mission Control's banner says "THROW WINDOW OPEN" and "STOP THROWING".
 - **Underhand lobs only**, released at waist to chest height, peaking between the thrower's shoulder and about 30 cm above their head.
 - **From the marked spots**, 3 m to the side. Balls then arrive from Pupper's side, where it dodges best, and its escape is forward or back along its own line.
 - **One ball in the air at a time, at least 3 s apart.** Throwers alternate: left, right, left. Expect four to eight throws.
@@ -165,7 +167,7 @@ If a part is not ready on the day, each of these is still a working demo:
 | Not ready | Do this instead |
 |---|---|
 | Sound bearing | Pupper turns to a bearing the operator clicks on the compass (first and second call) |
-| Terrain agility | `robot/start_demo.sh --no-terrain` on open floor; Pupper then stops at the cover by distance alone (6.0 m), so measure the course carefully |
+| Terrain agility | `robot/start_demo.sh --no-terrain` on open floor; Pupper then cannot see the cover and is not told where it is, so it walks on until the survivor says the phrase (or the end of the floor, `arrive.hard_stop`); operator ready on the e-stop |
 | Phrase detector | `--no-keyword`; the operator presses **Survivor said the phrase** |
 | Dodging | `--no-dodge`; the throwers stand down |
 | Gemini | `--no-voice`; Pupper's lines appear in Mission Control, and the personality's own voice says the call-outs if it has recordings |
@@ -184,7 +186,7 @@ One page, port 8078. It is the same page on the robot and in simulation.
 | **Stages** | The eight stages, with the current one marked. Click one while idle to start the run from there |
 | **The course** | Top view: the open first 2 m, markers, throw window, the cover, survivor, throwers; Pupper where it believes it is; the line to the voice (violet); bearings as rays while it listens; balls in flight (simulation) |
 | **Sound** | A compass with every bearing heard (solid = used, dashed = ignored because Pupper was talking or moving), the fix with the ±5° margin, and the phrase detector's microphone levels. **Click the dial to send a bearing by hand.** **Survivor said the phrase** stands in for the detector |
-| **Terrain and cover** | What the front camera sees (obstacles by bearing and range, ±80°, to 2.5 m), terrain agility's state and mode, the nearest tall thing and its width, and the cover once it is seen (from 4.8 m on) |
+| **Terrain and cover** | What the front camera sees (obstacles by bearing and range, ±80°, to 2.5 m), terrain agility's state and mode, the nearest tall thing and its width, and the cover once it is seen (looked for from the second listen on: tall, 0.8 m wide or more) |
 | **Projectiles** | Balls being tracked around Pupper, the dodge node's state, armed or not, dodges so far, camera frame rates, and a link to Pupper Dodging View (port 8077) |
 | **Systems** | What is alive. Robot: **Stand up**, **Relax**. Simulation: speed, a new room, the bearing error, and switches for the second call, the throws and the phrase |
 | **Console** | One log, the same lines as `tools/pupper watch` in a terminal: every command in its terminal form (marked *page* or *terminal*, whichever sent it), every mission event and state change with the run time, each line Pupper said, and the output of the checks. Filters: everything, the run, commands, checks. **A prompt** takes the same words as `tools/pupper` (`start`, `pause`, `goto gauntlet`, `bearing 30`, `run log`, `help`), with suggestions as you type, Tab to complete and ↑/↓ for history. **Checks** run with one click (below) |
@@ -247,7 +249,7 @@ any active state ⇄ PAUSED (joystick, e-stop, fall, operator)        any active
 | CONFIRM | Listens again, nose-on, and blends the two looks | A bearing within 10° (go), over 25° off (back to SEEK), or 6 s (go with the first) | off | off |
 | ZONE1 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor); terrain agility walks it around anything in the way | Past 2.0 m | off | avoid |
 | REFIX | Stops, asks for the second call, redraws the line from where it stands | A bearing within 20° of where the survivor should be, or 6 s | off | report |
-| ZONE2 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor), steering at the cover once it is seen | The phrase (past 4.0 m), the cover within 0.45 m (past 4.8 m), or 7.2 m | **armed** | report |
+| ZONE2 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor), steering at the cover once it is seen | The phrase, the cover within 0.45 m (wherever it is seen), or the end of the floor (7.2 m, a room limit) | **armed** | report |
 | ARRIVE | Stands in front of the cover; says "I'm here" every 10 s; after 30 s tells the team | The phrase, or the operator's button | armed | report |
 | RESCUE (shown as "Comfort") | The search is over. Stands still; the voice does the comfort steps while the survivor puts the cardboard down | Operator ends the run | off | off |
 

@@ -115,6 +115,7 @@ class Mission:
         self.blocked_avoiding = False
         self.cover_seen = False
         self.cover_range = None
+        self.blind_noted = False                # "camera_quiet" noted once per run
         self.keyword_ignored = 0
         self.throws = False                     # the team has said projectiles are coming (team_signal)
         # arrive
@@ -259,7 +260,7 @@ class Mission:
     def _keyword(self, phrase: str, operator: bool = False) -> None:
         a = self.cfg.arrive
         anywhere = a.keyword_anywhere and (self.state in ACTIVE or self.state in (PAUSED, HOLD))
-        if anywhere or self.state == ARRIVE or (self.state == ZONE2 and self.reck.s >= a.keyword_from):
+        if anywhere or self.state == ARRIVE:
             # "Not the phrase: carry on" goes back to where it was (paused stays paused)
             self.resume_state = self.state if self.state not in (PAUSED, HOLD) else self.resume_state
             self.throws = False
@@ -555,13 +556,15 @@ class Mission:
         return line_command(self.reck.d, self.reck.heading_error, cfg.walk.cruise, cfg.walk)
 
     def _refix(self, inp: Inputs):
-        cfg, c = self.cfg.refix, self.cfg.course
+        cfg = self.cfg.refix
         self._listen(inp)
         if self.listen_from is None:
             return None
         fix = self._operator_fix(inp)
         decided = fix is not None
-        expected = wrap(inp.yaw + self.reck.bearing_to(c.cover_near + 0.3))     # where the survivor should be
+        # Where Pupper itself believes the voice is: along the line it drew from its own first fix.
+        # Nothing about where the survivor really is (distance or direction) is known to navigation.
+        expected = self.reck.line.heading
         if fix is None:
             best = self.collector.best(inp.t, prior=expected)
             first = self.collector.first_time()
@@ -611,26 +614,31 @@ class Mission:
                 self.dodges += 1
                 self._note("dodged", n=self.dodges, s=round(s, 1))
 
+        # The end of the floor: a limit of the room, for safety, not where the survivor is.
         if s >= cfg.arrive.hard_stop:
-            return self._arrived("as far as I go", inp)
+            return self._arrived("the end of the floor", inp)
+        # Pupper is told nothing about where the survivor is. It finds the cover by seeing it: a tall
+        # thing ahead, as wide as a board, at whatever distance it turns up. Narrower tall things in the
+        # lane are obstacles. With the camera quiet it cannot see the cover: it walks on until the
+        # survivor says the phrase (or the end of the floor), and says so once.
         scan_ok = bool(inp.terrain.get("scan_fresh", False))
-        if not scan_ok and s >= cfg.arrive.blind_stop:
-            return self._arrived("by distance, the camera is quiet", inp)
+        if not scan_ok and not self.blind_noted:
+            self.blind_noted = True
+            self._note("camera_quiet", s=round(s, 2))
 
         bias = 0.0
-        if s >= cfg.arrive.cover_from:
-            hit = self._tall_ahead(inp, cfg.arrive.cover_cone_deg)
-            if hit is not None:
-                rng, centre, width, _ = hit
-                if not self.cover_seen:
-                    self.cover_seen = True
-                    self._note("cover_seen", range=round(rng, 2), s=round(s, 2))
-                self.cover_range = rng
-                if rng <= cfg.arrive.stop_range:
-                    return self._arrived("the cover is in front of me", inp)
-                if cfg.arrive.home_on_cover and rng > 0.8 and 0.5 <= width <= 2.5:
-                    limit = math.radians(cfg.arrive.home_max_deg)
-                    bias = max(-limit, min(limit, centre))
+        ahead = self._tall_ahead(inp, cfg.arrive.cover_cone_deg)
+        if ahead is not None and (self.cover_seen or ahead[2] >= cfg.arrive.cover_min_width):
+            rng, centre, width, _ = ahead
+            if not self.cover_seen:
+                self.cover_seen = True
+                self._note("cover_seen", range=round(rng, 2), s=round(s, 2))
+            self.cover_range = rng
+            if rng <= cfg.arrive.stop_range:
+                return self._arrived("the cover is in front of me", inp)
+            if cfg.arrive.home_on_cover and rng > 0.8 and 0.5 <= width <= 2.5:
+                limit = math.radians(cfg.arrive.home_max_deg)
+                bias = max(-limit, min(limit, centre))
         else:
             # something tall in the lane where nothing should be: stop, look again, then go round it
             hit = self._tall_ahead(inp, 25.0)

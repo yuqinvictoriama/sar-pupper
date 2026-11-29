@@ -294,7 +294,7 @@ def test_zone1_keeps_asking_while_terrain_walks_around_and_says_so():
 
 
 def by_distance():
-    """The behaviour before 2026-11-29: dodging armed by distance, the phrase only late in the run."""
+    """The behaviour before 2026-11-29: dodging armed by distance, the phrase only at the cover."""
     return apply(DemoConfig(), {"gauntlet": {"team_signal": False}, "arrive": {"keyword_anywhere": False}})
 
 
@@ -333,29 +333,32 @@ def cover(rng, bearing=0.0, width=1.2):
             "width": width, "tall": True, "is_box": False}
 
 
-def test_the_phrase_is_ignored_early_and_ends_the_search_late():
+def test_with_keyword_anywhere_off_the_phrase_counts_only_at_the_cover():
     r = Rig(cfg=by_distance())
     r.to_zone2()
-    r.tick(keyword="YOU_FOUND_ME_PUPPER")           # at 2 m: too early
-    assert r.m.state == M.ZONE2 and "keyword_ignored" in r.events
-    r.m.reck.set_s(4.5)
+    for s in (2.5, 4.5, 6.5):                       # walking, however far: not yet (no distance is "near")
+        r.m.reck.set_s(s)
+        r.tick(keyword="YOU_FOUND_ME_PUPPER")
+        assert r.m.state == M.ZONE2 and "keyword_ignored" in r.events
+    r.obstacles = [cover(0.4)]
+    r.tick(0.2)
+    assert r.m.state == M.ARRIVE
     r.tick(keyword="YOU_FOUND_ME_PUPPER")
     assert r.m.state == M.RESCUE and "saved" in r.events
     assert r.out.arm_dodge is False and r.out.terrain_mode == "off"
-    r.tick(1.0, commands=["resume"])                # it was not the phrase: carry on
-    assert r.m.state == M.ZONE2
+    r.tick(1.0, commands=["resume"])                # it was not the phrase: back to waiting at the cover
+    assert r.m.state == M.ARRIVE
 
 
 def test_it_stops_at_the_cover_and_waits_for_the_phrase():
     r = Rig(cfg=by_distance())
     r.to_zone2()
-    r.obstacles = [cover(1.5)]
+    r.obstacles = [cover(0.5, width=0.3)]           # tall but narrow, in the lane: an obstacle, not the cover
     r.tick(0.5)
-    assert r.m.state == M.ZONE2                     # a tall thing ahead, but the cover is not expected yet
+    assert r.m.state == M.ZONE2 and "blocked" in r.events and "cover_seen" not in r.events
     r.obstacles = []
     r.tick(3.5)                                     # (it stood for the obstacle; clear it and walk on)
-    r.m.reck.set_s(5.0)
-    r.obstacles = [cover(1.5)]
+    r.obstacles = [cover(1.5)]                      # still only about 2 m along: the cover is wherever it is seen
     r.tick(0.3)
     assert "cover_seen" in r.events and r.m.state == M.ZONE2
     r.obstacles = [cover(0.4)]
@@ -417,16 +420,39 @@ def test_the_phrase_ends_the_search_from_any_stage():
     assert r.m.state == M.ZONE2
 
 
-def test_hard_stop_and_blind_stop():
+def test_the_end_of_the_floor_and_a_quiet_camera():
     r = Rig()
     r.to_zone2()
     r.m.reck.set_s(7.25); r.tick(0.1)
-    assert r.m.state == M.ARRIVE
+    assert r.m.state == M.ARRIVE and "floor" in r.m.arrive_why      # a room limit, not the survivor's place
     r2 = Rig()
     r2.to_zone2()
-    r2.terrain["scan_fresh"] = False
-    r2.m.reck.set_s(6.05); r2.tick(0.1)
-    assert r2.m.state == M.ARRIVE and "camera" in r2.m.arrive_why
+    r2.terrain["scan_fresh"] = False                # blind: it cannot see the cover, and no distance stands in
+    r2.m.reck.set_s(6.05); r2.tick(0.5)
+    assert r2.m.state == M.ZONE2 and r2.events.count("camera_quiet") == 1 and r2.out.cmd[0] > 0
+    r2.tick(keyword="YOU_FOUND_ME_PUPPER")          # the survivor's phrase stops it
+    assert r2.m.state == M.RESCUE
+
+
+def test_navigation_is_never_told_where_the_survivor_is():
+    """The same run, with the survivor's place in the config moved from 3 m to 9 m: navigation does
+    exactly the same, command for command. It only finds the survivor by sound and sight."""
+    def run(cover_near):
+        r = Rig(cfg=apply(DemoConfig(), {"course": {"cover_near": cover_near, "length": cover_near - 0.4}}))
+        r.to_zone1(bearing=40.0)
+        trace = []
+        for k in range(400):
+            if k == 60:
+                r.m.reck.set_s(2.1)
+            if 120 <= k < 125:
+                r.tick(bearings=[(D(-4.0), 1.0)])
+            r.obstacles = [cover(1.2)] if k > 300 else []
+            r.tick(0.1)
+            trace.append((r.m.state, r.out.cmd and tuple(round(v, 6) for v in r.out.cmd), round(r.m.reck.line.heading, 6)))
+        return trace, r.events
+    near, far = run(3.0), run(9.0)
+    assert near == far
+    assert "line_redrawn" in near[1] and "cover_seen" in near[1]
 
 
 def test_dodges_are_counted_but_not_announced_twice():
@@ -480,7 +506,7 @@ def test_end_run_and_starting_from_a_stage():
     r.tick(3.0)
     assert r.m.state == M.IDLE
     r.tick(commands=["goto:ARRIVE"])
-    assert r.m.state == M.ARRIVE and abs(r.m.reck.s - 6.0) < 1e-6 and "arrived" in r.events
+    assert r.m.state == M.ARRIVE and abs(r.m.reck.s - r.m.cfg.course.length) < 1e-6 and "arrived" in r.events
     r.tick(commands=["goto:ZONE1"])                 # not while a run is going
     assert r.m.state == M.ARRIVE
 

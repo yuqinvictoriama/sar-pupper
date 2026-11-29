@@ -118,7 +118,7 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
             return c("Survivor", "Pupper is listening: keep calling \"Help!\" every 5 seconds.", "go")
         return c("Survivor", "SECOND CALL: \"Help! Help me!\" twice, 2 seconds apart. Then stay quiet.", "go")
     if state == "ZONE2":
-        lo, hi = (course.throw_from, course.throw_to) if course is not None else (3.0, 5.2)
+        lo, hi = (course.throw_from, course.throw_to) if course is not None else (3.0, 5.0)
         if s < lo:
             return c("Throwers", "Get ready. Throw only after Pupper passes the first pair of markers.")
         if s <= hi:

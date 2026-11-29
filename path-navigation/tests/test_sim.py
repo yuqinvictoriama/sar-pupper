@@ -45,10 +45,23 @@ def test_it_ends_in_front_of_the_cover_in_nearly_every_room():
     assert all(r["walk_arounds"] == 0 for r in results)                 # open floor to the gauntlet
 
 
+def test_it_finds_the_survivor_wherever_they_are():
+    """The room's survivor moved nearer and farther: navigation is not told (it never reads the
+    course's cover_near), and still ends in front of the cover by sound and sight."""
+    for cover_near in (3.6, 7.0):
+        cfg = DemoConfig()
+        cfg.course.cover_near, cfg.course.length = cover_near, cover_near - 0.4
+        if cover_near < 5.0:        # the (simulated) team ends the throws before Pupper reaches the cover
+            cfg.course.throw_from, cfg.course.throw_to = 2.2, 2.9
+        results = [CourseSim(cfg, SimOptions(seed=k)).run() for k in range(6)]
+        assert sum(r["reached"] for r in results) >= 5, (cover_near, [(r["state"], r["reason"], r["x"]) for r in results])
+
+
 def test_without_the_phrase_it_still_stops_at_the_cover():
     sim = CourseSim(DemoConfig(), SimOptions(seed=3, says_phrase=False))
     res = sim.run(max_time=420.0)
-    assert res["state"] == "ARRIVE" and 5.3 < res["x"] < 6.3 and res["clear_cover"] > 0.1
+    c = sim.cfg.course
+    assert res["state"] == "ARRIVE" and c.cover_near - 1.1 < res["x"] < c.cover_near and res["clear_cover"] > 0.1
     names = [n for _, n in res["events"]]
     assert names.count("arrived") >= 2 and "hold" in names and "saved" not in names
     sim.command("phrase")                               # the operator's button

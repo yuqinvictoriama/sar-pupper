@@ -423,7 +423,7 @@ function drawFan(s) {
   const tall = t.obstacles.filter(o => o.tall && !o.is_box).sort((a, b) => a.nearest - b.nearest)[0];
   $("terraindl").innerHTML = row("Doing", ({ CRUISE: "watching", REPORT: "watching (not steering)", AVOID: "walking around it", HOLD: "holding", DISABLED: "off" })[t.state] || t.state || "–") +
     row("Nearest tall", tall ? `${fmt(tall.nearest, 2)} m at ${fmt(Math.abs(tall.bearing_deg), 0)}° ${tall.bearing_deg >= 0 ? "left" : "right"}` + (tall.width ? ` · ${fmt(tall.width, 2)} m wide` : "") : "none in view") +
-    row("Cover", s.nav.cover_seen ? `seen · ${fmt(s.nav.cover_range, 2)} m ahead` : s.nav.s >= s.limits.cover_from ? "looking for it" : `looked for from ${fmt(s.limits.cover_from, 1)} m`) +
+    row("Cover", s.nav.cover_seen ? `seen · ${fmt(s.nav.cover_range, 2)} m ahead` : s.nav.state === "ZONE2" ? `looking for it (tall, ${fmt(s.limits.cover_min_width, 1)} m wide or more)` : "looked for after the second listen") +
     (t.reason ? row("Reason", esc(t.reason)) : "") + (t.scan_ms != null ? row("Scan", fmt(t.scan_ms, 0) + " ms") : "");
 }
 

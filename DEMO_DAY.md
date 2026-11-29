@@ -4,7 +4,7 @@ Written 2026-11-29 for the filming session. This is the one page to follow on th
 
 ## 0. Read this first
 
-**The parts together have never run on the robot.** Each has been tested on its own, and the whole run has been tested in simulation (200 simulated runs: all 200 ended in front of the cardboard, typically 0.10 m to one side, worst 0.46 m). On the robot:
+**The parts together have never run on the robot.** Each has been tested on its own, and the whole run has been tested in simulation (200 simulated runs on the measured layout, 29 Nov: all 200 ended in front of the cardboard, typically 0.09 m to one side, worst 0.37 m). On the robot:
 
 | Part | On the robot so far |
 |---|---|
@@ -53,7 +53,7 @@ What to watch: Mission Control's **Projectiles** panel shows each camera's pictu
 
 1. Close Pupper Dodging View (port 8077) and any second Mission Control tab.
 2. Restart with `--no-kiosk` (no face on Pupper's screen; the voice still speaks).
-3. Restart with `--no-terrain`. Pupper then cannot see the cardboard, so it stops when the survivor says the phrase, or by distance at 6.0 m. With the phrase now ending the search anywhere, this is a safe trade for filming.
+3. Restart with `--no-terrain`. Pupper then cannot see the cardboard and is not told where it is, so it walks on until the survivor says the phrase (or the end of the floor, 7.2 m). The survivor must say it as Pupper reaches them, and the operator must be ready on the e-stop.
 
 ## 3. Materials and the floor
 
@@ -63,28 +63,31 @@ What to watch: Mission Control's **Projectiles** panel shows each camera's pictu
 | Cardboard sheet | At least **1.2 m wide and 0.8 m tall**, matte, standing on its own, not green |
 | Monitor for subway surfers | On a table or stand **beside** the cardboard, its nearest edge **at least 1.5 m from the line**, screen angled towards where Pupper stops. Dark, or on a still page with no green, during the take (see below) |
 | Balls | The neon green foam pickleballs, 6–8, in a basket **behind** each thrower |
-| Tape | Start mark; side markers at **2 m, 3 m and 5.2 m**; two thrower spots |
+| Tape | Start mark; side markers at **2 m, 3 m and 5 m**; two thrower spots |
 | Tape measure | 8 m. **Remove it before each take** (it is an obstacle) |
 | DJI Mic 3 | Receiver in **Q (quadraphonic) mode** on the Pupper's USB; four transmitters on Pupper's back at the corners of a 120 × 234 mm rectangle (TX1 front-left, TX2 front-right, TX3 back-left, TX4 back-right). All charged |
 | Gamepad | Charged. The e-stop |
 | Batteries | Pupper's, charged, plus a spare. A take is 2–3 minutes, plus the game |
 | Laptop | On the **same network as the Pupper**, showing Mission Control, where the operator, throwers and survivor's helper can see it |
 
-The layout, measured along the line from the start mark:
+The layout as measured on the demo floor (29 Nov), along the line from the start mark:
 
 ```
- start                 2 m        3 m                       5.2 m       6.0 m  6.4 m
-   X--------------------|----------|-------------------------|------------P----#####  cardboard (survivor behind)
-   Pupper                second     throwers stand level with 4 m,          Pupper      [monitor beside the cardboard,
-                         listen     3 m either side of the line             stops here   nearest edge 1.5 m+ from the line]
+ start                 2 m        3 m                  5 m  ~5.1 m 5.52 m 5.97 m
+   X--------------------|----------|--------------------|-----P----#####---S   cardboard, survivor S behind it
+   Pupper listens        second     throwers stand level      Pupper          [monitor beside the cardboard,
+   (first fix)           listen     with 4 m, 3 m out         stops here       nearest edge 1.5 m+ from the line]
 ```
+
+**Pupper is never told where the survivor is, not the distance and not the direction.** It turns to the voice from its own sound fix, listens again at 2 m, and finds the cardboard with its camera at whatever distance it turns up (a tall thing ahead at least 0.8 m wide, `arrive.cover_min_width`). The survivor's place in `config/demo.yaml` (`course.cover_near`) is only for the simulation, Mission Control's map and the cues for people; a test checks that navigation behaves the same wherever the survivor is in the config. The cardboard's place above (5.52 m, 0.45 m in front of the survivor) is an assumption: put it where suits the take. Moving it needs no change on the robot.
 
 - Survivor sits or kneels **behind the cardboard, near its middle**, about 0.4 m back.
 - Throwers stand **3 m to each side of the line, level with the 4 m mark**, at least 2 m from Pupper at all times. Their baskets sit about 0.5 m further out, behind them.
 - Nothing within 1 m of the line; nobody within 1.5 m of it. Operator and film camera stand behind the start mark or behind the throwers.
-- **Why 8 × 7 m:** 0.5 m behind the start, 6.4 m to the cardboard, about 1 m behind it for the survivor; 3 m out to each thrower plus 0.5 m for the basket, on each side.
-- **Why the monitor must be 1.5 m out:** past 4.8 m (`arrive.cover_from`), navigation takes any tall thing within 35° of straight ahead (`arrive.cover_cone_deg`) for the cardboard and steers at it. A monitor 1 m from the line is about 32° off when Pupper is at 4.8 m; at 1.5 m it is 43° or more. Keep it dark or on a still page with no green during the take: the dodge node looks for the balls' green.
-- **Nothing on or across the line** in the first 6.4 m: no tape, cables, rugs or floor seams (terrain agility takes a stripe for an obstacle). Tape strips, about 30 cm, sit 1 m to the side.
+- **Floor size, 8 × 7 m:** 0.5 m behind the start and room to 7.2 m along the line, where Pupper stops whatever happens (`arrive.hard_stop`, a limit for the room, not the survivor's place: on a shorter floor, lower it to where the floor ends); 3 m out to each thrower plus 0.5 m for the basket, on each side.
+- **Why the monitor must be 1.5 m out:** after the second listen, navigation takes any tall thing within 35° of straight ahead (`arrive.cover_cone_deg`) and 0.8 m or wider for the cardboard, and steers at it. With its nearest edge 1.5 m from the line, beside the cardboard, the monitor stays more than 35° off all the way in. Keep it dark or on a still page with no green during the take: the dodge node looks for the balls' green.
+- **Projectiles over before Pupper reaches the cardboard.** The throws end at 5 m and Pupper stops at about 5.1 m, so press **Projectiles over** as it passes the 5 m strips. Dodging is armed until then, and a dodge at the cardboard can push Pupper into it (seen in simulation).
+- **Nothing on or across the line** up to the cardboard: no tape, cables, rugs or floor seams (terrain agility takes a stripe for an obstacle). Tape strips, about 30 cm, sit 1 m to the side.
 - **At least 2.5 m clear overhead** where they throw: a high lob peaks about 1 m above the hand.
 - **Check at bring-up, never tried on the robot:** walls (a reflection can give a wrong direction; if you can, keep the survivor 1.5 m from any wall and out of corners, and do not run the line along a wall; reasoned, not measured), and side throws from 3 m (dodging was tried from 2 m; if it misses, the throwers step in to 2.5 m).
 
@@ -313,7 +316,7 @@ If a part is not ready, it can be left out and the take still tells the story:
 |---|---|---|
 | Sound direction | `--no-sound` | Operator clicks the voice's direction on the compass |
 | Phrase detector | `--no-keyword` | Operator presses the phrase button when the survivor says it |
-| Terrain agility | `--no-terrain` | Pupper stops when the survivor says the phrase (or at 6.0 m) |
+| Terrain agility | `--no-terrain` | Pupper stops only when the survivor says the phrase (or at the end of the floor, 7.2 m); operator ready on the e-stop |
 | Dodging | `--no-dodge` | Throwers lob balls that miss; no dodging on film |
 | Gemini voice | `--no-voice` | Lines shown in Mission Control only |
 

@@ -171,7 +171,7 @@ class Board:
                 "mode": mode, "t": round(t - (self.t0 or t), 2), "nav": nav, "alive": alive,
                 "course": asdict(self.cfg.course), "config_source": self.cfg.source,
                 "limits": {"moe_deg": self.cfg.sound.moe_deg, "min_bearings": self.cfg.sound.min_bearings,
-                           "keyword_from": self.cfg.arrive.keyword_from, "cover_from": self.cfg.arrive.cover_from,
+                           "cover_min_width": self.cfg.arrive.cover_min_width,
                            "hard_stop": self.cfg.arrive.hard_stop, "cruise": self.cfg.walk.cruise,
                            "gauntlet": self.cfg.walk.gauntlet, "require": list(self.cfg.safety.require)},
                 "sound": {"alive": alive["sound"], "status": self.sound_status,

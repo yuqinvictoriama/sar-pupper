@@ -18,13 +18,18 @@ DEFAULT_PATH = Path(__file__).resolve().parent.parent / "config" / "demo.yaml"
 
 @dataclass
 class Course:
-    """The course, measured along the line from the start mark (metres)."""
-    length: float = 6.0             # Pupper's body centre when it stands in front of the cover
+    """The room as laid out on the demo floor, measured along the line from the start mark (metres).
+
+    The survivor's place (cover_near, length) is for the simulation, Mission Control's map and the cues
+    for people only. Navigation never reads it: Pupper finds the survivor by sound and sight
+    (tests/test_mission.py checks this). It reads refix_at, and throw_from/throw_to only when
+    gauntlet.team_signal is off."""
+    length: float = 5.10            # Pupper's body centre when it stands in front of the cover (simulation, goto)
     # The first 2 m are open floor: terrain agility walks around anything in the way (mode "avoid").
     refix_at: float = 2.00          # second listen: not before this
     throw_from: float = 3.00        # throw window, by Pupper's body centre
-    throw_to: float = 5.20
-    cover_near: float = 6.40        # cover, near face
+    throw_to: float = 5.00
+    cover_near: float = 5.52        # cover, near face: the survivor (5.97 m, measured 29 Nov) is 0.45 m behind it
     cover_width: float = 1.20
     thrower_along: float = 4.00     # throwers stand level with this
     thrower_side: float = 3.00      # and this far either side of the line
@@ -133,17 +138,16 @@ class Gauntlet:
 
 @dataclass
 class Arrive:
-    # True: "You found me, Pupper!" ends the search from any stage of a run (2026-11-29). False: only past
-    # keyword_from metres along the line, or at the cover.
+    # Navigation is never told where the survivor is (2026-11-29): no distance, no direction. It walks the
+    # line from its own sound fix and finds the cover by seeing it, at whatever distance it turns up.
+    # True: "You found me, Pupper!" ends the search from any stage of a run. False: only at the cover.
     keyword_anywhere: bool = True
-    keyword_from: float = 4.0       # the phrase is ignored (and logged) before this distance (keyword_anywhere off)
-    cover_from: float = 4.8         # a tall thing ahead past this distance is the cover
+    cover_min_width: float = 0.8    # m: a tall thing ahead at least this wide is the cover; narrower ones are obstacles
     cover_cone_deg: float = 35.0
     stop_range: float = 0.45        # m from the lens to the cover at which to stop
     home_on_cover: bool = True      # steer at the middle of the cover once it is seen
     home_max_deg: float = 20.0
-    hard_stop: float = 7.2          # m: stop here whatever else is true
-    blind_stop: float = 6.0         # m: stop here if terrain agility's camera has gone quiet
+    hard_stop: float = 7.2          # m: the end of the floor. A room limit for safety, not where the survivor is
     repeat_s: float = 10.0          # say "I'm here" again this often while waiting for the phrase
     give_up_s: float = 30.0         # then tell the team and wait for the operator
 
