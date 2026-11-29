@@ -60,4 +60,4 @@ steer:
   look_ahead: 1.0
   speed: 0.35
   max_yaw_rate: 1.0
-  speed_scale: 1.0          # actual / commanded walking speed.          CALIBRATE (README, "walking speed")
+  speed_scale: 0.533         # actual / commanded walking speed.          CALIBRATE (README, "walking speed")
