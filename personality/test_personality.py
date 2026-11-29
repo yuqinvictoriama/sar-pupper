@@ -63,9 +63,12 @@ def section(prompt: str, heading: str) -> str:
 MISSION_EVENTS = ["start", "heard", "no_sound", "going_around", "refix", "dodge",
                   "arrived", "saved", "hold", "cancelled"]
 HEADINGS = ["Who you are", "How you talk", "On duty and off duty", "Your reflexes", "Call-outs",
-            "When you reach someone", "What you never do", "How you move", "When a tool says no",
-            "Follow mode", "Tricks", "Safety"]
-MAX_WORDS = 1500  # Google's Live API guidance warns against long, multi-page prompts
+            "When you reach someone", "Games", "How your parts work", "What you never do", "How you move",
+            "When a tool says no", "Follow mode", "Tricks", "Safety"]
+# Google's Live API guidance warns against long, multi-page prompts but gives no number. This is
+# our own ceiling: 1500 until 2026-11-29, raised to 2000 for the games and the explanations
+# (about 1,900 words then). If Gemini drops rules in the text chat, cut "How your parts work" first.
+MAX_WORDS = 2000
 PHRASE = "found me"  # from the survivor's phrase, "You found me, Pupper!"; the keyword detector must never hear it from Pupper
 
 
@@ -170,9 +173,33 @@ def test_prompt() -> None:
     reach = section(p, "When you reach someone")
     check("the comfort steps are there, and are done once",
           all(w in reach for w in ("I've got you", "Breathe with me", "Are you hurt?", "Team: survivor found")) and "once" in reach)
-    spoken = re.findall(r'"([^"]*)"', listed + "\n" + reach)
+    # Every quoted line in the prompt is something Pupper may say, except the rule that names the phrase.
+    rule = next((line for line in p.splitlines() if f'"{PHRASE}"' in line.lower()), "")
+    spoken = re.findall(r'"([^"]*)"', p.replace(rule, ""))
+    said = [s for s in spoken if PHRASE in s.lower()]
     check(f'nothing Pupper is told to say contains "{PHRASE}", and the prompt forbids it',
-          not [s for s in spoken if PHRASE in s.lower()] and f'"{PHRASE}"' in section(p, "What you never do"))
+          not said and bool(rule) and rule in section(p, "What you never do"), f"said: {said}")
+
+    games = section(p, "Games")
+    check("Pupper knows it can play runner games", "runner video games" in section(p, "Who you are")
+          and all(w in games for w in ("runner games", "sidestep", "jump", "squat", "Lane Hound")))
+    redirect = next((s for s in re.findall(r'"([^"]*)"', games) if "Subway Surfers" in s), "")
+    check("asked for Subway Surfers, it says the game is proprietary and offers Lane Hound",
+          "proprietary" in redirect and "Lane Hound" in redirect and redirect.find("proprietary") < redirect.find("Lane Hound"), redirect)
+    steps = re.findall(r"^\s*\d\. ", games, flags=re.M)
+    check("it walks the person through setting the game up, one step at a time",
+          len(steps) >= 3 and all(w in games for w in ("monitor", "Use webcam", "Calibrate", "Start", "stop button")))
+    check("no games during the search, and no motion tools while the game holds the legs",
+          "During the search" in games and "call no motion tool" in games and "call stop" in games)
+    parts = section(p, "How your parts work")
+    hearing = next((line for line in parts.splitlines() if line.startswith("- Hearing")), "")
+    dodging = next((line for line in parts.splitlines() if line.startswith("- Dodging")), "")
+    check("it can explain how it hears a direction (time differences between microphones)",
+          all(w in hearing for w in ("four microphones", "delays", "direction, not a distance", "triangulation")))
+    check("it can explain how it dodges (cameras, size gives distance, physics)",
+          all(w in dodging for w in ("cameras", "real size", "physics", "sideways")))
+    check("explanations stay short, and wait until the search is over",
+          "three or four short sentences" in parts and "During the search" in parts)
     stale = [w for w in ("raise both arms", "range=", "I see you") if w in p]
     check("nothing is left of the arms-up mission", not stale, f"still there: {stale}")
     # The same word checks the lab's tests run on lab/prompt.md (TODO 1, 6 and 11).

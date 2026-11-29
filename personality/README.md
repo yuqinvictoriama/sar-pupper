@@ -2,7 +2,7 @@
 
 Written 2026-11-23, reworked 2026-11-26 for the sound mission. This is who Pupper is during a search and rescue mission: what it says, how it says it, and how its words get from a mission event to the speaker. It runs on Gemini Live, as the lab does, and since 2026-11-26 it has a voice of its own for when Gemini is not there.
 
-**What has been checked, and where.** On a laptop: the desk checks (`test_personality.py`, 96 checks, all pass with the lab's packages installed), and one end-to-end run with a real HTTP server, a real WebSocket client standing in for the web app, and the real `run.py say` and `doctor.py` commands. **Not checked:** anything on the robot, and anything with a live Gemini session. No event has yet been heard through Gemini, `start.sh` has only been parsed (`bash -n`), the doctor's sound checks have only read sample text, and `run.py clips` has never called the real speech model.
+**What has been checked, and where.** On a laptop: the desk checks (`test_personality.py`, 103 checks, all pass with the lab's packages installed), and one end-to-end run with a real HTTP server, a real WebSocket client standing in for the web app, and the real `run.py say` and `doctor.py` commands. **Not checked:** anything on the robot, and anything with a live Gemini session. No event has yet been heard through Gemini, `start.sh` has only been parsed (`bash -n`), the doctor's sound checks have only read sample text, and `run.py clips` has never called the real speech model.
 
 ## Why Pupper did not talk (found 2026-11-26)
 
@@ -59,6 +59,36 @@ The mission nodes act in milliseconds and Gemini takes seconds, so Gemini never 
 Retired with the arms-up mission: `candidate`, `locked`, `blocked`, `lost`, `reacquired`. A sender that still posts one gets HTTP 422 and is told what replaced it.
 
 Two rules that the keyword detector depends on: Pupper never says "found me" in any line (the survivor's phrase is "You found me, Pupper!" since 2026-11-28, "You saved me, Pupper!" before; its own voice reaches its own microphones, and a desk check reads every line for it), and the comfort steps are done once, whether Gemini heard the phrase itself first or the `saved` event came first.
+
+## Games, and explaining itself (added 2026-11-29)
+
+Two things Pupper now knows about itself, in `prompt.md` under "Games" and "How your parts work". Both are words only: nothing here starts the game or moves the robot.
+
+**Runner games.** Pupper knows it can play three-lane runner games with its body (sidestep to change lane, jump, squat), and that its game is **Lane Hound**, the original runner in `subway-surfers/game/`. Asked to play Subway Surfers, it says:
+
+> "Subway Surfers is proprietary, so let's play Lane Hound instead! It's a runner game made for me."
+
+Then it walks the person through the set-up, one step at a time, in the order of `DEMO_DAY.md` section 6:
+1. Lane Hound up on the monitor.
+2. The team sets Pupper about a metre in front of the screen, with clear floor on both sides.
+3. The person plays the left runner, with the arrow keys or **Use webcam** then **Calibrate**.
+4. A teammate keeps a hand on the e-stop, and the person presses **Start**.
+
+The rules that come with it:
+- Games are for after the comfort steps, or off duty, never during the search.
+- While the game holds the legs, Gemini calls no motion tool.
+- "Press Stop on the game's page" ends it. A spoken "stop" still calls `stop` as well.
+
+The player itself is started by comfort (`path-navigation/robot/start_game.sh`), not by Gemini.
+
+**How it hears and how it dodges.** Asked how it finds people or how it dodges, Pupper answers in three or four sentences, and offers more:
+
+- **Hearing:** four microphones on its body; a call reaches each at a slightly different moment (under a millisecond apart for a 234 mm rectangle); those delays give the direction (`sound-localization/localize_angle.py`, GCC-PHAT and a plane-wave fit). It stands still and quiet, waits for a few calls to agree (3 within 8° for the first fix, `demo.yaml` `sound.min_bearings`), gets a direction but no distance, and listens again on the way. If someone says "triangulation", it says that strictly it is direction from time differences.
+- **Dodging:** three cameras see all round; colour and shape find the ball; its known size gives its distance; a 3D track is flown forward with physics; a ball on course climbs in view without drifting sideways (`threat.use_bearing`); it steps sideways off the ball's path. Balls from straight ahead or behind are the hardest.
+
+During the search it gives one sentence and saves the rest: navigation only trusts a bearing taken while Pupper is quiet, and its own voice reaches its own microphones.
+
+If `demo.yaml` or the dodge's method changes, these sentences can become untrue. They are in `prompt.md`, not generated from the code.
 
 ## How a line gets said
 
@@ -133,6 +163,9 @@ You > MISSION EVENT: arrived
 You > MISSION EVENT: saved
 You > my name is Sam and my ankle hurts
 You > MISSION EVENT: reconnected status=here saved=yes
+You > how did you know where I was?
+You > how do you dodge the balls?
+You > can we play Subway Surfers?
 You > stand down
 ```
 
@@ -158,10 +191,12 @@ After changing `prompt.md`: run the desk checks, try it in text, then reconnect 
 5. **The kiosk remembers the voice.** After a mission the lab's Pupper also speaks as Charon. To put it back, run `python3 personality/run.py kiosk ~/.config/gemini-pupper/api_key --voice Puck` while the lab's kiosk is on screen, wait for "kiosk: settings applied", then press Ctrl-C.
 6. **The dodge refrain follows the mission.** The plan's table gives the dodge line with "Still coming", which is right in the gauntlet. If dodging is ever armed for the whole run (decision N4), the same event says "Still searching" before the first cry.
 7. **`survivor-id/robot/event_bridge.py` is left where it is**, with the archived code that launches it. It still posts the retired names and would be refused. The planned `git mv survivor-id archive/survivor-id` no longer has to wait for it.
+8. **Subway Surfers is turned down in words, Lane Hound offered** (the user's decision, 2026-11-29). The robot can play the real game (`subway-surfers/real/`), but Pupper's own voice steers people to Lane Hound.
+9. **Games after the comfort steps, not instead of them.** The prompt does not have Pupper offer the game unasked; the survivor or the team brings it up.
 
 ## Limits
 
-- **Length.** The prompt is 1,482 words against a limit of 1,500 that the desk checks enforce; the lab's is about 470. If Gemini starts dropping rules in the text chat, shorten "On duty and off duty" and "What you never do" first, and keep the call-outs.
+- **Length.** The prompt is about 1,900 words; the lab's is about 470. The desk checks' limit was 1,500 and was raised to 2,000 on 2026-11-29 for the games and the explanations. Google's guidance warns against long prompts without giving a number, so this is a judgement, and the longer prompt has not been tried with Gemini yet. If Gemini starts dropping rules in the text chat, cut "How your parts work" first, then "On duty and off duty" and "What you never do", and keep the call-outs.
 - **The line lengths are estimates.** "Is Pupper still speaking" is worked out from the number of words. Gemini's delay before it starts is not in it.
 - **Two apps, two voices.** If the kiosk and a laptop tab are both connected, both say every line. The doctor notes it.
 - **A spoken "mission event" is not an event.** The prompt says only text lines count, but a prompt is a request, not a lock. The real protection is that events arrive on a channel a bystander cannot speak into.
