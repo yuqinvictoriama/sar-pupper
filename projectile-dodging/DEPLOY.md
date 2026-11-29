@@ -319,7 +319,7 @@ middle, **facing along the long side**. That gives:
 | Throw comes from | Thrower stands | Why |
 |---|---|---|
 | Front or back | 2.5–3 m away (the long way) | Pupper can only sidestep away from these, at 0.5 m/s, so it needs the longer flight |
-| Either side | 2 m away (the short way) | Pupper runs forward or back away from these, at 1.0 m/s |
+| Either side | 2 m away (the short way) | Pupper steps forward (0.45 m/s) or back (0.8 m/s) away from these |
 | Diagonals | about 2.5 m away | |
 
 Every calibration distance below fits in 2 m.
