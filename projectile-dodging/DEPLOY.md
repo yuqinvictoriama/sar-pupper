@@ -359,20 +359,31 @@ Every calibration distance below fits in 2 m.
   that will sail over the robot as well as one that will hit, and to nothing
   that is not climbing in the picture the way an incoming ball does.
 
-Simulated on the Mac on 27 Nov, every direction, 24 throws per cell, at the
-camera rates measured during the armed lobs (15–21 pictures a second each).
-A simulation, not a measurement on the robot:
+Simulated on the Mac on 28 Nov with the dodge moves of 589c887 (forward at
+most 0.45 m/s, no diagonals, bursts of at most 0.45 s), every direction, 24
+throws per cell, at the camera rates measured during the armed lobs (15–21
+pictures a second each). A simulation, not a measurement on the robot:
 
 | Throw comes from | High lob, 2–3 m | High lob, 3–4 m | Shoulder-height lob, 2–3.5 m |
 |---|---|---|---|
-| Straight ahead | 96 % | 88 % | 46 % |
-| Front diagonals (±30°) | 98 % | 82 % | 69 % |
-| Front quarters (±60°) | 92 % | 92 % | 62 % |
-| Sides (±90°) | 98 % | 100 % | 98 % |
-| Rear quarters (±120°) | 100 % | 100 % | 88 % |
-| Rear diagonals (±150°) | 98 % | 100 % | 88 % |
-| Straight behind | 100 % | 100 % | 88 % |
-| **All directions** | **97 %** | **94 %** | **78 %** |
+| Straight ahead | 96 % | 83 % | 42 % |
+| Front diagonals (±30°) | 92 % | 67 % | 48 % |
+| Front quarters (±60°) | 92 % | 77 % | 42 % |
+| Sides (±90°) | 96 % | 96 % | 75 % |
+| Rear quarters (±120°) | 94 % | 94 % | 38 % |
+| Rear diagonals (±150°) | 96 % | 96 % | 46 % |
+| Straight behind | 100 % | 100 % | 83 % |
+| **All directions** | **94 %** | **87 %** | **52 %** |
+
+This robot reaches the speed it is sent within about 0.2 s. With the old
+moves (forward 1.0 m/s, diagonals) the same simulation gave 97 / 94 / 78 %,
+but only because it let the robot reach 1.0 m/s forward that fast. In MuJoCo
+the walking policy changes gait from 0.5 m/s forward and gains no ground in
+the first half second. With the robot's answer fitted to MuJoCo
+(`sim.mujoco_response`, 0.105 s delay) the old moves give 80 / 67 / 34 % and
+the new ones 85 / 69 / 30 %: the new moves lose nothing and tip the robot
+about half as much. Which of the two is nearer the real Pupper is what step F
+measures; on 27 Nov it dodged every lob thrown at it.
 
 "High lob" peaks 0.5–1 m above the hand; "shoulder-height" 0.2–0.5 m. Throws
 aimed 0.7–1.5 m wide of the robot: 0 of 40 dodged; a ball lying on the floor
@@ -385,8 +396,8 @@ in view: 0 of 20.
   limits stay where they are.
 - **The cameras' rate is what limits this most.** In simulation, the cameras
   at the rates they reach when the Pi is not busy (rear 43 pictures a second,
-  fisheye 22, instead of 17 and 19) take shoulder-height lobs from 78 % to
-  93 %. Step B and anything else that frees the Pi's cores help.
+  fisheye 22, instead of 17 and 19) took shoulder-height lobs from 78 % to
+  93 % (27 Nov, with the old moves). Step B and anything else that frees the Pi's cores help.
 - A rear lens 4° off at its edge (what a partial checkerboard run gave)
   takes straight-behind lobs from 97 % to about 60 %; see step C4.
 
