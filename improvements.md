@@ -98,13 +98,29 @@ don't need a screen or a checkerboard.
 
 ### 3. Put the rear cameras on different USB controllers, step B (you, 5 min)
 
-- **Why:** both rear cameras share `xhci-hcd.0`. With the node running, each
-  camera gets 15–21 pictures a second.
+- **Why:** both rear cameras shared `xhci-hcd.0`. With the node running, each
+  camera got 15–21 pictures a second.
   - At those rates the camera speed limits dodging most.
   - It matters even more for two balls (item 7).
-- **How:** move one rear camera's plug to another socket, then run
-  `python3 tools/find_cameras.py` and `--assign`. Write down the two rates it
-  prints.
+- **Which sockets:** the Pi 5 has two USB controllers. Each drives one blue
+  (USB 3) and one black (USB 2) socket. The cameras are USB 2, so any socket
+  works for them; what matters is that they are on different controllers.
+- **Plug moved, 28 Nov 16:13** (seen in the Pi's log):
+  - the robot's left rear camera went from `xhci-hcd.0` to `xhci-hcd.1`;
+  - the right rear camera stayed on `xhci-hcd.0`;
+  - the SanDisk stick is on `xhci-hcd.1`, next to the left camera. **It is
+    Pupper's system drive: never unplug it while Pupper is on.**
+- **Still to do,** on the Pupper in `~/sar-pupper/projectile-dodging`:
+  1. `bash robot/stop.sh`. Until then the dodge node runs without the left
+     camera, because its saved socket name is now out of date.
+  2. Run `python3 tools/find_cameras.py`. It should show one camera on
+     `xhci-hcd.0` and one on `xhci-hcd.1`.
+  3. Run `python3 tools/find_cameras.py --assign`. Cover the robot's left
+     rear camera when asked. Write down the two rates it prints at the end.
+  4. `bash robot/start.sh`.
+- **If the left camera's rate is still low** (under about 25 a second): the
+  stick's recordings may be crowding it. Shut Pupper down, move the stick to
+  the free blue socket, and start it again. Not tried yet.
 - **Full steps:** `DEPLOY.md`, step B.
 - The other camera-speed changes (half-size search, fisheye JPEG quality) are
   in the Issues session's section.
