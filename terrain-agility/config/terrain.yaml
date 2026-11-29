@@ -40,22 +40,14 @@ colors:                   # OpenCV HSV (H 0..179, S and V 0..255)
 scan:
   rate_hz: 8.0
   max_range: 2.5
-  tall_height: 0.060        # m: certainly at least this tall -> walked around without a closer look
-  cross_max_depth: 0.70     # m: nothing deeper than this is ever crossed (used for that "certainly")
+  tall_height: 0.060        # m: certainly at least this tall (reported as "tall")
+  cross_max_depth: 0.70     # m: deepest a low obstacle is assumed to be, for that "certainly"
   min_run: 3
   floor_gap: 3
 
 fsm:
   corridor_half: 0.18
-  engage_range: 1.2
-  box_engage_range: 1.0     # m: from here an obstacle that may be low is walked up to and measured
-  gauge_distance: 0.36      # m, body centre to the obstacle's near face, where it stops to measure
-  approach_speed: 0.22
-  # squaring up to the obstacle: short pulses of turning / sidestepping, then a fresh measurement
-  align_skew_deg: 4.0       # square enough
-  align_yaw_rate: 0.5       # rad/s during a turn pulse
-  align_side_speed: 0.22    # m/s during a sidestep pulse
-  align_min_pulse: 0.30     # s. If it overshoots back and forth, lower this or the rates.   CALIBRATE
+  engage_range: 1.2         # m: start going around an obstacle in the lane this close
   enabled: true             # false: start switched off; turn on with  ros2 topic pub -1 /terrain/enable std_msgs/Bool "data: true"
   # Whoever may be driving, in the mux's priority order (robot/terrain_mux.yaml). Terrain
   # agility only acts while one of these is commanding a walk.
@@ -69,47 +61,3 @@ steer:
   speed: 0.35
   max_yaw_rate: 1.0
   speed_scale: 1.0          # actual / commanded walking speed.          CALIBRATE (README, "walking speed")
-
-decision:
-  prefer_step_over: true    # false: never cross, always walk around
-  step_over: true           # a low bar, 60-102 mm deep: each foot uses its top once
-  scale_across: true        # a low slab, 200-620 mm deep: onto it, along it, off it
-  ignore_below: 0.010       # m: lower than this is walked over with the normal gait
-  height_cap: 0.030         # m: never put a foot on anything taller than this
-  height_guard: 0.003       # m the obstacle may be taller than it reads
-  min_width: 0.40
-  max_skew_deg: 5.0
-  slab_min_depth: 0.20
-  slab_max_depth: 0.62
-
-crawl:
-  hip_height: 0.160
-  clearance: 0.015
-  clearance_top: 0.008
-  min_margin: 0.015
-  kp: 7.5
-  kd: 0.25
-  time_scale: 1.0           # > 1 slows the whole crossing down (use 1.5 for the first runs)
-  advance_scale: 0.98       # ground really covered per metre a slab crossing counts (0.98 in simulation).   CALIBRATE (deploy.md, rung 6)
-  sag_gain: 1.0             # scales the load compensation; raise (1.2-1.5) if the body rides low on the real robot
-  mic_bars: true            # keep the legs inside the design-2 mic-bar-safe joint ranges
-  allow_search: false       # if no stored footstep pattern fits, search for one (slow) instead of giving up
-  # Hardware that is not in the robot model: [mass kg, x, y, z] in the body frame (x forward,
-  # z up, origin between the hips on the hip axis).                    CALIBRATE (weigh it)
-  extra_masses:
-    - [0.13, 0.055, 0.0, 0.13]     # camera plate + two cameras on the head (estimate)
-    - [0.065, -0.014, 0.0, 0.078]  # four mics (estimate)
-
-player:
-  tilt_limit_deg: 20.0
-  stance_error_limit: 0.15
-  swing_error_limit: 0.12
-  guard_error: 0.035
-
-stepover:
-  controllers: [terrain_position_controller, terrain_kp_controller, terrain_kd_controller]
-  walking_controller_types: [neural_controller/NeuralController]
-  rate_hz: 120.0
-  estop_kd: 0.1
-  request_topic: /terrain/step_over
-  status_topic: /terrain/crossing_status

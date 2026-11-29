@@ -3,7 +3,6 @@ Gemini. (With Gemini: start gemini_pupper as usual, give its mux the inputs list
 robot/terrain_mux.yaml, and launch robot/terrain.launch.py next to it. See the README.)
 
     ros2 launch robot/standalone.launch.py
-    ros2 launch robot/standalone.launch.py avoid:=false     # step-over bring-up tests only
 
 It is the Gemini launch's pattern: include the course's neural_controller launch (walking
 policies, camera, joystick, e-stop) as pupper_gait_deploy installs it, route the joystick
@@ -44,10 +43,9 @@ def generate_launch_description():
     )
     terrain = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(str(HERE / "terrain.launch.py")),
-        launch_arguments={"avoid": LaunchConfiguration("avoid"), "config": LaunchConfiguration("config")}.items(),
+        launch_arguments={"config": LaunchConfiguration("config")}.items(),
     )
     return LaunchDescription([
-        DeclareLaunchArgument("avoid", default_value="true"),
         DeclareLaunchArgument("config", default_value=str(CONFIG)),
         course,
         Node(package="teleop_twist_joy", executable="teleop_node", name="teleop_twist_joy_node",

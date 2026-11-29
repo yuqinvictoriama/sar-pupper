@@ -34,11 +34,9 @@ class Board:
         self.walking, self.t_walking = None, -1e9
         self.voice_listeners, self.t_voice = None, -1e9
         self.last_dodge_event = None
-        self.last_crossing = {}
         # queues, emptied by inputs()
         self._bearings: list = []
         self._keyword = ""
-        self._crossing: list = []
         self._dodge_events: list = []
         self._estop = False
         self._commands: list = []
@@ -90,10 +88,6 @@ class Board:
         with self.lock:
             self.obstacles, self.t_obstacles = list(obstacles), t
 
-    def crossing(self, t: float, status: dict) -> None:
-        with self.lock:
-            self._crossing.append(dict(status))
-            self.last_crossing = dict(status, t=t)
 
     def dodge_state(self, t: float, status: dict) -> None:
         with self.lock:
@@ -148,10 +142,10 @@ class Board:
                 t=t, yaw=self.yaw, imu_ok=alive["imu"], tilt_deg=self.tilt_deg,
                 cmd_vel=self.cmd if t - self.t_cmd < 0.5 else None,
                 mux_source=self.mux_source if t - self.t_mux < 1.0 else "",
-                bearings=self._bearings, keyword=self._keyword, terrain=terrain, crossing=self._crossing,
+                bearings=self._bearings, keyword=self._keyword, terrain=terrain,
                 obstacles=self.obstacles if terrain["scan_fresh"] else [], dodge=dodge,
                 dodge_events=self._dodge_events, estop=self._estop, alive=alive, commands=self._commands)
-            self._bearings, self._keyword, self._crossing, self._dodge_events = [], "", [], []
+            self._bearings, self._keyword, self._dodge_events = [], "", []
             self._estop, self._commands = False, []
             return inp
 
@@ -186,10 +180,8 @@ class Board:
                             "heard_age": round(t - self.t_heard, 1) if self.t_heard > -1e8 else None},
                 "terrain": {"alive": alive["terrain"], "state": self.terrain.get("state", ""),
                             "mode": self.terrain.get("mode", ""), "reason": self.terrain.get("reason", ""),
-                            "box": self.terrain.get("box"), "scan_ms": self.terrain.get("scan_ms"),
-                            "obstacles": self.obstacles if t - self.t_obstacles < 1.5 else [],
-                            "crossing": {k: v for k, v in self.last_crossing.items() if k in
-                                         ("state", "why", "progress", "stage", "duration", "advance", "plan")}},
+                            "kind": self.terrain.get("kind", ""), "scan_ms": self.terrain.get("scan_ms"),
+                            "obstacles": self.obstacles if t - self.t_obstacles < 1.5 else []},
                 "dodge": {"alive": alive["dodge"], "state": d.get("state", ""), "armed": bool(d.get("armed", False)),
                           "can_dodge": d.get("can_dodge"), "cannot_reason": d.get("cannot_reason", ""),
                           "tracks": d.get("tracks", []), "cameras": d.get("cameras", {}),

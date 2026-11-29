@@ -20,12 +20,7 @@ DEFAULT_PATH = Path(__file__).resolve().parent.parent / "config" / "demo.yaml"
 class Course:
     """The course, measured along the line from the start mark (metres)."""
     length: float = 6.0             # Pupper's body centre when it stands in front of the cover
-    # Obstacles laid on the first stretch on purpose, in the order Pupper meets them. NONE since 2026-11-27:
-    # the demo no longer has the step-over and scale-across obstacles, the first 2 m are open floor, and
-    # terrain agility only walks around anything in the way (mode "avoid"). The list is kept so a course
-    # can come back: near = near edge from the start mark, depth = along the line, width = across it,
-    # shape flat | round, height. Navigation then treats each crossing as a landmark.
-    obstacles: list = field(default_factory=list)
+    # The first 2 m are open floor: terrain agility walks around anything in the way (mode "avoid").
     refix_at: float = 2.00          # second listen: not before this
     throw_from: float = 3.00        # throw window, by Pupper's body centre
     throw_to: float = 5.20
@@ -113,9 +108,6 @@ class Reckon:
     forward_factor: float = 0.53    # actual / commanded, forwards, at the speeds above
     sideways_factor: float = 0.53   # not measured: taken to be the same
     lag_s: float = 0.2              # the legs follow a command about this late
-    restart_s: float = 4.0          # after a crossing the walking controller takes this long to come back
-    crossing_advance: float = 0.87  # m the body moves in a crossing, if the step-over node does not say (slab 0.87, bar 0.59)
-    gauge_distance: float = 0.36    # m from the box where terrain agility stops to measure (its fsm.gauge_distance)
 
 
 @dataclass
@@ -125,8 +117,6 @@ class Refix:
     gather_s: float = 2.5           # after the first bearing, wait this long for the second
     accept_deg: float = 20.0        # a bearing further than this from where the survivor should be is an echo
     timeout_s: float = 6.0          # nothing heard: keep the old line
-    need_walk_around: bool = True   # wait for the tall obstacle to be passed, not only for the distance
-    fallback_extra: float = 0.8     # m past refix_at at which it stops for the second listen regardless
 
 
 @dataclass

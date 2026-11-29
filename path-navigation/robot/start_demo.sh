@@ -57,7 +57,7 @@ if [ -d "$GEMINI_DIR" ]; then
 else
   sleep 20
 fi
-for name in "path navigation up" "dodge node up" "terrain agility ready" "step-over node ready" \
+for name in "path navigation up" "dodge node up" "terrain agility ready" \
             "starting the sound module" "with 4 input channel"; do
   if grep -q "$name" $LOG/robot.log; then echo "      ok: $name"; else echo "      NOT YET: $name (see $LOG/robot.log)"; fi
 done

@@ -9,11 +9,9 @@ position in a frame fixed at the start, and that position is read against
     s   metres along the line from the start mark
     d   metres off the line, left positive
 
-Three things keep the estimate honest: speed factors measured on the demo
-floor, the low box as a landmark (terrain agility measures the distance to
-it within about a centimetre, and its place on the course is known), and
-counting nothing while the legs are not listening (a crossing, and the
-seconds the walking controller takes to come back).
+Two things keep the estimate honest: speed factors measured on the demo
+floor, and the second listen at about 2 m, which redraws the line from
+where Pupper stands.
 """
 from __future__ import annotations
 
@@ -46,14 +44,12 @@ class Reckoner:
         self.distance = 0.0             # path length walked, for the log
 
     # ------------------------------------------------------------------ motion
-    def update(self, t: float, cmd, yaw: float, legs_listening: bool = True) -> None:
+    def update(self, t: float, cmd, yaw: float) -> None:
         """cmd: (vx, vy, wz) the mux last sent to the legs, or None for nothing."""
         dt = 0.0 if self.t is None else max(0.0, min(0.5, t - self.t))
         self.t, self.yaw = t, yaw
-        tx, ty = (cmd[0] * self.kf, cmd[1] * self.ks) if (cmd is not None and legs_listening) else (0.0, 0.0)
-        if not legs_listening:
-            self.vx = self.vy = 0.0
-        elif dt > 0.0:
+        tx, ty = (cmd[0] * self.kf, cmd[1] * self.ks) if cmd is not None else (0.0, 0.0)
+        if dt > 0.0:
             a = 1.0 if self.lag <= 0.0 else min(1.0, dt / self.lag)
             self.vx += (tx - self.vx) * a
             self.vy += (ty - self.vy) * a
@@ -63,11 +59,6 @@ class Reckoner:
         self.y += dy
         self.distance += math.hypot(dx, dy)
 
-    def advance(self, metres: float) -> None:
-        """The body moved this far straight ahead without velocity commands (a crossing)."""
-        self.x += metres * math.cos(self.yaw)
-        self.y += metres * math.sin(self.yaw)
-        self.distance += abs(metres)
 
     # ------------------------------------------------------------------ the line
     def set_line(self, heading: float, s0: float | None = None) -> None:
@@ -97,8 +88,9 @@ class Reckoner:
         """Yaw relative to the line, left positive."""
         return 0.0 if self.line is None else wrap(self.yaw - self.line.heading)
 
+
     def set_s(self, s: float) -> None:
-        """A landmark says the distance along the line is s: slide the line's zero to agree."""
+        """Say the distance along the line is s: slide the line's zero to agree (tests, the simulator)."""
         if self.line is not None:
             self.line.s0 += float(s) - self.s
 

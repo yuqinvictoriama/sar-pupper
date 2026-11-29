@@ -1,8 +1,7 @@
-"""The mode the mission layer sets on the state machine (full | avoid | report).
+"""The mode the mission layer sets on the state machine (avoid | report).
 
-The demo's path navigation switches it by zone: full while the low obstacle is still ahead,
-avoid for the tall one, report in the gauntlet (where the one tall thing ahead is the
-survivor's cover and must not be walked around).
+The demo's path navigation switches it by zone: avoid on the open floor, report in the
+gauntlet (where the one tall thing ahead is the survivor's cover and must not be walked around).
 """
 import sys
 from pathlib import Path
@@ -35,30 +34,16 @@ def drive(fsm, obstacles, seconds=0.5, t0=0.0):
 
 def test_mode_names_and_default():
     fsm = SM.TerrainFsm()
-    assert fsm.mode == SM.FULL
-    assert fsm.set_mode("avoid") and fsm.mode == SM.AVOID_ONLY
+    assert fsm.mode == SM.AVOID_ONLY
+    assert fsm.set_mode("report") and fsm.mode == SM.REPORT_ONLY
+    assert fsm.set_mode("full") and fsm.mode == SM.AVOID_ONLY      # older name for avoid
     assert not fsm.set_mode("sideways") and fsm.mode == SM.AVOID_ONLY
 
 
-def test_full_approaches_the_box_to_measure_it():
+def test_avoid_walks_around_a_low_box_like_any_obstacle():
     fsm = SM.TerrainFsm()
-    out = drive(fsm, [obstacle(0.8, is_box=True, tall=False)])
-    assert out.state == SM.APPROACH
-
-
-def test_avoid_walks_around_the_box_like_any_obstacle():
-    fsm = SM.TerrainFsm()
-    fsm.set_mode(SM.AVOID_ONLY)
     out = drive(fsm, [obstacle(0.8, is_box=True, tall=False)])
     assert out.state == SM.AVOID and out.cmd is not None
-
-
-def test_switching_to_avoid_drops_an_approach():
-    fsm = SM.TerrainFsm()
-    drive(fsm, [obstacle(0.8, is_box=True, tall=False)])
-    assert fsm.state == SM.APPROACH
-    fsm.set_mode(SM.AVOID_ONLY)
-    assert fsm.state == SM.CRUISE
 
 
 def test_report_never_steers_and_says_so():
@@ -75,13 +60,3 @@ def test_report_lets_go_of_an_avoid_in_progress():
     fsm.set_mode(SM.REPORT_ONLY)
     out = drive(fsm, [obstacle(0.8)], seconds=0.1, t0=1.0)
     assert out.state == SM.REPORT and out.cmd is None and fsm.state == SM.CRUISE
-
-
-def test_report_does_not_abandon_a_crossing():
-    fsm = SM.TerrainFsm()
-    fsm.state = SM.STEP_OVER
-    fsm.set_mode(SM.REPORT_ONLY)
-    out = drive(fsm, [], seconds=0.1)
-    assert out.state == SM.STEP_OVER
-    fsm.crossing_result(True)
-    assert drive(fsm, [], seconds=0.1, t0=1.0).state == SM.REPORT

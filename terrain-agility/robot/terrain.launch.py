@@ -1,14 +1,10 @@
 """Terrain agility, added to a robot stack that is already running (or being launched).
 
-    ros2 launch robot/terrain.launch.py                    # everything
-    ros2 launch robot/terrain.launch.py avoid:=false       # only the step-over side (bring-up tests)
+    ros2 launch robot/terrain.launch.py
     ros2 launch robot/terrain.launch.py config:=/path/to/terrain.yaml
 
-Starts, as plain Python processes (no colcon build needed):
-  spawn_controllers.py   loads the three terrain forward command controllers, inactive
-  estop_guard.py         relaxes those controllers on the gamepad e-stop / if the step-over node dies
-  stepover_node.py       plans and plays crossings on request
-  terrain_node.py        camera -> obstacles -> step over / go around  (avoid:=true)
+Starts, as a plain Python process (no colcon build needed):
+  terrain_node.py        camera -> obstacles -> walk around them
 
 The velocity mux must list /terrain_cmd_vel for the node's steering to reach the legs:
 see robot/terrain_mux.yaml and the README ("Wiring into the mux").
@@ -23,7 +19,6 @@ from pathlib import Path
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess
-from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 
 HERE = Path(__file__).resolve().parent
@@ -38,11 +33,5 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument("config", default_value=DEFAULT_CONFIG, description="terrain.yaml to use"),
-        DeclareLaunchArgument("avoid", default_value="true",
-                              description="run the camera/steering node (false: step-over node only)"),
-        py("spawn_controllers.py"),
-        py("estop_guard.py", "--config", config, respawn=True, respawn_delay=1.0),
-        py("stepover_node.py", "--config", config),
-        py("terrain_node.py", "--config", config, condition=IfCondition(LaunchConfiguration("avoid")),
-           respawn=True, respawn_delay=3.0),
+        py("terrain_node.py", "--config", config, respawn=True, respawn_delay=3.0),
     ])

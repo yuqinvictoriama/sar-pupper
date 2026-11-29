@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Terrain agility node: sees obstacles in the front fisheye, decides step over / scale across /
-walk around, and steers. The thinking is in terrain/ (pure Python, tested off the robot); this file is
+"""Terrain agility node: sees obstacles in the front fisheye and walks around them. The thinking is in terrain/ (pure Python, tested off the robot); this file is
 the ROS plumbing around it.
 
     python3 robot/terrain_node.py [--config config/terrain.yaml]
@@ -9,23 +8,18 @@ In
   /camera/image_raw/compressed     the front fisheye (the course camera node)
   /imu_sensor_broadcaster/imu      body attitude (to level the picture) and heading
   the "intent" topics              whoever is driving: /llm_cmd_vel, /survivor_cmd_vel, ... (terrain.yaml: fsm.intent_topics)
-  /terrain/crossing_status         answers from robot/stepover_node.py
   /dodge/event, /dodge/state       optional, from the projectile-dodging node
   /terrain/enable (Bool), /terrain/reset (Empty)
-  /terrain/mode (String)           full | avoid | report | off   (the demo's path navigation sets this by zone)
-                                     full    step over low bars, scale across slabs, walk around the rest
-                                     avoid   walk around everything
+  /terrain/mode (String)           avoid | report | off   (the demo's path navigation sets this by zone)
+                                     avoid   walk around anything in the way ("full" means the same)
                                      report  publish obstacles and the scan, never steer
                                      off     the same as /terrain/enable false
 
 Out
   /terrain_cmd_vel                 Twist into cmd_vel_mux - ONLY while it is dealing with an obstacle;
                                    silent otherwise, so the mux gives control back to the driver
-  /terrain/step_over               crossing requests to robot/stepover_node.py
-  /terrain/state, /terrain/event   JSON / text, for the mission layer, Gemini and logs. The state carries the
-                                   mode and, from the moment the obstacle has been measured, the measurement
-                                   ("box": near_x, height, depth, skew, width; metres and radians) and what
-                                   was decided ("kind": step_over | scale_across | go_around | ignore)
+  /terrain/state, /terrain/event   JSON / text, for the mission layer, Gemini and logs. The state carries
+                                   the mode and, while going around, "kind": "go_around"
   /terrain/obstacles               JSON list of the obstacles in view
   /terrain/scan                    JSON: range to the nearest obstacle at each bearing (free space)
   /terrain/debug/compressed        the classified polar view (only rendered while someone subscribes)
@@ -56,12 +50,10 @@ from terrain import floor_model as FM  # noqa: E402
 from terrain import state_machine as SM  # noqa: E402
 from terrain.camera_model import PolarView, level_from_body, tilt_of  # noqa: E402
 from terrain.config import TerrainConfig  # noqa: E402
-from terrain.gauge import fine_view, measure_obstacle  # noqa: E402
 from terrain.scan import build_scan, find_obstacles, scan_points  # noqa: E402
 
 TICK_HZ = 20.0
 INTENT_FRESH = 0.6           # s: an intent message older than this no longer counts
-PLAN_TIMEOUT = 180.0         # s to wait for the step-over node to start a crossing
 ADAPT_REGION = (40.0, 12.0)  # floor patch used to keep the floor colour up to date: depression from 40 deg
 #                              down to the robot's chin, bearings within +-12 deg
 ADAPT_MIN_FLOOR = 0.92       # only adapt when the patch already looks like floor
@@ -79,22 +71,19 @@ def label_colours():
 
 
 class Perception(threading.Thread):
-    """Turns camera frames into a scan (always) and a close measurement of the obstacle ahead (when asked)."""
+    """Turns camera frames into a scan of the obstacles in view."""
 
     def __init__(self, cfg: TerrainConfig, log, clock=time.monotonic):
         super().__init__(daemon=True)
         self.cfg, self.log, self.clock = cfg, log, clock
         half = cfg.model.scaled(cfg.model.width // 2, cfg.model.height // 2)
         self.scan_view = PolarView(half, cfg.pose)
-        self.gauge_view = fine_view(cfg.model, cfg.pose)
         self.floor = cfg.load_floor()
         self.lock = threading.Lock()
         self.new_frame = threading.Event()
         self._frame = None            # (jpeg bytes, R_level_body, arrival time)
-        self.want_gauge = False
         self.want_debug = False
         self.scan_result = None       # (id, time, scan, obstacles)
-        self.box_result = None        # (id, time, BoxMeasurement | None)
         self.debug_jpeg = None
         self.frame_age = float("inf")
         self.scan_ms = 0.0
@@ -122,9 +111,7 @@ class Perception(threading.Thread):
                 continue
             data, R, t_arr = frame
             try:
-                if self.want_gauge:
-                    self._gauge(data, R, t_arr)
-                elif t_arr - self._last_scan >= 1.0 / self.cfg.scan_rate - 0.01:
+                if t_arr - self._last_scan >= 1.0 / self.cfg.scan_rate - 0.01:
                     self._last_scan = t_arr
                     self._scan(data, R, t_arr)
             except Exception as e:      # a bad frame must not kill the thread
@@ -168,21 +155,6 @@ class Perception(threading.Thread):
             if ok:
                 self.debug_jpeg = jpg.tobytes()
 
-    def _gauge(self, data, R, t_arr) -> None:
-        bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-        if bgr is None:
-            return
-        if bgr.shape[1] != self.gauge_view.model.width:
-            self.gauge_view = fine_view(self.cfg.model.scaled(bgr.shape[1], bgr.shape[0]), self.cfg.pose)
-        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-        m = None
-        if self.floor.trained:
-            m = measure_obstacle(rgb, self.gauge_view, self.floor, R_level_body=R, cfg=self.cfg.gauge,
-                                 landing=self.cfg.decision.landing_clear, ball=self.cfg.ball,
-                                 near_depression_deg=self.cfg.near_depression_deg)
-        self._count += 1
-        self.box_result = (self._count, t_arr, m)
-
 
 class TerrainNode(Node):
     now = staticmethod(time.monotonic)      # replaceable clock (tests)
@@ -203,18 +175,13 @@ class TerrainNode(Node):
         self._imu_t_last = None
         self.intents = {}            # topic -> (time, (vx, vy, wz))
         self.dodge_event = False
-        self.ball_time = -1e9
-        self.cross_id = 0
-        self.cross_sent = None
         self.last_scan_id = 0
-        self.last_box_id = 0
         self.last_state = ""
         self.last_state_pub = 0.0
         self.last_debug = 0.0
         self.last_warn = 0.0
 
         self.pub_cmd = self.create_publisher(Twist, cfg.cmd_topic, 10)
-        self.pub_req = self.create_publisher(String, cfg.stepover["request_topic"], 10)
         self.pub_state = self.create_publisher(String, "/terrain/state", 10)
         self.pub_event = self.create_publisher(String, "/terrain/event", 10)
         self.pub_scan = self.create_publisher(String, "/terrain/scan", 10)
@@ -225,16 +192,14 @@ class TerrainNode(Node):
         self.create_subscription(Imu, "/imu_sensor_broadcaster/imu", self._on_imu, 10)
         for topic in cfg.intent_topics:
             self.create_subscription(Twist, topic, lambda m, topic=topic: self._on_intent(topic, m), 10)
-        self.create_subscription(String, cfg.stepover["status_topic"], self._on_crossing_status, 10)
         self.create_subscription(String, "/dodge/event", self._on_dodge_event, 10)
-        self.create_subscription(String, "/dodge/state", self._on_dodge_state, 10)
         self.create_subscription(Bool, "/terrain/enable", self._on_enable, 10)
         self.create_subscription(String, "/terrain/mode", self._on_mode, 10)
         self.create_subscription(Empty, "/terrain/reset", self._on_reset, 10)
         self.create_timer(1.0 / TICK_HZ, self._tick)
         self.get_logger().info(
             f"terrain agility ready ({'enabled' if self.enabled else 'DISABLED'}); intent from {cfg.intent_topics}, "
-            f"commands on {cfg.cmd_topic}; nothing taller than {cfg.decision.height_cap * 1000:.0f} mm is stepped on")
+            f"commands on {cfg.cmd_topic}")
 
     # ------------------------------------------------------------------ inputs
     def _on_image(self, msg: CompressedImage) -> None:
@@ -260,11 +225,6 @@ class TerrainNode(Node):
     def _on_dodge_event(self, _msg: String) -> None:
         self.dodge_event = True
 
-    def _on_dodge_state(self, msg: String) -> None:
-        text = msg.data.upper()
-        if any(k in text for k in ("TRACK", "THREAT", "DODGE")):
-            self.ball_time = self.now()
-
     def _new_fsm(self) -> None:
         mode = self.fsm.mode
         self.fsm = SM.TerrainFsm(self.cfg.fsm)
@@ -282,7 +242,7 @@ class TerrainNode(Node):
             self._on_enable(Bool(data=False))
             return
         if mode not in SM.MODES:
-            self.get_logger().warning(f"/terrain/mode: '{msg.data}' is not one of full, avoid, report, off")
+            self.get_logger().warning(f"/terrain/mode: '{msg.data}' is not one of avoid, report, off")
             return
         if not self.enabled:
             self._on_enable(Bool(data=True))
@@ -292,36 +252,7 @@ class TerrainNode(Node):
 
     def _on_reset(self, _msg: Empty) -> None:
         self._new_fsm()
-        self.cross_sent = None
         self.event("reset")
-
-    def _on_crossing_status(self, msg: String) -> None:
-        try:
-            st = json.loads(msg.data)
-        except ValueError:
-            return
-        if st.get("request") != f"terrain-{self.cross_id}":
-            return
-        state, why = st.get("state"), st.get("why", "")
-        if state == "started":
-            self.fsm.plan_result(True)
-            doing = "scaling across" if self.fsm.state == SM.SCALE_ACROSS else "stepping over"
-            self.event(f"{doing}: {st.get('plan', '')}")
-        elif state in ("no_plan", "refused"):
-            self.cross_sent = None
-            self.fsm.plan_result(False, why)
-            self.event(f"not crossing ({why}); going around")
-        elif state == "done":
-            self.cross_sent = None
-            self.fsm.crossing_result(True)
-            self.event("crossing finished")
-        elif state == "failed":
-            self.cross_sent = None
-            if self.fsm.state == SM.PLAN:
-                self.fsm.plan_result(False, why)
-            else:
-                self.fsm.crossing_result(False, why)
-            self.event(f"crossing failed: {why}")
 
     # ------------------------------------------------------------------ outputs
     def event(self, text: str) -> None:
@@ -346,8 +277,7 @@ class TerrainNode(Node):
             return
 
         inp = SM.Inputs(t=now, yaw=self.yaw, level=imu_ok and math.degrees(self.tilt) < self.cfg.level_tilt_deg,
-                        intent=self._intent(now), ball_tracked=(now - self.ball_time) < 1.0,
-                        dodge_event=self.dodge_event)
+                        intent=self._intent(now), dodge_event=self.dodge_event)
         self.dodge_event = False
         res = p.scan_result
         scan_fresh = res is not None and now - res[1] < 1.0
@@ -361,13 +291,9 @@ class TerrainNode(Node):
             self._publish_scan(scan, obstacles)
         if scan_fresh:
             inp.obstacles = res[3]
-        box = p.box_result
-        if box is not None and box[0] != self.last_box_id and now - box[1] < 0.5:
-            self.last_box_id = box[0]
-            inp.box = box[2]
 
         if (not scan_fresh and self.fsm.mode != SM.REPORT_ONLY
-                and self.fsm.state not in (SM.CRUISE, SM.STEP_OVER, SM.SCALE_ACROSS, SM.PLAN, SM.GAUGE, SM.ALIGN, SM.HOLD)):
+                and self.fsm.state == SM.AVOID):
             # blind while steering round something: stop rather than walk on old data
             if now - self.last_warn > 2.0:
                 self.last_warn = now
@@ -377,25 +303,9 @@ class TerrainNode(Node):
             return
 
         out = self.fsm.tick(inp)
-        p.want_gauge = out.want_gauge
         if out.event:
             self.event(out.event)
-        if out.plan_box is not None:
-            self.cross_id += 1
-            self.cross_sent = now
-            b = out.plan_box
-            m = String()
-            m.data = json.dumps({"cmd": "cross", "id": f"terrain-{self.cross_id}", "method": out.plan_method,
-                                 "height": round(b.height, 4), "depth": round(b.depth, 4),
-                                 "near_x": round(b.near_x, 4), "skew": round(b.skew, 4)})
-            self.pub_req.publish(m)
-        if self.fsm.state == SM.PLAN and self.cross_sent is not None and now - self.cross_sent > PLAN_TIMEOUT:
-            self.cross_sent = None
-            self.fsm.plan_result(False, "the step-over node did not answer")
-            self.event("no answer from the step-over node; going around")
-
-        crossing_failed = self.fsm.state == SM.HOLD and self.fsm.hold_reason.startswith("crossing failed")
-        if out.cmd is not None and not crossing_failed:
+        if out.cmd is not None:
             self._send(out.cmd)
         self._publish_state(now, out.state, self.fsm.hold_reason if self.fsm.state == SM.HOLD else "")
 
@@ -422,15 +332,8 @@ class TerrainNode(Node):
             m = String()
             status = {"state": state, "reason": reason, "scan_ms": round(self.perception.scan_ms, 1),
                       "mode": self.fsm.mode if self.enabled else "off"}
-            e = self.fsm.estimate
-            if e is not None and state in (SM.ALIGN, SM.PLAN, SM.STEP_OVER, SM.SCALE_ACROSS):
-                # the obstacle as measured, for whoever keeps track of where the robot is (it is a landmark)
-                num = lambda v: round(float(v), 4) if math.isfinite(v) else None      # noqa: E731
-                status["box"] = {"near_x": num(e.near_x), "height": num(e.height), "depth": num(e.depth),
-                                 "skew": num(e.skew), "width": num(e.width)}
-            d = self.fsm.decision
-            if d is not None and state in (SM.PLAN, SM.STEP_OVER, SM.SCALE_ACROSS, SM.AVOID):
-                status["kind"] = d.action
+            if state == SM.AVOID:
+                status["kind"] = "go_around"
             m.data = json.dumps(status)
             self.pub_state.publish(m)
 

@@ -1,8 +1,8 @@
 # Path navigation – the demo mission (plan v3)
 
-Written 2026-11-26. This is the module that runs the demo from start to finish: hear a cry for help, turn to it, cross two obstacles, walk through thrown balls, reach the hidden survivor, stop on "You saved me, Pupper!" (since 2026-11-28: "You found me, Pupper!"), and comfort them. It sits beside `terrain-agility/plan.md`, `projectile-dodging/plan.md` and the mission personality, and it is the one thing that drives them in order.
+Written 2026-11-26. This is the module that runs the demo from start to finish: hear a cry for help, turn to it, walk the first 2 m (around anything in the way), walk through thrown balls, reach the hidden survivor, stop on "You saved me, Pupper!" (since 2026-11-28: "You found me, Pupper!"), and comfort them. It sits beside `terrain-agility/plan.md`, `projectile-dodging/plan.md` and the mission personality, and it is the one thing that drives them in order.
 
-**2026-11-27: no obstacle course.** The step-over bar and the scale-across slab are dropped from the demo and will not be developed further. The first 2 m are open floor; ZONE1 runs terrain agility in `avoid` (walk around anything, never cross), and `course.obstacles` is empty. Everything below about the low box, the tall obstacle, crossings and their timing describes the earlier layout and is kept as the record of why the numbers are what they are; the README is the current demo. 
+**2026-11-27: no obstacle course.** The step-over bar and the scale-across slab are dropped from the demo; on 2026-11-28 the crossing code went too, in terrain agility and here (it is in git history before that date). The first 2 m are open floor; ZONE1 runs terrain agility in `avoid` (walk around anything), the other zones in `report`. This plan has been edited to match: where it still speaks of the tall obstacle or the old layout, that is the record of why the numbers are what they are; the README is the current demo.
 
 **2026-11-28: the phrase is "You found me, Pupper!"** (it was "You saved me, Pupper!"; every mention of the old phrase below means the new one). Pupper does not have to see the survivor: the phrase ends the search and starts the comfort steps, and the survivor puts the cardboard cover down while Pupper talks with them. The idea of circling the cover until Pupper sees the survivor was dropped the same day.
 
@@ -16,11 +16,9 @@ Written 2026-11-26. This is the module that runs the demo from start to finish: 
 - **Operator commands are one topic, `/nav/command`** (`start`, `pause`, `resume`, `end`, `phrase`, `motion_on`, `goto:<STATE>`, `bearing:<deg>`), not four `Trigger` services and a `SetBool`. Mission Control's buttons and `tools/nav_cmd.sh` both write to it. `/nav/goal` was not built: nothing reads it.
 - **The fix is the largest group of bearings that agree**, not a plain median; ties go to the group nearest where the voice is expected. Two bearings 40° apart never average to a direction nobody called from.
 - **Confirm blends the two looks** (first fix and the nose-on one, half and half, when they agree within 10°). Two independent readings at ±5° give about ±3.5°: 0.37 m at the cover instead of 0.52 m.
-- **The second listen waits for the walk-around to finish**, not only for 2.0 m, so a distance estimate that reads long cannot stop Pupper in front of the tall obstacle with terrain agility switched to report-only.
-- **The low obstacle's landmark and the crossing's length come from the step-over node's reports** (`planning`, `started`, `progress`, `done`, with `advance`), not from terrain's state names, so they survive terrain agility growing new obstacle types.
-- **Terrain agility has the three-way mode** (`/terrain/mode`: full, avoid, report) and publishes the box measurement and the crossing's advance. Built and committed in `terrain-agility/`.
-- **A stuck walk-around is retried**: if terrain agility holds twice, navigation steps back 0.45 m and lets it look again (up to twice) before asking for the operator, and between the low obstacle and the second call it holds the line's direction without steering back onto the line itself (the line runs through the tall obstacle). The simulation found terrain agility stopping beside the tall obstacle in 2–10 % of walk-arounds; the terrain work then fixed its steering, and these stay as a safety net.
-- **The course is a list of obstacles in order** (`course.obstacles`), and the mission handles several crossings in a row: each one gives a landmark and adds its own travel, terrain agility stays in `full` until the last listed obstacle is behind Pupper, and the second listen waits for all of them. As laid out on 2026-11-26: a flat 19 × 89 mm bar at 0.45 m (stepped over), then the 15 × 565 × 380 mm slab at 1.15 m (scaled across). A cylinder was considered for the first place and dropped by the owner the same day: terrain agility cannot step over a round bar and, in simulation, does not reliably walk around one from its measuring distance (README, "Why a flat bar and not a cylinder"). The 0.6 m / 1.7 m figures and the tall box in the text below are the first layout; the reasoning about spacing still holds.
+- **The second listen waits for a walk-around to finish**: past 2.0 m it stops only once terrain agility is back in CRUISE, so it never stops with something half walked around.
+- **Terrain agility has a mode switch** (`/terrain/mode`: avoid, report, off; `full` is still read as avoid). Built and committed in `terrain-agility/`.
+- **A stuck walk-around is retried**: if terrain agility holds twice, navigation steps back 0.45 m and lets it look again (up to twice) before asking for the operator. The simulation found terrain agility stopping beside the tall obstacle in 2–10 % of walk-arounds; the terrain work then fixed its steering, and these stay as a safety net.
 - **Speeds follow the one measurement of the legs' real speed** (0.80 m in 5 s at 0.30 m/s commanded, about 0.53): `reckon.forward_factor` 0.53, and zone 1 and the gauntlet both commanded at 0.30 m/s (about 0.16 m/s on the floor), not the 0.25 and 0.20 m/s in the text below.
 - **`dodge` is not sent on `/nav/event`**: the personality's bridge takes it from `/dodge/event` itself. Navigation only counts dodges.
 - **After 30 s at the cover with no phrase, Pupper says the `hold` line once** ("I've stopped. I need my team. Still here.") and keeps waiting; there is no separate event for it.
@@ -49,7 +47,7 @@ One uninterrupted run, in this order:
 
 1. **Seek.** Pupper stands still and listens for a cry for help.
 2. **Orient.** It marks the direction of the cry and turns to face it. That direction is the line it walks.
-3. **Obstacles, 0–2 m.** It steps over a low box, then walks around a tall one.
+3. **Open floor, 0–2 m.** It walks the line; terrain agility walks it around anything in the way.
 4. **Gauntlet, 2–6 m.** It walks the line while dodging lobbed foam balls.
 5. **Arrive, about 6 m.** The survivor is behind a board or box. The survivor says "You saved me, Pupper!" and the search ends.
 6. **Rescue and recuperate.** Pupper stays and gives words of comfort and encouragement.
@@ -82,16 +80,11 @@ The four mics sit in one horizontal plane on a 132 × 221 mm rectangle, 78 mm ab
 
 - **No odometry.** The only motion sensing is the IMU and the velocity commands themselves. Distance along the line is an estimate; expect 10–20 % error until the speed scale is calibrated on the demo floor.
 - **No compass.** Heading is the IMU's yaw relative to where it started. It drifts slowly; how slowly needs measuring (Phase 0).
-- **No dodging during a step-over.** A crossing takes 45–62 s plus planning, and the legs are not in the walking controller for any of it.
 
 ### Numbers taken from the other plans
 
 | Fact | Value | From |
 |---|---|---|
-| Step-over box | 19 × 89 mm, 500–600 mm wide, blue sides, white top | terrain |
-| Box is seen from | 1 m; Pupper stops 36 cm short (body centre), squares up, measures | terrain |
-| Crossing time | 45–62 s crawl + 2–20 s planning (about double on the Pi) + 4 s for the walking controller to restart | terrain |
-| Clear floor needed beyond the box | 35 cm | terrain |
 | Tall obstacle | at least 80 mm tall (250 mm is unmistakable), not floor-coloured | terrain |
 | Walk-around trigger and clearance | obstacle within 1.2 m in a ±18 cm lane; passes with 22 cm between obstacle and body centre | terrain |
 | After a walk-around | returns to the *heading* it had, not to the *line* it was on | terrain |
@@ -104,13 +97,11 @@ The four mics sit in one horizontal plane on a 132 × 221 mm rectangle, 78 mm ab
 
 The measurements themselves are in "Demo instructions". Distance along the line from the start mark, to Pupper's body centre, is called **s** from here on. All of these are starting values to test.
 
-- **Low box at 0.6 m, 600 mm wide.** Pupper sees it at once, walks 24 cm, stops 36 cm short and measures. A 5° aiming error is only 5 cm here, so both feet still land well inside the box's ends.
 - **Tall obstacle at 1.7 m, centred.** A 5° error is 15 cm at this distance. The obstacle is 40 cm wide, so it is still in Pupper's path, but which side is shorter depends on where Pupper happens to be. Hence room on both sides, and no attempt to arrange the side in advance.
-- **The tightest spot is between the two obstacles.** Pupper finishes the crossing roughly 0.7 m before the tall obstacle. The walk-around was simulated from 1.2 m. Run `sim/avoid_sim.py` from 0.7 m first; if it clips or stops, move the tall obstacle to 2.0 m and everything after it by the same 0.3 m rather than squeeze.
 - **Throw window 3.0–5.2 m.** A backward dodge of 0.4 m from 3.0 m still ends about 0.5 m clear of the tall obstacle. A forward dodge of 0.4 m from 5.2 m still ends short of the stop point.
 - **Throwers 3 m to the side, level with 4.0 m.** Every throw in the window then arrives 72°–112° off Pupper's nose from 3.0–3.2 m: the side sector, the easiest to dodge, and the escape is forward or backward along the line instead of off it.
 - **Cover at 6.4 m, 1.2 m wide.** Pupper's centre stops near 6.0 m with its nose about 0.3 m from the cover. The width is what forgives the bearing error (see "Error budget").
-- **Markers 1 m off the line.** Terrain agility cannot tell a flat mark from a low step unless it is the two-colour box, so a stripe across the lane would be walked around, or stopped for in the gauntlet.
+- **Markers 1 m off the line.** Terrain agility cannot tell a flat mark from a low step, so a stripe across the lane would be walked around, or stopped for in the gauntlet.
 - **Nothing else near the line.** People, bags and chair legs within about 0.5 m of it are obstacles too.
 
 ## Approach
@@ -136,7 +127,7 @@ any moving state ⇄ PAUSED (joystick, fall, e-stop)      any state → HOLD (st
 | **SEEK** | Stands still, silent, listening | 3 bearings (or 1.5 s of them) that agree within 8° | off | off |
 | **ORIENT** | Sends `heard`, barks. Turns in place to the bearing at 0.8 rad/s, shortest way, until within 5° | Facing it and still for 0.5 s | off | off |
 | **CONFIRM** | Listens again, now facing the cry. Corrects the line by what it hears | Next cry within 10° of straight ahead → go. More than 25° off → back to SEEK. Nothing in 6 s → go with the first fix | off | off |
-| **ZONE1** | Walks the line at 0.25 m/s. Terrain agility steps over the box, then walks around the tall obstacle | s ≥ 2.0 and terrain is back in CRUISE | off | full, then walk-around only once the box is crossed |
+| **ZONE1** | Walks the line at 0.25 m/s. Terrain agility walks it around anything in the way | s ≥ 2.0 and terrain is back in CRUISE | off | walk-around only (avoid) |
 | **REFIX** | Stops. Sends `refix` ("Call out again"). Listens once more and redraws the line from where it now stands | A good bearing, or 6 s without one (keeps the old line) | off | report only |
 | **ZONE2** | Walks the line at 0.20 m/s. Dodges. Steers back to the line after each dodge | Keyword (if s ≥ 4.0), or the cover ahead within stopping range (if s ≥ 4.8), or s ≥ 7.2 | **armed** | report only |
 | **ARRIVE** | Stops, holds position. Sends `arrived` ("I'm here. Can you hear me?"), repeated every 8 s | Keyword. After 30 s without it: reports to the team and waits for the operator | armed until the keyword | report only |
@@ -144,7 +135,7 @@ any moving state ⇄ PAUSED (joystick, fall, e-stop)      any state → HOLD (st
 
 **PAUSED** – the joystick, a fall or the e-stop takes over. The node keeps estimating where Pupper is from the commands actually sent, so the operator can nudge it and let go, and the run carries on from the right place.
 
-**HOLD** – something it cannot solve alone: terrain reports HOLD, a crossing aborted, a turn that does not finish in 8 s, sensors gone quiet. Pupper stands still, says so, and waits for the operator. A crossing that aborts leaves the legs soft and the walking controller off on purpose (terrain plan); the run resumes only after a person stands Pupper up and presses resume.
+**HOLD** – something it cannot solve alone: terrain reports HOLD twice after two step-backs, a turn that does not finish in 8 s, sensors gone quiet. Pupper stands still, says so, and waits for the operator.
 
 ### Preflight checks
 
@@ -165,8 +156,6 @@ Refuses to start, and says which check failed, unless:
 ### Walking the line
 
 - **Where Pupper is.** Two numbers in a frame fixed at the start: **s** (along the line) and **d** (sideways off it, left positive). Updated 50 times a second from the velocity the mux actually sent to the legs (`/cmd_vel`, so dodges and walk-arounds are included), turned through the IMU's yaw, scaled by the measured speed factors, and smoothed with a 0.2 s lag because the legs do not follow a burst instantly.
-- **During a step-over** there are no velocity commands. s advances by the distance the crossing plan covered, taken from the step-over node's report **(confirm it reports this; add it if not)**. Nothing is added during the 4 s the walking controller takes to restart.
-- **The box is a landmark.** Its position on the course is known, and terrain agility measures the distance to it within about 1 cm. When it does, s is reset from it. Everything after the box is then reckoned from a known point, not from the start.
 - **Steering.** Aim at a point 1 m ahead on the line:
   - wanted heading = line heading − atan(d ÷ 1 m), limited to 25° off the line;
   - turn rate = 1.5 × heading error, limited to 0.6 rad/s;
@@ -176,7 +165,7 @@ Refuses to start, and says which check failed, unless:
 
 ### The second listen (REFIX)
 
-After the obstacles Pupper is typically 0.2–0.4 m off the line and has been through a minute of crawling on a drifting yaw. Before the gauntlet it stops once, asks the survivor to call again, and redraws the line from its current position straight to the voice. The distance still to go is kept (6.0 − s).
+After 2 m Pupper may be off the line (a walk-around returns to the heading, not the line) and its yaw has drifted. Before the gauntlet it stops once, asks the survivor to call again, and redraws the line from its current position straight to the voice. The distance still to go is kept (6.0 − s).
 
 - A new bearing is accepted only if it is within 20° of where the old line says the survivor should be. Otherwise the old line stands.
 - The survivor calls when asked. This is decided, and scripted in "Demo instructions".
@@ -187,7 +176,7 @@ After the obstacles Pupper is typically 0.2–0.4 m off the line and has been th
 - **Speed 0.20 m/s.** Inside the dodging plan's envelope (up to 0.3 m/s), and slow enough for the throwers to get about four throws into the 2.2 m window at one every 3 s.
 - **After each dodge** the node waits for the dodge node to let go of the mux, then carries on. Its position estimate already includes the dodge. It sends `dodge` so Gemini says the line.
 - **Throw window**: between the two pairs of markers only. Before the first pair the tall obstacle is close behind; after the last pair the cover is close ahead. The dodge node should also be given terrain's free-space scan so it never picks an escape into either (dodging plan, decision D4).
-- **Terrain agility reports but does not steer here.** There is nothing to step over or walk around between 2 m and the cover, and the one tall thing ahead is the destination. If something tall does appear in the lane before s = 4.8, Pupper stops for 3 s; if it is still there, terrain's walk-around is switched back on for that one obstacle.
+- **Terrain agility reports but does not steer here.** There is nothing to walk around between 2 m and the cover, and the one tall thing ahead is the destination. If something tall does appear in the lane before s = 4.8, Pupper stops for 3 s; if it is still there, terrain's walk-around is switched back on for that one obstacle.
 
 ### Arriving
 
@@ -227,24 +216,20 @@ How far to the side of the survivor Pupper ends up, from the bearing error alone
 - **At your estimate of ±5°**: one fix alone could leave Pupper 0.52 m off centre. A 1.2 m cover reaches 0.6 m either side, so that is inside it with almost nothing to spare. With the second call the figure is 0.32 m, leaving about 0.3 m. That is why the second call is in the script and the cover is 1.2 m wide.
 - **Still measure it (Phase 0).** ±5° on an open bench can be worse beside a board in an echoing room, and the first fix is taken with the survivor in a random direction.
 - Homing on the cover over the last metre takes up some of what is left.
-- Distance: after the box reset, the remaining 5 m at 10–20 % error is 0.5–1 m. That is why distance never ends the run on its own.
+- Distance: 6 m at 10–20 % error is 0.6–1.2 m. That is why distance never ends the run on its own.
 
 ## Time budget for one run
 
 | Stage | Seconds |
 |---|---|
 | Opening line, seek, orient, confirm | 20–35 |
-| Walk to the box, square up, measure | about 15 |
-| Plan the crossing (on the Pi) | 5–40; short if the same box was crossed in warm-up |
-| Crossing, and the walking controller restarting | 50–66 |
-| Walk around the tall obstacle | about 8 |
+| Walk the first 2 m (and around anything in the way) | about 15–25 |
 | Second listen | 4–6 |
 | Gauntlet, 3.7 m at 0.20 m/s with 4 dodges | 25–35 |
 | Arrival and keyword | 5–10 |
 | Comfort and report | 45–60 |
-| **Total** | **about 3 to 4½ minutes** |
+| **Total** | **about 2 to 3 minutes** |
 
-The step-over is a third of the run and the quietest part. Gemini narrates it (`stepping_over`), and a warm-up crossing before the demo makes the planning step quick.
 
 ## Interfaces
 
@@ -287,12 +272,12 @@ Our own node, `robot/keyword_node.py`, wrapping `keyphrase/`. It needs no networ
 |---|---|---|---|
 | `/nav_cmd_vel` | `Twist` | out | Into `cmd_vel_mux` |
 | `/nav/state` | JSON string | out | State, s, d, line heading, zone, seconds in state |
-| `/nav/event` | JSON string | out | `start`, `heard`, `no_sound`, `stepping_over`, `going_around`, `refix`, `arrived`, `saved`, `hold`, `cancelled` |
+| `/nav/event` | JSON string | out | `start`, `heard`, `no_sound`, `going_around`, `refix`, `arrived`, `saved`, `hold`, `cancelled` |
 | `/nav/goal` | `PoseStamped` in `base_link` | out | Where the line's end is from here. Replaces `/survivor/goal` |
 | `/nav/start`, `/nav/pause`, `/nav/resume`, `/nav/abort` | `Trigger` | in | Operator |
 | `/nav/motion` | `SetBool` | in | Dry-run switch, as for the other components |
 
-It reads: the sound topics, `/keyword/detected`, `/keyword/status`, the IMU, `/cmd_vel`, `/cmd_vel_mux/active_source`, `/terrain/state`, `/terrain/event`, `/terrain/obstacles`, `/terrain/scan`, `/terrain/crossing_status`, `/dodge/event`, `/dodge/state`, `/emergency_stop`.
+It reads: the sound topics, `/keyword/detected`, `/keyword/status`, the IMU, `/cmd_vel`, `/cmd_vel_mux/active_source`, `/terrain/state`, `/terrain/event`, `/terrain/obstacles`, `/terrain/scan`, `/dodge/event`, `/dodge/state`, `/emergency_stop`.
 
 ### Mux order for the demo
 
@@ -307,8 +292,7 @@ All small; all **(confirm)** against the code.
 | Component | Change |
 |---|---|
 | Terrain agility | Add `/nav_cmd_vel` to `fsm.intent_topics` and to the mux file |
-| Terrain agility | A mode switch with three settings: **full** (step over and walk around), **walk-around only**, **report only** (publishes obstacles and scan, never steers). Today there is only on/off |
-| Terrain agility | The crossing report carries how far the body advanced; the box measurement (distance, height) is published in a form a program can read |
+| Terrain agility | A mode switch: **avoid** (walk around), **report** (publishes obstacles and scan, never steers), off |
 | Dodging | Arm and disarm from a topic or service the nav node can call |
 | Dodging | Take free space from `/terrain/scan` when choosing an escape (its decision D4) |
 | Personality | New and changed call-outs (below); the event names added to `mission_feed.py` and `test_personality.py`; `event_bridge.py` moved out of `survivor-id/robot/` and pointed at `/nav/event` |
@@ -323,7 +307,6 @@ Not launching the survivor nodes frees the Hailo and a good share of the Pi's CP
 | `start` | "Pupper, on duty. If you need help, call out. I will come to your voice." | Was "raise both arms high" |
 | `heard` | "I hear you. Keep calling. I'm coming to you." | Replaces `locked` |
 | `no_sound` | "I can't hear anyone yet. Call out if you need help. Still searching." | New |
-| `stepping_over` | "Low obstacle. Stepping over. Still coming." | New |
 | `going_around` | "Something is in my way. Going around. Still coming." | Was `blocked` |
 | `refix` | "Call out again, so I can find you." | New |
 | `dodge` | "Something flew past me. I'm okay. Still coming." | Unchanged |
@@ -381,18 +364,18 @@ Every run logs state, s, d, yaw, every bearing and every event with timestamps. 
 **Phase 0 – agree and measure (before writing much code)**
 1. Sit down with your partner: topic names, the sign of the bearing, and how three listeners (their module, our phrase detector, Gemini) share the mics. An hour.
 2. Bearing accuracy: Pupper standing, a person calling from 6 m at 8 directions, 5 cries each, with the cover in place and the Gemini kiosk running. Then the same after turning to face them.
-3. Yaw drift: standing for 3 minutes, and across one crossing.
+3. Yaw drift: standing for 3 minutes, and over a whole run.
 4. Speed factor at 0.20 and 0.25 m/s on the demo floor: walk 4 m, measure with tape.
 5. The phrase detector on the robot: bring-up steps 1–4 in `keyphrase/README.md`, survivor behind the real cover, motors holding position. Ten tries, then two minutes of everything else.
 6. CPU with everything running that the demo runs.
 
-**Phase 1 – logic off the robot.** `nav/` and `sim/course_sim.py`. Tests for every state transition, angle wrap-around, the line-following law, position through a dodge and a crossing. Tune steering in the simulator with the Phase 0 noise figures. Target: reaches the cover in 95 of 100 simulated runs.
+**Phase 1 – logic off the robot.** `nav/` and `sim/course_sim.py`. Tests for every state transition, angle wrap-around, the line-following law, position through a dodge. Tune steering in the simulator with the Phase 0 noise figures. Target: reaches the cover in 95 of 100 simulated runs.
 
 **Phase 2 – walk a line.** Open floor, no obstacles, bearing sent by hand with `fake_sound`. Ten 6 m runs: where it ends against tape, and what it believed. Then the same with a hand-pushed sidestep in the middle.
 
 **Phase 3 – real sound.** Seek, orient, confirm with a real person calling, Pupper not walking on afterwards. Then seek-to-walk on open floor.
 
-**Phase 4 – zone 1.** Fix, box, tall obstacle, second listen. Terrain agility has to have reached rung 8 of its own bring-up ladder first.
+**Phase 4 – zone 1.** Fix, an obstacle to walk around, second listen. Terrain agility has to have reached rung 8 of its own bring-up ladder first.
 
 **Phase 5 – zone 2.** Walking with the dodge node in dry run, then armed, then with throws. Cover stop. Keyword stop.
 
@@ -405,7 +388,6 @@ Each line is a working demo on its own; cut from the bottom.
 | If this is not ready | Do this instead |
 |---|---|
 | Sound bearing is not accurate enough | Second listen stays on; widen the cover. Last resort: Pupper turns to the cry for show, and an operator-supplied bearing sets the line |
-| Step-over is not reliable on the robot | Terrain in walk-around only: Pupper goes around both obstacles. Or start the crossing from a ruler-placed mark |
 | Rear cameras are not both working | Move the throwers forward so balls arrive 30°–70° off the nose, where the fisheye alone sees them |
 | The phrase detector is unreliable in the room | Pupper stops at the cover anyway; the operator presses "Survivor said the phrase" in Mission Control (or `bash tools/nav_cmd.sh phrase`) |
 | Gemini is offline in the room | Bark and recorded clips for `heard`, `arrived` and the comfort lines |
@@ -414,7 +396,7 @@ Each line is a working demo on its own; cut from the bottom.
 
 - **Bearing**: within 5° in 9 of 10 fixes at 6 m after the confirm step.
 - **Line**: on open floor, ends within 0.4 m of the line after 6 m, and its own distance is within 10 % of the tape.
-- **Zone 1**: both obstacles passed untouched in 8 of 10 runs (the terrain plan's own criteria apply to each).
+- **Zone 1**: anything left in the way walked around untouched in 8 of 10 runs (the terrain plan's own criteria apply to each).
 - **Zone 2**: carries on after every dodge, 10 of 10; side throws avoided at the dodging plan's rate (80 % or better).
 - **Arrival**: stops in front of the cover, not beside it, in 9 of 10 runs. Stops within 1 s of the end of the keyword in 9 of 10. No stop on anything but the keyword, the cover or the operator, in 10 runs.
 - **Before demo day**: three complete runs in a row, with throws, in the demo room.
@@ -427,21 +409,18 @@ Each line is a working demo on its own; cut from the bottom.
 4. **A walk-around returns to the heading, not the line.** So does a dodge. Without steering back, the offsets add up across 6 m.
 5. **Six metres is a guess.** The keyword and the cover are what end the run.
 6. **Zeros are a command to the mux.** A node that publishes zero velocity while listening blocks everything below it; a node that goes silent mid-walk makes terrain agility let go.
-7. **Do not count distance while the legs are not listening.** During a crossing, and for 4 s after it, velocity commands move nothing.
-8. **A false dodge in zone 1 throws away the box measurement** and restarts the approach. Hence dodging off until the gauntlet.
-9. **No dodging for about a minute** during the step-over. Throwers must know.
-10. **Echoes.** In a room, a cry from behind a board arrives partly off the walls and over the top. Test with the real cover in the real room.
-11. **Angles wrap.** 179° and −179° are 2° apart. Every average and every difference of headings needs circular maths.
-12. **Speed factor depends on speed.** A factor measured at 1 m/s is wrong at 0.2 m/s. Calibrate at the speeds the run uses.
-13. **Who owns the mics.** The sound module, our phrase detector and Gemini's microphone may all want the same USB receivers.
-14. **A foam ball under a foot.** Balls from earlier throws lie in the lane. Both detectors ignore them correctly; Pupper will walk into them. They are light enough to be kicked aside, but watch for it in testing.
-15. **Applause is a sound source.** Bearings count only in the listening states.
-16. **The survivor cannot see Pupper.** They need an audible cue to say the keyword.
-17. **The first crossing of the day plans slowly.** Do one in warm-up.
-18. **Mission events have an allow-list.** A new event name that is not added to `mission_feed.py` is refused and Pupper says nothing.
-19. **Tape on the floor is an obstacle.** So is the tape measure. Markers go 1 m to the side; the tape measure comes up before the run.
-20. **Sentences that sound like the phrase.** "Are you safe? Me and Pupper are fine" set the detector off in testing. Nobody near the robot says "saved me" during a run.
-21. **The phrase must come after Pupper stops talking.** The survivor's cue is the end of "Can you hear me?", not the start.
+7. **A false dodge in zone 1 interrupts a walk-around.** Hence dodging off until the gauntlet.
+8. **Echoes.** In a room, a cry from behind a board arrives partly off the walls and over the top. Test with the real cover in the real room.
+9. **Angles wrap.** 179° and −179° are 2° apart. Every average and every difference of headings needs circular maths.
+10. **Speed factor depends on speed.** A factor measured at 1 m/s is wrong at 0.2 m/s. Calibrate at the speeds the run uses.
+11. **Who owns the mics.** The sound module, our phrase detector and Gemini's microphone may all want the same USB receivers.
+12. **A foam ball under a foot.** Balls from earlier throws lie in the lane. Both detectors ignore them correctly; Pupper will walk into them. They are light enough to be kicked aside, but watch for it in testing.
+13. **Applause is a sound source.** Bearings count only in the listening states.
+14. **The survivor cannot see Pupper.** They need an audible cue to say the keyword.
+15. **Mission events have an allow-list.** A new event name that is not added to `mission_feed.py` is refused and Pupper says nothing.
+16. **Tape on the floor is an obstacle.** So is the tape measure. Markers go 1 m to the side; the tape measure comes up before the run.
+17. **Sentences that sound like the phrase.** "Are you safe? Me and Pupper are fine" set the detector off in testing. Nobody near the robot says "saved me" during a run.
+18. **The phrase must come after Pupper stops talking.** The survivor's cue is the end of "Can you hear me?", not the start.
 
 ## Decisions
 

@@ -4,7 +4,7 @@ ahead of the body centre it sits. Everything terrain agility measures depends on
 
 Do it after `tools/learn_colors.py floor`, with the robot STANDING under its walking
 controller on level floor. Use any obstacle of known height whose side face shows against
-both the floor and its own top (the scale-across slab, with its raw edge, is fine);
+both the floor and its own top (a flat board with a raw edge is fine);
 `tools/learn_colors.py check` must print a height for it, not "not read".
 
   1. Put the box square across the robot's path. Measure, with a ruler on the floor, from
@@ -37,15 +37,13 @@ import cv2
 import numpy as np
 
 import _frames
-from terrain import kinematics as K
 from terrain.config import TerrainConfig
 from terrain.gauge import fine_view, measure_obstacle, solve_camera_mount
 
 
 def toe_offset() -> float:
     """Body centre to the front of the front feet in the standing pose (m)."""
-    _, feet = K.default_stance()
-    return float(feet[0, 0]) + K.FOOT_ENVELOPE_RADIUS
+    return 0.0872     # front foot 65.7 mm ahead in the default stance, plus the 21.5 mm foot radius
 
 
 def main():

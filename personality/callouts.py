@@ -54,7 +54,6 @@ _LIST = [
     Callout("heard", "I hear you. Keep calling. I'm coming to you.", status="coming"),
     Callout("no_sound", "I can't hear anyone yet. Call out if you need help. Still searching.",
             status="searching", interrupts=False, min_gap_s=15.0),
-    Callout("stepping_over", "Low obstacle. Stepping over. Still coming.", min_gap_s=20.0),
     Callout("going_around", "Something is in my way. Going around. Still coming.", min_gap_s=20.0),
     Callout("refix", "Call out again, so I can find you.", min_gap_s=5.0),
     # A dodge is the one event that can come many times and at any moment. It never cuts

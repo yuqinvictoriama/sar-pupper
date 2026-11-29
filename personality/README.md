@@ -45,7 +45,6 @@ The mission nodes act in milliseconds and Gemini takes seconds, so Gemini never 
 | `start` | "Pupper, on duty. If you need help, call out. I will come to your voice." | `/nav/event`, or the operator says "start the search" |
 | `heard` | "I hear you. Keep calling. I'm coming to you." | `/nav/event` |
 | `no_sound` | "I can't hear anyone yet. Call out if you need help. Still searching." | `/nav/event` |
-| `stepping_over` | "Low obstacle. Stepping over. Still coming." | `/nav/event` |
 | `going_around` | "Something is in my way. Going around. Still coming." | `/nav/event` |
 | `refix` | "Call out again, so I can find you." | `/nav/event` |
 | `dodge` | "Something flew past me. I'm okay." + the refrain for where the mission stands | `/dodge/event` |

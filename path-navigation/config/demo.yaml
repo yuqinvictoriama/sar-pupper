@@ -7,10 +7,7 @@
 # The course, measured along the line from the start mark. "Demo instructions" in README.md is the same layout.
 course:
   length: 6.0                     # Pupper's body centre when it stands in front of the cover
-  # Obstacles laid on the first stretch on purpose. None since 2026-11-27: the step-over and scale-across
-  # parts are out of the demo. The first 2 m are open floor and terrain agility only walks around anything
-  # in the way. To bring a course back, list them: {name, shape: flat|round, near, depth, width, height}.
-  obstacles: []
+  # The first 2 m are open floor: terrain agility walks around anything in the way.
   refix_at: 2.0                   # second listen: not before this
   throw_from: 3.0                 # throw window, by Pupper's body centre
   throw_to: 5.2
@@ -88,9 +85,6 @@ reckon:
   forward_factor: 0.53            # actual / commanded, forwards, at the speeds above
   sideways_factor: 0.53           # not measured: taken to be the same
   lag_s: 0.2                      # the legs follow a command about this late
-  restart_s: 4.0                  # after a crossing the walking controller takes this long to come back
-  crossing_advance: 0.87          # m the body moves in a crossing, if the step-over node does not say (slab 0.87, bar 0.59)
-  gauge_distance: 0.36            # m from the box where terrain agility stops to measure (its fsm.gauge_distance)
 
 # The second call, about 2 m in.
 refix:
@@ -99,8 +93,6 @@ refix:
   gather_s: 2.5                   # after the first bearing, wait this long for the second
   accept_deg: 20.0                # a bearing further than this from where the survivor should be is an echo
   timeout_s: 6.0
-  need_walk_around: true          # wait for the tall obstacle to be passed, not only for the distance
-  fallback_extra: 0.8             # m past refix_at at which it stops for the second listen regardless
 
 # The last 4 m: dodging.
 gauntlet:

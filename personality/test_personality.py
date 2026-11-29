@@ -60,7 +60,7 @@ def section(prompt: str, heading: str) -> str:
 
 # The events the mission sends: /nav/event in path-navigation/plan.md ("What Pupper says"),
 # and the dodge node's own /dodge/event.
-MISSION_EVENTS = ["start", "heard", "no_sound", "stepping_over", "going_around", "refix", "dodge",
+MISSION_EVENTS = ["start", "heard", "no_sound", "going_around", "refix", "dodge",
                   "arrived", "saved", "hold", "cancelled"]
 HEADINGS = ["Who you are", "How you talk", "On duty and off duty", "Your reflexes", "Call-outs",
             "When you reach someone", "What you never do", "How you move", "When a tool says no",

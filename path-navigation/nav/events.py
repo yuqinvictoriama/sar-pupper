@@ -21,7 +21,6 @@ FALLBACK_LINES = {
     "start": "Pupper, on duty. If you need help, call out. I will come to your voice.",
     "heard": "I hear you. Keep calling. I'm coming to you.",
     "no_sound": "I can't hear anyone yet. Call out if you need help. Still searching.",
-    "stepping_over": "Low obstacle. Stepping over. Still coming.",
     "going_around": "Something is in my way. Going around. Still coming.",
     "refix": "Call out again, so I can find you.",
     "arrived": "I'm here. I can't see you. Can you hear me?",
@@ -57,7 +56,7 @@ LINES, LINES_SOURCE = load_lines()
 # Reported and logged, never spoken.
 SILENT = {
     "preflight_failed", "fix", "fix_rejected", "line_set", "line_redrawn", "refix_rejected", "refix_timeout",
-    "box_landmark", "crossed", "walked_around", "cover_seen", "keyword_ignored", "paused", "resumed",
+    "walked_around", "cover_seen", "keyword_ignored", "paused", "resumed",
     "blocked", "jumped", "motion", "stand_down", "turning_to_listen", "dodged", "no_answer", "backing_off",
 }
 
@@ -82,7 +81,7 @@ def is_spoken(event: str) -> bool:
     return event in LINES
 
 
-def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None, crossing: bool = False,
+def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
         reason: str = "", motion: bool = True) -> dict:
     """The one thing the people in the room should be doing now: {"who", "text", "tone"}.
 
@@ -102,8 +101,6 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None, crossin
     if state in ("ORIENT", "CONFIRM"):
         return c("Survivor", "Keep calling \"Help! Help me!\" every 4 seconds until Pupper starts walking.", "go")
     if state == "ZONE1":
-        if crossing:
-            return c("Throwers", "NO THROWS. Pupper is crossing the low obstacle (a minute or more). Keep clear of the line.", "stop")
         return c("Everyone", "Silence. Pupper is walking to the voice. No throws until it passes the 3 m markers.", "stop")
     if state == "REFIX":
         if quiet:

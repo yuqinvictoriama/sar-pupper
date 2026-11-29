@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import json
-from dataclasses import fields, replace
+from dataclasses import fields
 from pathlib import Path
 
 from .camera_model import CameraPose, DoubleSphere
-from .crawl_planner import CrawlConfig
-from .decision import DecisionConfig
 from .floor_model import ColorRange, FloorModel
 from .gauge import GaugeConfig
-from .player import PlayerConfig
 from .scan import ScanConfig
 from .state_machine import FsmConfig
 from .steering import SteerConfig
@@ -50,24 +47,12 @@ class TerrainConfig:
         self.scan = ScanConfig(**_pick(ScanConfig, sc), near_depression_deg=self.near_depression_deg)
 
         self.gauge = GaugeConfig(**_pick(GaugeConfig, self.raw.get("gauge", {})))
-        self.decision = DecisionConfig(**_pick(DecisionConfig, self.raw.get("decision", {})))
         self.steer = SteerConfig(**_pick(SteerConfig, self.raw.get("steer", {})))
         fsm = self.raw.get("fsm", {})
-        self.fsm = FsmConfig(**_pick(FsmConfig, fsm), steer=self.steer, decision=self.decision)
+        self.fsm = FsmConfig(**_pick(FsmConfig, fsm), steer=self.steer)
         self.intent_topics = list(fsm.get("intent_topics", ["/llm_cmd_vel", "/person_following_cmd_vel"]))
         self.cmd_topic = fsm.get("cmd_topic", "/terrain_cmd_vel")
         self.level_tilt_deg = float(fsm.get("level_tilt_deg", 8.0))
-
-        cr = dict(self.raw.get("crawl", {}))
-        self.allow_search = bool(cr.pop("allow_search", False))
-        masses = tuple((float(m[0]), [float(m[1]), float(m[2]), float(m[3])]) for m in cr.pop("extra_masses", []) or [])
-        self.crawl = replace(CrawlConfig(**_pick(CrawlConfig, cr)), extra_masses=masses)
-        pl = self.raw.get("player", {})
-        self.player = PlayerConfig(**_pick(PlayerConfig, pl), kp=self.crawl.kp, kd=self.crawl.kd)
-        self.stepover = dict({"controllers": ["terrain_position_controller", "terrain_kp_controller", "terrain_kd_controller"],
-                              "walking_controller_types": ["neural_controller/NeuralController"], "rate_hz": 120.0,
-                              "estop_kd": 0.1, "request_topic": "/terrain/step_over",
-                              "status_topic": "/terrain/crossing_status"}, **self.raw.get("stepover", {}))
 
     def load_floor(self) -> FloorModel:
         if self.floor_file.exists():

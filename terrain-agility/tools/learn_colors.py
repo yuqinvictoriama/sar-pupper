@@ -14,8 +14,8 @@ the fixed one (the Gemini launch and robot/standalone.launch.py both set it).
      the front feet (36 cm from the body centre):
          python3 tools/learn_colors.py check
      Writes look.jpg (camera view above, classes below: grey floor, red obstacle, green ball)
-     and prints what the scan and the gauge make of it, and what would be done about it:
-     step over, scale across, or walk around - with the reason.
+     and prints what the scan and the gauge make of it (the gauge's reading is what
+     tools/calibrate_camera.py checks against).
 
 Both take --frames <folder> to work from frames saved by tools/record_frames.py.
 """
@@ -30,7 +30,6 @@ import _frames
 from terrain import floor_model as FM
 from terrain.camera_model import PolarView
 from terrain.config import TerrainConfig
-from terrain import decision as D
 from terrain.gauge import BoxGauge, fine_view, measure_obstacle
 
 
@@ -85,7 +84,7 @@ def cmd_check(cfg, args):
     if not obstacles:
         print("scan: no obstacles")
     for ob in obstacles:
-        kind = "certainly tall: walked around from a distance" if ob.tall else "may be low: walked up to and measured"
+        kind = "certainly tall" if ob.tall else "may be low"
         height = "to the horizon" if not math.isfinite(ob.height) else f"at most {ob.height * 1000:.0f} mm tall"
         print(f"scan: {ob.nearest:.2f} m from the lens at {ob.nearest_bearing_deg:+.0f} deg, "
               f"{ob.width:.2f} m wide, {height} ({kind})")
@@ -95,7 +94,7 @@ def cmd_check(cfg, args):
     gauge = BoxGauge(frames_needed=1)
     for f in frames:
         gauge.add(measure_obstacle(cv2.cvtColor(f[0], cv2.COLOR_BGR2RGB), gview, floor, R_level_body=f[1], cfg=cfg.gauge,
-                                   landing=cfg.decision.landing_clear, ball=cfg.ball,
+                                   ball=cfg.ball,
                                    near_depression_deg=cfg.near_depression_deg))
     est = gauge.estimate()
     if est is not None:
@@ -104,8 +103,6 @@ def cmd_check(cfg, args):
               f"height {mm(est.height)} (at most {mm(est.height_upper)}), depth {mm(est.depth)} (at most {mm(est.extent)}), "
               f"width {mm(est.width)}, skew {math.degrees(est.skew):+.1f} deg, "
               f"side face seen on {100 * est.side_seen:.0f} % of its width")
-        est.frames = max(est.frames, cfg.decision.min_frames)      # (a check from a few frames: do not fail it for that)
-        print(f"would do: {D.decide(est, cfg.decision)}")
         ms = [s for s in gauge.samples if math.isfinite(s.foot_dep)]
         if ms:
             print(json.dumps({"foot_dep": round(float(np.median([m.foot_dep for m in ms])), 2),

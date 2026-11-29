@@ -11,8 +11,7 @@ One camera cannot tell a tall thin thing from a low deep one in a single look: b
 the same stretch of the picture. What a look does give is two limits. The obstacle is no
 taller than a wall standing at its foot that would hide the same floor (``heights``, an
 upper limit), and - if it is no deeper than the deepest thing worth crossing - no lower
-than ``min_heights``. Something whose lower limit is already too tall to cross is walked
-around from a distance; anything else is walked up to and measured (terrain/gauge.py).
+than ``min_heights``. Either way, the state machine walks around it.
 """
 
 from __future__ import annotations
@@ -66,9 +65,8 @@ class Obstacle:
     right_xy: tuple
     width: float                      # m, distance between the ends
     height: float                     # m, the most it could be (inf = at least camera height)
-    tall: bool                        # certainly too tall to cross: walk around it
-    is_box: bool                      # not certainly tall: it may be low enough to step over or scale across,
-    #                                   so it is walked up to and measured (the name is from the two-colour box)
+    tall: bool                        # certainly at least scan.tall_height tall
+    is_box: bool                      # not certainly tall: it may be low (reported; walked around all the same)
     columns: int
     points: np.ndarray = field(default=None, repr=False)   # (k, 2) foot points, body frame
     min_height: float = 0.0           # m, the least it could be (see the module docstring)

@@ -12,7 +12,7 @@ In
   /keyword/detected, /keyword/status   "You found me, Pupper!" (robot/keyword_node.py)
   /imu_sensor_broadcaster/imu     heading and tilt
   /cmd_vel, /cmd_vel_mux/active_source   what the legs were really told, and by whom
-  /terrain/state, /terrain/obstacles, /terrain/crossing_status
+  /terrain/state, /terrain/obstacles
   /dodge/state, /dodge/event
   /emergency_stop
   /nav/command (std_msgs/String)  start | start! | pause | resume | end | abort | phrase | motion_on | motion_off |
@@ -25,7 +25,7 @@ Out
   /nav/event        JSON {"event": name, ...}. personality/event_bridge.py passes the spoken ones to Pupper's voice
   /nav/state        JSON, 5 Hz: state, distance along the line, offset, what it is waiting for
   /nav/telemetry    JSON, 5 Hz, only while something subscribes: everything Mission Control draws
-  /terrain/mode     full | avoid | report | off, by zone
+  /terrain/mode     avoid | report | off, by zone
   /dodge/arm        (service call) armed in the gauntlet only
 
 Every run is logged to data/runs/<date-time>.jsonl: after a bad run that file is the
@@ -113,7 +113,6 @@ class NavNode(Node):
         self.create_subscription(String, "/cmd_vel_mux/active_source", self._on_mux, 10)
         self.create_subscription(String, "/terrain/state", lambda m: self.board.terrain_state(self.now(), self._json(m)), 10)
         self.create_subscription(String, "/terrain/obstacles", self._on_obstacles, 5)
-        self.create_subscription(String, "/terrain/crossing_status", lambda m: self.board.crossing(self.now(), self._json(m)), 20)
         self.create_subscription(String, "/dodge/state", lambda m: self.board.dodge_state(self.now(), self._json(m)), 5)
         self.create_subscription(String, "/dodge/event", lambda m: self.board.dodge_event(self.now(), self._json(m)), 20)
         self.create_subscription(Empty, "/emergency_stop", lambda _m: self.board.estop(self.now()), 10)

@@ -15,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 cv2 = pytest.importorskip("cv2")
 
 from sim.render_fisheye import BEIGE, BROWN, FLOOR, WHITE, Cuboid, Cylinder, Scene, render  # noqa: E402
-from terrain import decision as D  # noqa: E402
 from terrain import floor_model as FM  # noqa: E402
 from terrain.camera_model import CameraPose, DoubleSphere, PolarView, height_from_angles, level_from_body  # noqa: E402
 from terrain.gauge import BoxGauge, fine_view, measure_obstacle, solve_camera_mount  # noqa: E402
@@ -179,43 +178,6 @@ def test_gauge_measures_the_obstacle_ahead_not_one_beside_it():
 def test_ball_is_not_an_obstacle_for_the_gauge():
     m = gauge(Scene(balls=[(0.45, 0.0, 0.037)], seed=1))
     assert m is None
-
-
-# ---------------------------------------------------------------- the three kinds
-def classify(scene, frames=10):
-    return D.decide(gauge(scene, frames=frames))
-
-
-@pytest.mark.parametrize("floor", [FLOOR, HARDWOOD])
-def test_the_course_obstacles_are_told_apart(floor):
-    """The slab is scaled across, the round bar and the carton are walked around (the bar is
-    too big to step over and round, so no foothold), and a low flat bar is stepped over."""
-    d = classify(Scene(boxes=[slab()], floor=floor))
-    assert (d.action, d.method) == (D.SCALE_ACROSS, D.SLAB), d
-    assert abs(d.height_used - 0.015) < 0.004
-    d = classify(Scene(boxes=[bar()], floor=floor))
-    assert (d.action, d.method) == (D.STEP_OVER, D.BOARD), d
-    d = classify(Scene(cylinders=[Cylinder(0.36, 0.0, 0.05, 0.70)], floor=floor))
-    assert d.action == D.GO_AROUND, d
-    d = classify(Scene(boxes=[carton()], floor=floor))
-    assert d.action == D.GO_AROUND, d
-    d = classify(Scene(boxes=[carton(depth=0.13, height=0.348)], floor=floor))          # standing on its side
-    assert d.action == D.GO_AROUND and any("taller than the camera" in r for r in d.reasons), d
-
-
-@pytest.mark.parametrize("scene,word", [
-    (Scene(boxes=[slab(height=0.040)]), "limit"),                               # a slab too tall to climb
-    (Scene(boxes=[Cuboid(0.36, 0.0, 0.235, 0.5, 0.07, side=WHITE, top=WHITE, side_shade=0.8)]), "limit"),   # a block that covers as much floor as the slab
-    (Scene(boxes=[slab(depth=0.565, width=0.38)]), "wide"),                      # the slab turned end-on: too narrow to walk on
-    (Scene(boxes=[slab(side=FLOOR)]), "height could not be read"),              # nothing to read the height from
-    (Scene(boxes=[slab(depth=0.15)]), "depth"),                                 # between a bar and a slab: no crossing built
-    (Scene(boxes=[slab(yaw=9.0)]), "square"),
-    (Scene(boxes=[slab(), Cuboid(0.36 + 0.38 + 0.15, 0.0, 0.1, 0.8, 0.3, side=BROWN, top=BROWN)]), "clear floor"),
-])
-def test_what_is_walked_around_and_why(scene, word):
-    est = gauge(scene, frames=10)
-    d = D.decide(est, landing_clear=not (est.landing_floor < 0.85))
-    assert d.action == D.GO_AROUND and any(word in r for r in d.reasons), d
 
 
 # ---------------------------------------------------------------- the scan (while walking)

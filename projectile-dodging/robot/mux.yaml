@@ -1,6 +1,6 @@
 # Velocity arbitration for the mission.
 # Order is priority: the joystick always wins, then the dodge reflex, then
-# terrain agility (stepping over or round an obstacle), then the approach to
+# terrain agility (walking round an obstacle), then the approach to
 # a pinned survivor, then Gemini, then autonomous navigation, then the person
 # follower. A source that sends nothing for timeout_ms is dropped, and an
 # input nobody publishes on costs nothing.

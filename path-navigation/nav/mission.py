@@ -51,8 +51,7 @@ class Inputs:
     mux_source: str = ""                        # the mux input that has the legs
     bearings: list = field(default_factory=list)    # new since the last tick: (rad from the nose, left positive, confidence)
     keyword: str = ""                           # the phrase variant just heard, "" for none
-    terrain: dict = field(default_factory=dict)     # {"alive", "state", "mode", "reason", "box": {...} | None, "scan_fresh"}
-    crossing: list = field(default_factory=list)    # new /terrain/crossing_status messages (dicts)
+    terrain: dict = field(default_factory=dict)     # {"alive", "state", "mode", "reason", "scan_fresh"}
     obstacles: list = field(default_factory=list)   # /terrain/obstacles, if fresh
     dodge: dict = field(default_factory=dict)       # {"alive", "state", "armed", "can_dodge"}
     dodge_events: list = field(default_factory=list)
@@ -67,7 +66,7 @@ class Outputs:
     cmd: tuple | None = None                    # (vx, vy, wz) to publish on /nav_cmd_vel, or None = publish nothing
     events: list = field(default_factory=list)  # [(name, details dict)]
     arm_dodge: bool = False                     # what the dodge node should be
-    terrain_mode: str = "off"                   # full | avoid | report | off
+    terrain_mode: str = "off"                   # avoid | report | off
     state: str = IDLE
 
 
@@ -101,24 +100,14 @@ class Mission:
         self.seek_turn = None
         self.operator_bearing = None
         # zone 1
-        self.crossing_active = False
-        self.crossing_progress = 0.0
-        self.crossing_advance = self.cfg.reckon.crossing_advance
-        self.crossing_counted = 0.0
-        self.crossing_deadline = None           # a crossing that has not reported its end by then is lost
-        self.restart_until = -1e9
-        self.passed = 0                         # obstacles of the course behind it: crossed or walked around
-        self.landmark_due = False               # the step-over node has just said it is planning a crossing
-        self.crossing_planning = False
         self.terrain_prev = ""
         self.terrain_idle_since = None
         self.terrain_hold_since = None
         self.terrain_holds: list = []           # when terrain agility last gave up on a way round
         self.back_off_until = -1e9              # reversing a little to give it a second look
         self.back_offs = 0
-        self.avoid_next = False                 # terrain agility got stuck at an obstacle: walk around it from further back
+        self.back_off_len = self.cfg.walk.back_off_m
         self.progress_mark = None               # (time, s): the last time it had clearly moved on
-        self.said_stepping = False
         # zone 2
         self.dodges = 0
         self.last_dodge_said = -1e9
@@ -236,8 +225,6 @@ class Mission:
         if state not in (SEEK,):
             self.reck.set_line(inp.yaw, at)
             self.target = inp.yaw
-        if state in (REFIX, ZONE2, ARRIVE, RESCUE):
-            self.passed = len(self.cfg.course.obstacles)
         self._note("jumped", state=state, s=at)
         self._go(state)
         if state == REFIX:
@@ -280,16 +267,11 @@ class Mission:
 
         # is Pupper standing still? (bearings count only then)
         moving = inp.cmd_vel is not None and (abs(inp.cmd_vel[0]) > 0.02 or abs(inp.cmd_vel[1]) > 0.02 or abs(inp.cmd_vel[2]) > 0.05)
-        if moving or self.crossing_active:
+        if moving:
             self.still_since = None
         elif self.still_since is None:
             self.still_since = inp.t
-
-        # the step-over node's reports
-        for st in inp.crossing:
-            self._crossing(st)
-        legs_listening = not self.crossing_active and inp.t >= self.restart_until
-        self.reck.update(inp.t, inp.cmd_vel, inp.yaw, legs_listening)
+        self.reck.update(inp.t, inp.cmd_vel, inp.yaw)
 
         for text in inp.commands:
             self._command(text, inp)
@@ -306,15 +288,9 @@ class Mission:
                 self._pause("joystick")
             elif not inp.imu_ok:
                 self._hold("the IMU has gone quiet")
-            elif self.crossing_active and self.crossing_deadline is not None and inp.t > self.crossing_deadline:
-                # the step-over node's "done" never came: it has stopped, or the message was lost
-                self.crossing_active = self.crossing_planning = False
-                self.crossing_deadline = None
-                self._hold("the crossing has not reported its end")
-            elif inp.tilt_deg > cfg.safety.tilt_deg and not self.crossing_active:
+            elif inp.tilt_deg > cfg.safety.tilt_deg:
                 self._pause("not standing level (fallen or lifted)")
-            elif (self.state in (ORIENT, ZONE1, ZONE2) and self.motion and legs_listening
-                  and inp.t - self.restart_until > 2.0 and inp.alive.get("walking") is False):
+            elif self.state in (ORIENT, ZONE1, ZONE2) and self.motion and inp.alive.get("walking") is False:
                 self._pause("the walking controller is not active")
         elif self.state == PAUSED and self.reason == "joystick":
             if inp.t - self.joystick_last > cfg.safety.joystick_release_s and self.resume_state:
@@ -341,10 +317,7 @@ class Mission:
         if not self.motion:
             return False, "report" if self.state in ACTIVE else "off"
         if self.state == ZONE1:
-            # full while a course obstacle is still ahead; after the last one anything in the way is walked around
-            if self.avoid_next:
-                return False, "avoid"
-            return False, "full" if self.passed < len(self.cfg.course.obstacles) else "avoid"
+            return False, "avoid"                   # anything in the way is walked around
         if self.state == REFIX:
             return False, "report"
         if self.state == ZONE2:
@@ -472,52 +445,6 @@ class Mission:
             self._walk_from_here(self.target)       # nothing more heard: go with the first fix
         return None
 
-    def _crossing(self, st: dict) -> None:
-        state = st.get("state")
-        if state == "planning" and not st.get("dry_run"):
-            self.landmark_due = True                # Pupper is standing a measured distance from the obstacle
-            self.crossing_planning = True
-        elif state in ("no_plan", "refused"):
-            self.crossing_planning = False          # terrain agility walks around it instead
-        if state == "started":
-            self.crossing_planning = False
-            self.crossing_active = True
-            self.crossing_progress = 0.0
-            advance = st.get("advance")             # metres the plan moves the body; there are no velocity commands
-            self.crossing_advance = float(advance) if isinstance(advance, (int, float)) else self.cfg.reckon.crossing_advance
-            self.crossing_counted = 0.0
-            duration = st.get("duration")
-            duration = float(duration) if isinstance(duration, (int, float)) else 90.0
-            self.crossing_deadline = self.t + max(1.5 * duration, duration + 30.0)
-        elif state == "progress" and self.crossing_active:
-            if self.crossing_deadline is not None:      # still reporting: a slow crossing, not a lost one
-                self.crossing_deadline = max(self.crossing_deadline, self.t + 30.0)
-            self.crossing_progress = max(self.crossing_progress, min(1.0, float(st.get("progress", 0.0) or 0.0)))
-            step = self.crossing_advance * self.crossing_progress - self.crossing_counted
-            self.reck.advance(step)                 # count it as it happens, so the distance never jumps
-            self.crossing_counted += step
-        elif state == "done" and not st.get("dry_run"):
-            if self.crossing_planning and not self.crossing_active:
-                self.crossing_counted = 0.0         # its "started" was missed: count this crossing all the same
-                self.crossing_advance = self.cfg.reckon.crossing_advance
-                self.crossing_active = True
-            self.crossing_planning = False
-            if self.crossing_active:
-                advance = st.get("advance")
-                total = float(advance) if isinstance(advance, (int, float)) else self.crossing_advance
-                self.reck.advance(total - self.crossing_counted)
-                self.restart_until = self.t + self.cfg.reckon.restart_s
-                self._note("crossed", s=round(self.reck.s, 2))
-                self.passed += 1
-                self.said_stepping = False          # the next crossing is announced too
-            self.crossing_active = False
-            self.crossing_progress = 1.0
-        elif state == "failed":
-            was = self.crossing_active
-            self.crossing_active = self.crossing_planning = False
-            if was and self.state in ACTIVE:
-                self._hold("the crossing stopped: " + str(st.get("why", ""))[:60])
-
     def _terrain_watch(self, inp: Inputs) -> str:
         """Follow terrain agility's state; returns it."""
         ts = str(inp.terrain.get("state", "") or "")
@@ -531,18 +458,13 @@ class Mission:
                 self.terrain_hold_since = inp.t
                 self.terrain_holds = [h for h in self.terrain_holds if inp.t - h < 30.0] + [inp.t]
             stuck = inp.t - self.terrain_hold_since > 8.0 or len(self.terrain_holds) >= 2
-            if stuck and self.back_offs < self.cfg.walk.back_off_tries and "crossing" not in str(inp.terrain.get("reason", "")):
-                room = self._room_behind()
+            if stuck and self.back_offs < self.cfg.walk.back_off_tries:
                 # It stands for 2 s and tries again by itself. Twice without getting on usually means it
                 # has ended up too close to the obstacle's corner: step back and let it look again.
                 self.back_offs += 1
-                self.avoid_next = True              # and do not walk up to measure it again: go around from here
                 self.terrain_holds = []
                 self.terrain_hold_since = None
-                # Reversing is blind: never back into an obstacle of the course already behind it
-                self.back_off_len = max(0.0, min(self.cfg.walk.back_off_m, room))
-                if self.back_off_len < 0.10:
-                    self.back_off_len = 0.0             # no room: only ask terrain agility to go around from here
+                self.back_off_len = max(0.0, self.cfg.walk.back_off_m)
                 self.back_off_until = inp.t + 2.0 + self.back_off_len / self.cfg.walk.back_off_speed
                 self._note("backing_off", s=round(self.reck.s, 2), tries=self.back_offs, m=round(self.back_off_len, 2))
             elif stuck:
@@ -552,30 +474,19 @@ class Mission:
             self.terrain_hold_since = None
         return ts
 
-    def _room_behind(self) -> float:
-        """Metres Pupper may reverse before its tail (0.2 m behind the centre, plus 0.15 m margin, for the
-        estimate's error) reaches the far edge of an obstacle behind it that it walked around, or that is
-        too tall to cross. A low one it crossed is not counted: reversing over it is what it did before."""
-        s, around = self.reck.s, getattr(self, "went_around", [])
-        behind = [float(o["near"]) + float(o.get("depth", 0.1)) for k, o in enumerate(self.cfg.course.obstacles)
-                  if k in around or float(o.get("height", 0.0)) >= 0.08]
-        behind = [far for far in behind if far < s]
-        return 9.9 if not behind else s - max(behind) - 0.35
-
     def _back_off(self, inp: Inputs):
         """While backing off: the command (None = stand and let terrain agility let go). Else False."""
         if inp.t >= self.back_off_until:
             return False
         left = self.back_off_until - inp.t
         walk = self.cfg.walk
-        if left > getattr(self, "back_off_len", walk.back_off_m) / walk.back_off_speed:
+        if left > self.back_off_len / walk.back_off_speed:
             return None                             # first 2 s: say nothing, so terrain agility stands down
         return (-walk.back_off_speed, 0.0, 0.0)
 
     def _stalled(self, inp: Inputs, limit_s: float = 25.0) -> bool:
         """Walking states only: True (and HOLD) if Pupper has not got 15 cm further in `limit_s`."""
-        waiting = self.crossing_active or inp.t < self.restart_until + 1.0 or self.crossing_planning
-        if self.progress_mark is None or waiting or not self.motion or self.reck.s - self.progress_mark[1] > 0.15:
+        if self.progress_mark is None or not self.motion or self.reck.s - self.progress_mark[1] > 0.15:
             self.progress_mark = (inp.t, self.reck.s)
             return False
         if inp.t - self.progress_mark[0] > limit_s:
@@ -596,43 +507,18 @@ class Mission:
         if self._stalled(inp):
             return None
 
-        # An obstacle about to be crossed is a landmark: terrain agility is standing a measured distance
-        # from it, and its place on the course is known. (Taken from the step-over node's report, not
-        # from terrain's state names, which may grow.)
-        obstacles = c.obstacles
-        if self.landmark_due:
-            self.landmark_due = False
-            box = inp.terrain.get("box") or {}
-            near = box.get("near_x")
-            near = float(near) if isinstance(near, (int, float)) else cfg.reckon.gauge_distance
-            if self.passed < len(obstacles):
-                before, there = self.reck.s, float(obstacles[self.passed]["near"]) - near
-                if abs(there - before) < 1.0:       # further off than that, it is not the obstacle expected next
-                    self.reck.set_s(there)
-                self._note("box_landmark", s=round(self.reck.s, 2), was=round(before, 2),
-                           obstacle=str(obstacles[self.passed].get("name", self.passed + 1))[:24])
-        if self.crossing_active and not self.said_stepping:
-            self.said_stepping = True
-            self._say("stepping_over")
         if ts == "AVOID" and prev != "AVOID":
             self._say("going_around")
         if prev == "AVOID" and ts in TERRAIN_IDLE:
-            self.passed += 1                        # walked around: a course obstacle, or something in its place
-            self.avoid_next = False
             self.back_offs = 0
             self._note("walked_around", s=round(self.reck.s, 2), d=round(self.reck.d, 2))
 
-        if self.crossing_active or inp.t < self.restart_until:
-            return None                             # the legs are not in the walking controller: ask for nothing
         backing = self._back_off(inp)
         if backing is not False:
             return backing
         idle = ts in TERRAIN_IDLE
         idle_for = inp.t - self.terrain_idle_since if self.terrain_idle_since is not None else 0.0
-        s = self.reck.s
-        passed = (self.passed >= len(obstacles) or not cfg.refix.need_walk_around
-                  or s >= c.refix_at + cfg.refix.fallback_extra)
-        if s >= c.refix_at and idle and idle_for >= 0.5 and passed:
+        if self.reck.s >= c.refix_at and idle and idle_for >= 0.5:
             if cfg.refix.enabled:
                 self._go(REFIX)
                 self._say("refix")
@@ -643,15 +529,7 @@ class Mission:
             # terrain agility has the legs. Keep asking to walk straight on: it treats the
             # driver's command as "where the robot was going" and lets go if the driver stops.
             return (cfg.walk.cruise, 0.0, 0.0)
-        # On the line, so Pupper meets each obstacle centred, except while it is beside one it has gone
-        # around: the line runs through that obstacle, and steering back onto it there turns Pupper into
-        # the obstacle's corner. Then it only holds the line's direction until the obstacle is behind it.
-        d = self.reck.d
-        if abs(d) > 0.12:
-            for ob in obstacles:
-                if float(ob["near"]) - 0.6 <= s <= float(ob["near"]) + float(ob.get("depth", 0.1)) + 0.30:
-                    d = 0.0
-        return line_command(d, self.reck.heading_error, cfg.walk.cruise, cfg.walk)
+        return line_command(self.reck.d, self.reck.heading_error, cfg.walk.cruise, cfg.walk)
 
     def _refix(self, inp: Inputs):
         cfg, c = self.cfg.refix, self.cfg.course
@@ -790,9 +668,7 @@ class Mission:
         fix = self.collector.best(self.t) if self.state in LISTENING else None
         zone = {ZONE1: "approach", REFIX: "second listen", ZONE2: "gauntlet", ARRIVE: "at the cover",
                 RESCUE: "with the survivor"}.get(self.state, "")
-        cue = EV.cue(self.state, quiet=self.quiet, s=r.s, course=c,
-                     crossing=self.crossing_active or self.crossing_planning,
-                     reason=self.reason, motion=self.motion)
+        cue = EV.cue(self.state, quiet=self.quiet, s=r.s, course=c, reason=self.reason, motion=self.motion)
         would = getattr(self, "would", None)
         return {
             "state": self.state, "in_state_s": round(self.t - self.t_state, 1),
@@ -812,8 +688,7 @@ class Mission:
             "reason": self.reason if self.state in (PAUSED, HOLD) else "",
             "resume_state": self.resume_state, "arrive_why": self.arrive_why,
             "checks": self.checks, "missing": self.missing,
-            "crossing": {"active": self.crossing_active, "progress": round(self.crossing_progress, 3)},
-            "passed": self.passed, "obstacles": len(c.obstacles), "cover_seen": self.cover_seen,
+            "cover_seen": self.cover_seen,
             "cover_range": self.cover_range, "dodges": self.dodges, "keyword_ignored": self.keyword_ignored,
             "cue": cue,
         }

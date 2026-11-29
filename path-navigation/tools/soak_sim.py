@@ -6,15 +6,14 @@
     python3 tools/soak_sim.py --repro 1234                 one seed again, every fault it drew, with a trace
     python3 tools/soak_sim.py --repro 1234 --keep a,b      the same seed with only the named faults
 
-Each seed draws a course (which of the bar, slab, carton and round bar, in what order, where) and a
-set of faults, then runs sim/course_sim.py's CourseSim with the faults injected between the simulated
+Each seed draws a course (open floor, as in the demo, or a carton laid in the way on the first
+stretch for terrain agility to walk around) and a set of faults, then runs sim/course_sim.py's CourseSim with the faults injected between the simulated
 components and the Board, exactly where the ROS callbacks would deliver them on the robot:
 
     sound     the first cry late, never, noisy (big margin of error, many echoes), sign flipped,
               a fixed zero offset, bearings delivered late
     terrain   /terrain/state silent for a while (dropout), or frozen at one value (stall);
-              /terrain/obstacles silent; crossing_status 'started' / 'progress' / 'done' messages
-              lost, or sent without their 'advance'
+              /terrain/obstacles silent
     operator  pause, resume, abort, end, start, phrase, goto:<stage>, motion on/off, a joystick nudge,
               at random moments
     body      the walk's real speed (speed_factor), IMU drift, walk lag; the IMU or the walking
@@ -25,15 +24,14 @@ and watches for:
     exception          anything raised by the mission, the board, the simulator or a snapshot
     illegal            a state change the mission's own diagram does not allow (every _go is recorded)
     resume_wrong       a resume that went somewhere other than the state that was paused
-    deadlock           a walking or turning state with no progress (true pose, estimate, state, crossing
-                       report) for --deadlock seconds of sim time, and the mission has not said HOLD
+    deadlock           a walking or turning state with no progress (true pose, estimate, state) for --deadlock seconds of sim time, and the mission has not said HOLD
     false_finish       "the cover is in front of me" (and then RESCUE) without being in front of the cover
     cover_edge_finish  RESCUE in front of the cover's end (within 10 cm of it), not 5 cm inside it
     off_target_finish  RESCUE by the survivor's phrase after an arrival by distance (hard stop, camera quiet)
                        that is not in front of the cover: the designed fallback, reported apart
     moves_when_stopped a velocity other than zero wanted in IDLE / DONE / PAUSED / HOLD / RESCUE
-    modes              dodging armed outside ZONE2/ARRIVE, or terrain 'full' outside ZONE1
-    walked_through     the body centre inside an obstacle it was not crossing (the sim does not block)
+    modes              dodging armed outside ZONE2/ARRIVE, or a terrain mode other than avoid | report | off
+    walked_through     the body centre inside an obstacle (the sim does not block)
     goto_mid_run       a goto:<stage> (Mission Control's stage buttons) accepted while PAUSED, HOLD or RESCUE
     bad_json           a Mission Control snapshot that is not strict JSON (NaN or infinity)
 
@@ -64,10 +62,7 @@ from nav.heading import wrap  # noqa: E402
 from sim.course_sim import CourseSim, SimOptions  # noqa: E402
 
 # ------------------------------------------------------------------ the course pieces
-BAR = {"name": "low bar", "shape": "flat", "depth": 0.089, "width": 0.60, "height": 0.019}
-SLAB = {"name": "slab", "shape": "flat", "depth": 0.38, "width": 0.565, "height": 0.015}
-CARTON = {"name": "carton", "shape": "flat", "depth": 0.348, "width": 0.455, "height": 0.13}
-ROUND = {"name": "round bar", "shape": "round", "depth": 0.05, "width": 0.70, "height": 0.05}
+CARTON = {"name": "carton", "depth": 0.348, "width": 0.455}       # tall: walked around
 
 # ------------------------------------------------------------------ the mission's own diagram
 S = M
@@ -97,19 +92,9 @@ OPERATOR_CMDS = ["pause", "resume", "resume", "abort", "end", "start!", "phrase"
 def scenario(seed: int, clean: bool = False) -> dict:
     """Everything a run depends on, drawn from the seed. faults: name -> parameters."""
     r = random.Random(seed * 7919 + 17)
-    pieces = [BAR, SLAB] + [p for p in (CARTON, ROUND) if r.random() < 0.35]
-    if r.random() < 0.5:
-        r.shuffle(pieces)
-    elif r.random() < 0.3:
-        pieces = [BAR, SLAB]                                # the course as laid out
-    obstacles, at = [], r.uniform(0.40, 0.60)
-    for p in pieces:
-        obstacles.append(dict(p, near=round(at, 3)))
-        at += p["depth"] + r.uniform(0.35, 0.75)
-    last_far = obstacles[-1]["near"] + obstacles[-1]["depth"]
-    refix_at = round(max(2.0, last_far + 0.6), 2)
-    course = {"obstacles": obstacles, "refix_at": refix_at, "throw_from": round(max(3.0, refix_at + 1.0), 2)}
-    opt = {"seed": seed, "moe_deg": r.choice([3.0, 5.0, 5.0, 8.0]), "second_call": r.random() < 0.85,
+    obstacles = [dict(CARTON, near=round(r.uniform(0.6, 1.2), 3))] if r.random() < 0.3 else []
+    course: dict = {}                                       # the demo's own layout
+    opt = {"seed": seed, "obstacles": obstacles, "moe_deg": r.choice([3.0, 5.0, 5.0, 8.0]), "second_call": r.random() < 0.85,
            "says_phrase": r.random() < 0.9, "throws": r.random() < 0.8}
     faults: dict = {}
     if clean:
@@ -139,11 +124,6 @@ def scenario(seed: int, clean: bool = False) -> dict:
     if maybe(0.10):
         t0 = r.uniform(15.0, 250.0)
         faults["scan_dropout"] = {"t0": round(t0, 1), "t1": round(t0 + r.uniform(1.0, 40.0), 1)}
-    for kind in ("started", "progress", "done"):
-        if maybe(0.06):
-            faults["crossing_drop_" + kind] = {"p": r.choice([1.0, 1.0, 0.5])}
-    if maybe(0.12):
-        faults["crossing_no_advance"] = {}
     if maybe(0.25):
         faults["odometry"] = {"speed_factor": round(r.uniform(0.7, 1.25), 3), "yaw_drift_deg_min": round(r.uniform(0.0, 8.0), 2),
                               "walk_lag": round(r.uniform(0.1, 0.6), 2)}
@@ -192,7 +172,7 @@ class SoakSim(CourseSim):
 
     def _wrap(self) -> None:
         b, m = self.board, self.mission
-        raw = {n: getattr(b, n) for n in ("terrain_state", "terrain_obstacles", "crossing", "imu", "walking_active",
+        raw = {n: getattr(b, n) for n in ("terrain_state", "terrain_obstacles", "imu", "walking_active",
                                           "record")}
 
         def terrain_state(t, status):
@@ -209,15 +189,6 @@ class SoakSim(CourseSim):
             if not self._window("scan_dropout"):
                 raw["terrain_obstacles"](t, obstacles)
 
-        def crossing(t, status):
-            kind = status.get("state")
-            drop = self.f.get("crossing_drop_" + str(kind))
-            if drop and self.frng.random() < drop["p"]:
-                return
-            if "crossing_no_advance" in self.f:
-                status = {k: v for k, v in status.items() if k != "advance"}
-            raw["crossing"](t, status)
-
         def imu(t, yaw, tilt=0.0):
             if not self._window("imu_dropout"):
                 raw["imu"](t, yaw, tilt)
@@ -230,7 +201,7 @@ class SoakSim(CourseSim):
             self.last_out = out
             raw["record"](t, out, mission)
 
-        b.terrain_state, b.terrain_obstacles, b.crossing = terrain_state, terrain_obstacles, crossing
+        b.terrain_state, b.terrain_obstacles = terrain_state, terrain_obstacles
         b.imu, b.walking_active, b.record = imu, walking_active, record
 
         go = m._go
@@ -322,22 +293,21 @@ class SoakSim(CourseSim):
         if out is not None:
             if out.arm_dodge and m.state not in (S.ZONE2, S.ARRIVE):
                 self.problem("modes", f"dodging armed in {m.state}")
-            if out.terrain_mode == "full" and m.state != S.ZONE1:
-                self.problem("modes", f"terrain full in {m.state}")
+            if out.terrain_mode not in ("avoid", "report", "off"):
+                self.problem("modes", f"terrain '{out.terrain_mode}' in {m.state}")
         # progress, for the deadlock watch
         x, y, th = (float(v) for v in self.pose)
-        key = (m.state, m.crossing_active, m.crossing_planning, m.motion)
+        key = (m.state, m.motion)
         if self.mark is None or self.mark[0] != key or math.hypot(x - self.mark[2], y - self.mark[3]) > 0.05 \
                 or abs(wrap(th - self.mark[4])) > math.radians(10.0) or abs(m.reck.s - self.mark[5]) > 0.05:
             self.mark = (key, t, x, y, th, m.reck.s)
         elif m.state in WATCHED and m.motion and t - self.mark[1] > self.deadlock_s:
-            self.problem("deadlock", f"{m.state} for {t - self.mark[1]:.0f} s, crossing_active={m.crossing_active} "
-                                     f"planning={m.crossing_planning} terrain={self.board.terrain.get('state')} "
+            self.problem("deadlock", f"{m.state} for {t - self.mark[1]:.0f} s, terrain={self.board.terrain.get('state')} "
                                      f"s={m.reck.s:.2f} x={x:.2f}")
-        # the body through an obstacle it is not crossing
+        # the body through an obstacle
         for k, rect in enumerate(self.rects[:-1]):
-            if k not in self.crossed and rect.distance((x, y)) < 0.02 and self.cross is None:
-                self.problem("walked_through", f"obstacle {k} ({self.cfg.course.obstacles[k]['name']}) at x={x:.2f}")
+            if rect.distance((x, y)) < 0.02:
+                self.problem("walked_through", f"obstacle {k} ({self.opt.obstacles[k]['name']}) at x={x:.2f}")
         if m.state == S.ARRIVE and m.arrive_why == "the cover is in front of me" and self._just(S.ARRIVE):
             if not self.in_front(0.10):
                 self.problem("false_finish", f"'cover in front' at x={x:.2f} y={y:.2f}")
@@ -390,8 +360,7 @@ class SoakSim(CourseSim):
                 kind = "false_finish" if not self.in_front(0.10) else "cover_edge_finish"
             self.problem(kind, f"RESCUE at x={self.pose[0]:.2f} y={self.pose[1]:.2f}, arrived '{m.arrive_why}'")
         return {"state": m.state, "reason": m.reason, "t": round(self.t, 1), "x": round(float(self.pose[0]), 2),
-                "y": round(float(self.pose[1]), 2), "reached": m.state == S.RESCUE and self.in_front(),
-                "passed": m.passed, "crossed": sorted(self.crossed)}
+                "y": round(float(self.pose[1]), 2), "reached": m.state == S.RESCUE and self.in_front()}
 
 
 def run_one(sc: dict, deadlock_s: float = 90.0, trace: bool = False) -> dict:
@@ -435,7 +404,7 @@ def _job(args):
     res["minimal"] = {}
     for kind, _, _ in res["problems"]:
         res["minimal"][kind] = minimise(sc, kind, deadlock_s) if sc["faults"] else []
-    res["course"] = [o["name"] for o in sc["course"]["obstacles"]]
+    res["course"] = [o["name"] for o in sc["opt"]["obstacles"]]
     return res
 
 

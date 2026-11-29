@@ -13,7 +13,6 @@ What is real and what is a stand-in:
     stand-in  the sound module (the true bearing plus noise and the odd echo, one or two per cry)
               the walk (follows the mux's command with a lag and a speed error the mission does not know)
               the IMU (true yaw plus a slow drift)
-              the crossing (the body is moved forward over about 50 s, as the step-over node would)
               the dodge node (sees a ball late in its flight, bursts across its path, then recovers)
               the survivor, the throwers and the phrase detector (the script in "Demo instructions")
 
@@ -27,7 +26,7 @@ import argparse
 import math
 import random
 import sys
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -45,7 +44,6 @@ from nav.heading import wrap  # noqa: E402
 from nav.mission import IDLE, RESCUE, ZONE1, ZONE2, Mission  # noqa: E402
 from sim.avoid_sim import Rect, to_obstacles  # noqa: E402  (terrain-agility/sim)
 from terrain import state_machine as SM  # noqa: E402
-from terrain.gauge import BoxMeasurement  # noqa: E402
 
 DT = 0.05
 MUX_ORDER = ["/teleop_cmd_vel", "/dodge_cmd_vel", "/terrain_cmd_vel", "/nav_cmd_vel"]
@@ -69,8 +67,9 @@ class SimOptions:
     speed_factor: float = 0.92              # true walking speed / what the mission believes (reckon.forward_factor)
     walk_lag: float = 0.25
     yaw_drift_deg_min: float = 1.5          # IMU drift
-    crossing_s: float | None = None         # None: what terrain agility's simulation takes (slab 81 s, bar 52 s)
-    plan_s: float = 4.0
+    # Things in the way on the first stretch, for the sim only (the demo course has none, nav knows of none):
+    # {"near": m from the start mark, "depth": along the line, "width": across it}. All tall: walked around.
+    obstacles: list = field(default_factory=list)
     throws: bool = True
     throw_gap_s: float = 3.0
     flight_s: float = 1.0
@@ -99,15 +98,10 @@ class CourseSim:
         self.imu_drift = 0.0
         self.path = [(0.0, 0.0)]
         self.survivor = (c.cover_near + 0.45, 0.0)
-        # The course's obstacles, then the cover. To the walking scan a thing is "certainly tall" (walked
-        # around from a distance) or "may be low" (walked up to and measured): terrain agility's own rule.
-        self.rects = []
-        for ob in c.obstacles:
-            tall = float(ob.get("height", 0.02)) >= 0.08
-            self.rects.append(Rect(float(ob["near"]) + float(ob["depth"]) / 2, 0.0, float(ob["depth"]), float(ob["width"]),
-                                   tall=tall, is_box=not tall))
+        # Anything laid in the way (SimOptions.obstacles), then the cover.
+        self.rects = [Rect(float(ob["near"]) + float(ob["depth"]) / 2, 0.0, float(ob["depth"]), float(ob["width"]))
+                      for ob in self.opt.obstacles]
         self.rects.append(Rect(c.cover_near + 0.03, 0.0, 0.06, c.cover_width))
-        self.crossed = set()                # indices of obstacles a crossing went over
         self.min_clear = {"tall": 9.9, "cover": 9.9}
         # terrain agility (the real state machine)
         # terrain agility is given the same measured speed factor as navigation (its steer.speed_scale)
@@ -116,8 +110,6 @@ class CourseSim:
         self.next_scan = 0.0
         self.obstacles = []
         self.points = np.zeros((0, 2))
-        self.cross = None                   # the crossing in progress: dict
-        self.legs_back_at = -1e9
         # the mux
         self.sources = {name: (-1e9, None) for name in MUX_ORDER}
         self.nudge_until = -1e9
@@ -156,7 +148,6 @@ class CourseSim:
             # starting from a stage: the operator has put Pupper there, facing along the line
             c = self.cfg.course
             at = {"REFIX": c.refix_at + 0.1, "ZONE2": c.refix_at + 0.1, "ARRIVE": c.length, "RESCUE": c.length}
-            self.crossed = set(range(len(c.obstacles)))
             self.pose[:] = (at.get(text[5:], 0.0), 0.0, 0.0)
             self.vel[:] = 0.0
             self.path = [(float(self.pose[0]), 0.0)]
@@ -264,10 +255,7 @@ class CourseSim:
         if self.terrain_enabled and mode != self.fsm.mode:
             self.fsm.set_mode(mode)
         t = self.t
-        if self.cross is not None:
-            self._crossing_step()
-        scanning = self.cross is None or self.cross["stage"] == "planning"
-        new_scan = scanning and t >= self.next_scan
+        new_scan = t >= self.next_scan
         if new_scan:
             self.next_scan = t + 1.0 / 8.0
             self.points, owner = self.cast()
@@ -285,93 +273,15 @@ class CourseSim:
         inp = SM.Inputs(t=t, yaw=self.imu_yaw(), level=True, obstacles=self.obstacles,
                         points=self.points if new_scan else None,
                         seen_sector=(-math.radians(100.0), math.radians(100.0)), scan_range=2.5, intent=intent,
-                        ball_tracked=self.dodge_state in ("TRACK", "THREAT", "DODGE"),
                         dodge_event=self._dodge_moved)
         self._dodge_moved = False
-        was_gauging = getattr(self, "_want_gauge", False)
-        if was_gauging:
-            inp.box = self._measure_box()
         out = self.fsm.tick(inp)
-        self._want_gauge = out.want_gauge
-        if out.plan_box is not None:
-            b = out.plan_box
-            slab = getattr(out, "plan_method", "") == "slab"
-            # Body travel and time as terrain agility measured them in physics through its step-over node
-            # (2026-11-26): a slab is scaled across, depth + 0.49 m from the usual 0.36 m stop, 81 s;
-            # a 19 x 89 mm bar is stepped over, 0.58 m, 52 s.
-            advance = (b.near_x - 0.36) + b.depth + 0.49 if slab else b.near_x + b.depth + 0.13
-            duration = self.opt.crossing_s or (81.0 if slab else 52.0)
-            self.cross = {"stage": "planning", "until": t + self.opt.plan_s, "advance": advance, "moved": 0.0,
-                          "duration": duration, "slab": slab}
-            self.crossed.add(getattr(self, "_gauged", 0))
-            self.board.crossing(t, {"state": "planning"})
         status = {"state": out.state, "mode": self.fsm.mode,
                   "reason": self.fsm.hold_reason if self.fsm.state == SM.HOLD else "", "scan_ms": 0.0}
-        e = self.fsm.estimate
-        if e is not None and out.state not in (SM.CRUISE, SM.AVOID, SM.APPROACH, SM.GAUGE, SM.HOLD, SM.REPORT):
-            status["box"] = {"near_x": round(e.near_x, 4), "height": round(e.height, 4), "depth": round(e.depth, 4),
-                             "skew": round(e.skew, 4), "width": round(e.width, 4)}
+        if out.state == SM.AVOID:
+            status["kind"] = "go_around"
         self.board.terrain_state(t, status)
         return out.cmd
-
-    def _measure_box(self):
-        """What the fine gauge would read, standing still in front of the nearest low obstacle."""
-        x, y, th = self.pose
-        if abs(math.cos(th)) < 0.3:
-            return None
-        best = None
-        for k, ob in enumerate(self.cfg.course.obstacles):
-            box = self.rects[k]
-            if box.tall:
-                continue
-            near_x = (box.cx - box.depth / 2 - x) / math.cos(th)
-            if 0.15 < near_x < 0.7 and (best is None or near_x < best[0]):
-                best = (near_x, k, ob, box)
-        if best is None:
-            return None
-        near_x, k, ob, box = best
-        near_x += self.rng.gauss(0.0, 0.004)
-        self._gauged = k
-        # its ends in the body frame (left positive)
-        y_left = (box.width / 2 - y) / max(0.3, math.cos(th)) - near_x * math.tan(th)
-        y_right = (-box.width / 2 - y) / max(0.3, math.cos(th)) - near_x * math.tan(th)
-        height, depth = float(ob.get("height", 0.02)), box.depth
-        if ob.get("shape") == "round":
-            # A round bar has no side face and no flat top. Terrain agility's gauge reads a 50 mm one as
-            # "20 to 25 mm tall, 45 to 55 mm deep" (its plan.md), which its decision refuses: no foothold.
-            height, depth = 0.45 * height, 1.0 * depth
-        seen = dict(near_x=near_x, skew=-th + self.rng.gauss(0.0, 0.004),
-                    height=height + self.rng.gauss(0.0, 0.0007), depth=depth + self.rng.gauss(0.0, 0.002),
-                    width=box.width, y_left=y_left, y_right=y_right, columns=60, height_spread=0.001,
-                    ends_seen=True, landing_floor=1.0,
-                    height_upper=height + 0.004, extent=depth + 0.01, side_seen=1.0, far_seen=True)
-        known = {f.name for f in fields(BoxMeasurement)}        # older terrain code has fewer fields
-        return BoxMeasurement(**{k_: v for k_, v in seen.items() if k_ in known})
-
-    def _crossing_step(self) -> None:
-        cr, t = self.cross, self.t
-        if cr["stage"] == "planning":
-            if t >= cr["until"]:
-                self.fsm.plan_result(True)
-                cr.update(stage="crossing", t0=t)
-                self.board.crossing(t, {"state": "started", "duration": cr["duration"], "advance": round(cr["advance"], 3),
-                                        "plan": "plan: %d foot swings" % (40 if cr["slab"] else 33)})
-                cr["next_progress"] = t
-            return
-        frac = min(1.0, (t - cr["t0"]) / cr["duration"])
-        ease = 0.5 - 0.5 * math.cos(math.pi * frac)
-        step = cr["advance"] * 1.02 * ease - cr["moved"]            # it lands a little long: the reckoning must cope
-        cr["moved"] += step
-        self.pose[0] += step * math.cos(self.pose[2])
-        self.pose[1] += step * math.sin(self.pose[2])
-        if t >= cr["next_progress"]:
-            cr["next_progress"] = t + 0.5
-            self.board.crossing(t, {"state": "progress", "progress": round(frac, 3), "stage": "play"})
-        if frac >= 1.0:
-            self.fsm.crossing_result(True)
-            self.board.crossing(t, {"state": "done", "seconds": cr["duration"], "advance": round(cr["advance"], 3)})
-            self.legs_back_at = t + self.cfg.reckon.restart_s - 0.5
-            self.cross = None
 
     # ------------------------------------------------------------------ throwers and the dodge node
     _dodge_moved = False
@@ -463,8 +373,8 @@ class CourseSim:
         if self.burst is None and not tracks and self.dodge_state != "SEARCH":
             self.dodge_state = "SEARCH"
         self.board.dodge_state(t, {
-            "state": self.dodge_state, "armed": self.dodge_armed, "can_dodge": self.cross is None,
-            "cannot_reason": "" if self.cross is None else "no walking controller active (mid-crossing)",
+            "state": self.dodge_state, "armed": self.dodge_armed, "can_dodge": True,
+            "cannot_reason": "",
             "tracks": tracks, "stats": {"dodges": self.dodged + self.hits, "throws": self.throws},
             "cameras": {"fisheye": {"fps": 28.0, "latency_ms": 45.0, "alive": True},
                         "elp_left": {"fps": 30.0, "latency_ms": 38.0, "alive": True},
@@ -477,7 +387,7 @@ class CourseSim:
         board = self.board
         self.imu_drift += math.radians(self.opt.yaw_drift_deg_min) / 60.0 * DT
         board.imu(t, self.imu_yaw(), 0.0)
-        board.walking_active(t, self.cross is None or self.cross["stage"] == "planning")
+        board.walking_active(t, True)
         board.sound_alive(t, {"alive": True, "mics": 4})
         board.keyword_alive(t, {"alive": True, "device": "simulated", "level_db": [
             -22.0 + self.rng.uniform(-3, 3) if t < self.survivor_says_until else -55.0 + self.rng.uniform(-2, 2)
@@ -516,12 +426,9 @@ class CourseSim:
         board.cmd_vel(t, *cmd)
 
         # the walk
-        legs = self.cross is None and t >= self.legs_back_at
         k = self.opt.speed_factor * self.cfg.reckon.forward_factor   # the legs are slower than commanded, and not exactly as measured
-        target = np.array([cmd[0] * k, cmd[1] * k, cmd[2]]) if legs else np.zeros(3)
+        target = np.array([cmd[0] * k, cmd[1] * k, cmd[2]])
         self.vel += (target - self.vel) * min(1.0, DT / self.opt.walk_lag)
-        if not legs:
-            self.vel[:] = 0.0
         th = self.pose[2]
         self.pose[0] += (self.vel[0] * math.cos(th) - self.vel[1] * math.sin(th)) * DT
         self.pose[1] += (self.vel[0] * math.sin(th) + self.vel[1] * math.cos(th)) * DT
@@ -529,9 +436,8 @@ class CourseSim:
         if math.hypot(self.pose[0] - self.path[-1][0], self.pose[1] - self.path[-1][1]) > 0.03:
             self.path.append((round(float(self.pose[0]), 3), round(float(self.pose[1]), 3)))
         p = self.pose[:2]
-        for k, rect in enumerate(self.rects[:-1]):      # the obstacles it did not cross: how close it came
-            if k not in self.crossed:
-                self.min_clear["tall"] = min(self.min_clear["tall"], rect.distance(p))
+        for rect in self.rects[:-1]:                    # the obstacles it walked around: how close it came
+            self.min_clear["tall"] = min(self.min_clear["tall"], rect.distance(p))
         self.min_clear["cover"] = min(self.min_clear["cover"], self.rects[-1].distance(p))
 
     # ------------------------------------------------------------------ what Mission Control draws
@@ -546,7 +452,6 @@ class CourseSim:
                        "hit": b["hit"], "dodged": b["dodged"]} for b in self.balls[-12:]],
             "throws": self.throws, "hits": self.hits, "dodged": self.dodged,
             "true_bearing_deg": round(math.degrees(self.true_bearing()), 1),
-            "crossing": None if self.cross is None else self.cross["stage"],
         }
         return self.board.snapshot(self.t, self.mission, mode="sim", extra={"truth": truth})
 
@@ -575,7 +480,7 @@ class CourseSim:
                 "time": round(self.t, 1), "x": round(x, 2), "y": round(y, 2), "est_s": st["s"], "est_d": st["d"],
                 "throws": self.throws, "hits": self.hits, "dodged": self.dodged, "reason": st["reason"],
                 "clear_tall": round(self.min_clear["tall"], 2), "clear_cover": round(self.min_clear["cover"], 2),
-                "crossings": sum(n == "crossed" for _, n in events), "walk_arounds": sum(n == "walked_around" for _, n in events),
+                "walk_arounds": sum(n == "walked_around" for _, n in events),
                 "phrase_said": self.said_phrase, "events": events}
 
 
@@ -608,14 +513,13 @@ def main() -> None:
                 print(f"  {t:6.1f} s  {name:16s} {line}")
         print(f"run {args.seed + k}: {'REACHED the cover' if res['reached'] else 'DID NOT: ' + res['state'] + ' ' + res['reason']}"
               f" in {res['time']:.0f} s, stopped at x {res['x']:.2f} m, {res['y']:+.2f} m off the line "
-              f"(believed s {res['est_s']:.2f}); crossed {res['crossings']}, walked around {res['walk_arounds']}; "
+              f"(believed s {res['est_s']:.2f}); walked around {res['walk_arounds']}; "
               f"{res['throws']} throws, {res['hits']} hits; closest {res['clear_tall']:.2f} m to an obstacle it went around")
     if args.runs > 1:
         ok = sum(r["reached"] for r in results)
         off = sorted(abs(r["y"]) for r in results)
         throws, hits = sum(r["throws"] for r in results), sum(r["hits"] for r in results)
-        print(f"\nCrossings per run: {sorted(set(r['crossings'] for r in results))}; walk-arounds per run: "
-              f"{sorted(set(r['walk_arounds'] for r in results))}.")
+        print(f"\nWalk-arounds per run: {sorted(set(r['walk_arounds'] for r in results))}.")
         print(f"{ok} of {len(results)} runs ended in front of the cover. Sideways miss: median {off[len(off) // 2]:.2f} m, "
               f"worst {off[-1]:.2f} m. Balls: {hits} hits in {throws} throws. "
               f"Median time {sorted(r['time'] for r in results)[len(results) // 2]:.0f} s.")

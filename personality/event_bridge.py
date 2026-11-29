@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ROS 2 node: tell Pupper's voice what its reflexes just did.
 
-    /nav/event     start, heard, no_sound, stepping_over, going_around, refix,   ┐
+    /nav/event     start, heard, no_sound, going_around, refix,                 ┐
                    arrived, saved, hold, cancelled                               ├─> POST /mission/event
     /dodge/event   dodge                                                         ┘    on the robot server
 
@@ -9,7 +9,7 @@ The robot server (started through personality/run.py, which adds the feed) passe
 Gemini, or says it itself if Gemini is not there. This node only listens and posts: it
 publishes nothing and cannot move the robot. start.sh runs it; stop.sh stops it.
 
-It lives here, not in survivor-id (archived 2026-11-26), and needs nothing from that folder.
+It used to live in survivor-id (removed for the final demo) and needs nothing from it.
 Which events exist is callouts.py's business, and repeats are the feed's, so this stays small:
 
     passed on   an event whose name is a call-out

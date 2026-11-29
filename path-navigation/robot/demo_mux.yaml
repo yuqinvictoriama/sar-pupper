@@ -4,7 +4,7 @@
 #
 # The joystick always wins (it is how the operator takes over). The dodge reflex outranks
 # terrain agility (a half-second reflex must not wait for a detour). Terrain agility outranks
-# navigation so it can step over or walk around what navigation is walking into; it publishes
+# navigation so it can walk around what navigation is walking into; it publishes
 # nothing when there is no obstacle, so the mux hands straight back. Navigation outranks
 # Gemini so a stray spoken "walk forward" cannot take the legs in the middle of a run.
 #

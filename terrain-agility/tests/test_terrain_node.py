@@ -1,7 +1,6 @@
 """robot/terrain_node.py off the robot: real node code, fake ROS, synthetic fisheye frames
 sent through JPEG the way the camera node delivers them."""
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -14,7 +13,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 cv2 = pytest.importorskip("cv2")
 
 import fake_ros  # noqa: E402
-from sim.render_fisheye import BEIGE, BROWN, WHITE, Cuboid, Cylinder, Scene, render  # noqa: E402
+from sim.render_fisheye import BROWN, WHITE, Cuboid, Scene, render  # noqa: E402
 from terrain.camera_model import CameraPose, DoubleSphere  # noqa: E402
 
 MODEL = DoubleSphere()
@@ -46,10 +45,10 @@ class Rig:
         self.tick = self.node.timers[0][1]
         self.bus.publish("/imu_sensor_broadcaster/imu", fake_ros.Imu())
 
-    def frame(self, data, gauge=False):
-        (self.p._gauge if gauge else self.p._scan)(data, np.eye(3), self.t)
+    def frame(self, data):
+        self.p._scan(data, np.eye(3), self.t)
 
-    def run(self, seconds, data=None, drive=0.3, gauge_frames=False):
+    def run(self, seconds, data=None, drive=0.3):
         """Tick at 20 Hz; a new frame every 0.1 s; the test driver commanding ``drive`` m/s."""
         n = int(round(seconds * 20))
         for k in range(n):
@@ -58,7 +57,7 @@ class Rig:
             if drive:
                 self.bus.publish("/terrain_test_cmd_vel", fake_ros.Twist(linear=fake_ros.Vector3(x=drive)))
             if data is not None and k % 2 == 0:
-                self.frame(data, gauge=self.p.want_gauge)
+                self.frame(data)
             self.tick()
 
     def sent(self, topic):
@@ -95,53 +94,6 @@ def test_tall_obstacle_takes_over_and_steers(tmp_path):
     assert len(rig.sent("/terrain_cmd_vel")) == n, "and stays silent"
 
 
-def test_box_is_approached_gauged_and_handed_to_the_step_over_node(tmp_path):
-    rig = Rig(tmp_path)
-    rig.run(0.5, jpeg(Scene(seed=1)))
-    box = lambda dist: jpeg(Scene(boxes=[Cuboid(dist, 0.0, 0.089, 0.6, 0.019)], seed=3))   # noqa: E731
-    rig.run(0.6, box(0.70))
-    assert rig.state() == "APPROACH"
-    assert rig.sent("/terrain_cmd_vel")[-1].linear.x == pytest.approx(rig.node.cfg.fsm.approach_speed)
-    rig.run(4.0, box(0.37))                                                    # arrived: it stops, settles and measures
-    reqs = [json.loads(m.data) for m in rig.sent("/terrain/step_over")]
-    assert len(reqs) == 1, [m.data for m in rig.sent("/terrain/event")]
-    req = reqs[0]
-    assert req["cmd"] == "cross"
-    assert abs(req["height"] - 0.019) < 0.004
-    assert abs(req["depth"] - 0.089) < 0.012 and abs(req["near_x"] - 0.37) < 0.012 and abs(req["skew"]) < 0.03
-    assert rig.state() == "PLAN" and rig.sent("/terrain_cmd_vel")[-1].linear.x == 0.0     # stands still while planning
-    # the step-over node's answers move it on
-    status = rig.node.cfg.stepover["status_topic"]
-    rig.bus.publish(status, fake_ros.String(data=json.dumps({"state": "started", "request": req["id"], "plan": "..."})))
-    n = len(rig.sent("/terrain_cmd_vel"))
-    rig.run(1.0, None)
-    assert rig.state() == "STEP_OVER" and len(rig.sent("/terrain_cmd_vel")) == n          # silent during the crossing
-    rig.bus.publish(status, fake_ros.String(data=json.dumps({"state": "done", "request": req["id"]})))
-    rig.run(0.2, None)
-    assert rig.state() == "CRUISE"
-
-
-def test_refused_crossing_falls_back_to_going_around(tmp_path):
-    rig = Rig(tmp_path)
-    rig.run(0.5, jpeg(Scene(seed=1)))
-    frame = jpeg(Scene(boxes=[Cuboid(0.37, 0.0, 0.089, 0.6, 0.019)], seed=3))
-    rig.run(4.0, frame)
-    req = json.loads(rig.sent("/terrain/step_over")[-1].data)
-    rig.bus.publish(rig.node.cfg.stepover["status_topic"],
-                    fake_ros.String(data=json.dumps({"state": "no_plan", "request": req["id"], "why": "test"})))
-    rig.run(0.5, frame)
-    assert rig.state() == "AVOID"
-
-
-def test_tall_two_colour_box_is_not_stepped_over(tmp_path):
-    rig = Rig(tmp_path)
-    rig.run(0.5, jpeg(Scene(seed=1)))
-    rig.run(4.0, jpeg(Scene(boxes=[Cuboid(0.37, 0.0, 0.089, 0.6, 0.050)], seed=4)))
-    assert not rig.sent("/terrain/step_over")
-    assert any("go_around" in m.data and "limit" in m.data for m in rig.sent("/terrain/event")), \
-        [m.data for m in rig.sent("/terrain/event")]
-
-
 def test_disable_makes_it_silent(tmp_path):
     rig = Rig(tmp_path)
     rig.run(0.5, jpeg(Scene(seed=1)))
@@ -150,119 +102,22 @@ def test_disable_makes_it_silent(tmp_path):
     assert rig.state() == "DISABLED" and not rig.sent("/terrain_cmd_vel")
 
 
-def test_flat_two_colour_patch_is_walked_over_without_stopping_again(tmp_path):
-    """A two-colour strip only a few millimetres high (a threshold in the box colours) is
-    ignored: the node hands control back and does not approach it a second time."""
+def test_low_bar_is_walked_around_without_stopping(tmp_path):
+    """A low flat bar: walked around like anything else, never stopped at and measured."""
     rig = Rig(tmp_path)
     rig.run(0.5, jpeg(Scene(seed=1)))
-    flat = jpeg(Scene(boxes=[Cuboid(0.37, 0.0, 0.089, 0.6, 0.006)], seed=5))
-    for _ in range(40):
-        rig.run(0.1, flat)
-        events = [m.data for m in rig.sent("/terrain/event")]
-        if any("decision: ignore" in e for e in events):
-            break
-    assert any("decision: ignore" in e for e in events), events
-    assert not rig.sent("/terrain/step_over")
-    n_events, n_cmd = len(events), len(rig.sent("/terrain_cmd_vel"))
-    rig.run(2.0, flat)                 # (in the test the picture does not change; on the robot it walks on)
-    assert rig.state() == "CRUISE" and len(rig.sent("/terrain_cmd_vel")) == n_cmd
-    assert len(rig.sent("/terrain/event")) == n_events
-
-
-# ---------------------------------------------------------------- the three course obstacles
-def slab(dist):
-    return jpeg(Scene(boxes=[Cuboid(dist, 0.0, 0.38, 0.565, 0.015, side=BEIGE, top=WHITE)], seed=3))
-
-
-def test_slab_is_approached_gauged_and_scaled_across(tmp_path):
-    rig = Rig(tmp_path)
-    rig.run(0.5, jpeg(Scene(seed=1)))
-    rig.run(0.6, slab(0.75))
-    assert rig.state() == "APPROACH", [m.data for m in rig.sent("/terrain/event")]
-    rig.run(4.0, slab(0.37))                                                   # arrived: it stops, settles and measures
-    reqs = [json.loads(m.data) for m in rig.sent("/terrain/step_over")]
-    assert len(reqs) == 1, [m.data for m in rig.sent("/terrain/event")]
-    req = reqs[0]
-    assert req["cmd"] == "cross" and req["method"] == "slab"
-    assert abs(req["height"] - 0.015) < 0.004 and abs(req["depth"] - 0.38) < 0.015
-    assert abs(req["near_x"] - 0.37) < 0.012 and abs(req["skew"]) < 0.03
-    assert any("scale across" in m.data for m in rig.sent("/terrain/event"))
-    status = rig.node.cfg.stepover["status_topic"]
-    rig.bus.publish(status, fake_ros.String(data=json.dumps({"state": "started", "request": req["id"], "plan": "..."})))
-    n = len(rig.sent("/terrain_cmd_vel"))
-    rig.run(1.0, None)
-    st = json.loads(rig.sent("/terrain/state")[-1].data)
-    assert st["state"] == "SCALE_ACROSS" and st["kind"] == "scale_across" and abs(st["box"]["depth"] - 0.38) < 0.015
-    assert len(rig.sent("/terrain_cmd_vel")) == n, "silent while the crawl has the legs"
-    rig.bus.publish(status, fake_ros.String(data=json.dumps({"state": "done", "request": req["id"], "advance": 0.86})))
-    rig.run(0.2, None)
-    assert rig.state() == "CRUISE"
-
-
-def test_low_bar_then_slab_are_crossed_one_after_the_other(tmp_path):
-    """The demo's first stretch: a low bar with the slab 0.7 m beyond it, both in view from
-    the start. The bar is measured and stepped over; then, with nothing restarted, the slab
-    is measured and scaled across."""
-    rig = Rig(tmp_path)
-    rig.run(0.5, jpeg(Scene(seed=1)))
-    both = lambda dist: jpeg(Scene(boxes=[Cuboid(dist, 0.0, 0.089, 0.6, 0.019, side=BEIGE, top=WHITE),       # noqa: E731
-                                          Cuboid(dist + 0.70, 0.0, 0.38, 0.565, 0.015, side=BEIGE, top=WHITE)], seed=3))
-    status = rig.node.cfg.stepover["status_topic"]
-    rig.run(0.6, both(0.70))
-    assert rig.state() == "APPROACH", [m.data for m in rig.sent("/terrain/event")]
-    rig.run(4.0, both(0.37))
-    reqs = [json.loads(m.data) for m in rig.sent("/terrain/step_over")]
-    assert len(reqs) == 1, [m.data for m in rig.sent("/terrain/event")]
-    bar = reqs[0]
-    assert bar["method"] == "board" and abs(bar["height"] - 0.019) < 0.004 and abs(bar["depth"] - 0.089) < 0.012
-    assert abs(bar["near_x"] - 0.37) < 0.012
-    rig.bus.publish(status, fake_ros.String(data=json.dumps({"state": "started", "request": bar["id"], "plan": "..."})))
-    rig.run(1.0, None)
-    st = json.loads(rig.sent("/terrain/state")[-1].data)
-    assert st["state"] == "STEP_OVER" and st["kind"] == "step_over"
-    rig.bus.publish(status, fake_ros.String(data=json.dumps({"state": "done", "request": bar["id"], "advance": 0.58})))
-    rig.run(0.2, None)
-    assert rig.state() == "CRUISE"
-    # the bar is behind; the slab is now 0.49 m ahead (0.37 + 0.70 - 0.58): approached, measured, crossed
-    rig.run(0.6, slab(0.49))
-    assert rig.state() == "APPROACH", [m.data for m in rig.sent("/terrain/event")]
-    rig.run(4.0, slab(0.37))
-    reqs = [json.loads(m.data) for m in rig.sent("/terrain/step_over")]
-    assert len(reqs) == 2, [m.data for m in rig.sent("/terrain/event")]
-    second = reqs[1]
-    assert second["id"] != bar["id"] and second["method"] == "slab"
-    assert abs(second["height"] - 0.015) < 0.004 and abs(second["depth"] - 0.38) < 0.015 and abs(second["near_x"] - 0.37) < 0.012
-    rig.bus.publish(status, fake_ros.String(data=json.dumps({"state": "started", "request": second["id"], "plan": "..."})))
-    rig.run(1.0, None)
-    st = json.loads(rig.sent("/terrain/state")[-1].data)
-    assert st["state"] == "SCALE_ACROSS" and st["kind"] == "scale_across"
-    rig.bus.publish(status, fake_ros.String(data=json.dumps({"state": "done", "request": second["id"], "advance": 0.87})))
-    rig.run(0.2, None)
-    assert rig.state() == "CRUISE"
-
-
-def test_round_bar_is_measured_and_walked_around(tmp_path):
-    """A 5 cm round bar: low enough to be worth a closer look, but round (no foothold) and too
-    big to carry a foot over. It is walked around, and the event says why."""
-    rig = Rig(tmp_path)
-    rig.run(0.5, jpeg(Scene(seed=1)))
-    bar = lambda dist: jpeg(Scene(cylinders=[Cylinder(dist, 0.0, 0.05, 0.70)], seed=3))    # noqa: E731
-    rig.run(0.6, bar(0.75))
-    assert rig.state() == "APPROACH"
-    rig.run(4.0, bar(0.34))        # (its foot is hidden under its own curve: it reads a little farther than it is)
-    events = [m.data for m in rig.sent("/terrain/event")]
-    assert not rig.sent("/terrain/step_over"), events
-    assert any("decision: go_around" in e for e in events), events
+    rig.run(1.0, jpeg(Scene(boxes=[Cuboid(0.70, 0.0, 0.089, 0.6, 0.019)], seed=3)))
     assert rig.state() == "AVOID"
+    assert json.loads(rig.sent("/terrain/state")[-1].data).get("kind") == "go_around"
+    assert any(c.linear.x > 0.0 or abs(c.angular.z) > 0.2 for c in rig.sent("/terrain_cmd_vel"))
 
 
 def test_carton_is_walked_around_without_a_closer_look(tmp_path):
-    """White all over and lower than the camera, but from a metre away already plainly too
-    tall to cross: no approach, no stop."""
+    """White all over and lower than the camera: walked around from a metre away, no stop."""
     rig = Rig(tmp_path)
     rig.run(0.5, jpeg(Scene(seed=1)))
     rig.run(1.0, jpeg(Scene(boxes=[Cuboid(1.0, 0.0, 0.348, 0.455, 0.13, side=WHITE, top=WHITE, side_shade=0.8)], seed=2)))
     states = {json.loads(m.data)["state"] for m in rig.sent("/terrain/state")}
-    assert rig.state() == "AVOID" and "APPROACH" not in states and "GAUGE" not in states
-    assert any("tall" in m.data for m in rig.sent("/terrain/event"))
+    assert rig.state() == "AVOID" and states <= {"CRUISE", "AVOID"}
+    assert any("going around" in m.data for m in rig.sent("/terrain/event"))
 
