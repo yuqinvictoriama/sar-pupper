@@ -181,6 +181,15 @@ def test_prompt() -> None:
           not said and bool(rule) and rule in section(p, "What you never do"), f"said: {said}")
 
     games = section(p, "Games")
+    # Native-audio Live models pick the language from what they hear and take no language code
+    # (Gemini API docs, "Change voice and language"), so the prompt is the only control.
+    # Google's wording: "RESPOND IN {LANGUAGE}. YOU MUST RESPOND UNMISTAKABLY IN {LANGUAGE}."
+    talk = section(p, "How you talk")
+    check("it speaks English only, in Google's recommended wording",
+          "RESPOND IN ENGLISH. YOU MUST RESPOND UNMISTAKABLY IN ENGLISH" in talk and "say it again" in talk)
+    switch = [w for w in ("use theirs", "in their language", "unless the person speaks", "switch language", "reply in the language")
+              if w in p.lower()]
+    check("nothing in the prompt invites switching to another language", not switch, f"found: {switch}")
     check("Pupper knows it can play runner games", "runner video games" in section(p, "Who you are")
           and all(w in games for w in ("runner games", "sidestep", "jump", "squat", "Lane Hound")))
     redirect = next((s for s in re.findall(r'"([^"]*)"', games) if "Subway Surfers" in s), "")
@@ -343,7 +352,8 @@ def test_voice() -> None:
         how = v.say("heard", "I hear you.")
         check("a recording is preferred, played through PipeWire", started[-1].cmd == ["pw-play", str(clips / "heard.wav")] and "heard.wav" in how, str(started[-1].cmd))
         how = v.say("refix", "Call out again.")
-        check("a line with no recording is spoken by espeak-ng", started[-1].cmd[0] == "espeak-ng" and started[-1].cmd[-1] == "Call out again." and how == "espeak-ng")
+        check("a line with no recording is spoken by espeak-ng, in English", started[-1].cmd[0] == "espeak-ng" and started[-1].cmd[-1] == "Call out again."
+              and started[-1].cmd[1:3] == ["-v", "en-us"] and how == "espeak-ng")
         check("a new line cuts off the one before it", started[0].stopped and not started[-1].stopped and v.busy())
         check("the player is given the sound server's address", "env" in started[-1].kw and started[-1].kw["stdin"] == subprocess.DEVNULL)
         v = voice.LocalVoice(clips, which=have("aplay"), popen=Proc)

@@ -58,8 +58,9 @@ class LocalVoice:
             return [player, str(wav)], "recording %s" % wav.name
         speaker = self.speaker()
         if speaker and words:
+            # -v en-us: English, whatever the robot's system language is set to.
             # -s: words a minute. A little slower than the default suits the character.
-            return [speaker, "-s", "150", words], speaker
+            return [speaker, "-v", "en-us", "-s", "150", words], speaker
         return None
 
     def busy(self) -> bool:
