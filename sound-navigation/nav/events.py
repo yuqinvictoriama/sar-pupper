@@ -59,6 +59,7 @@ SILENT = {
     "blocked", "lane_blocked", "lane_clear", "jumped", "motion", "stand_down", "turning_to_listen", "dodged",
     "no_answer", "throws_on", "throws_off", "relisten", "relisten_quiet", "relisten_rejected",
     "step", "step_timeout", "estimate", "echo_ignored", "listen_quiet", "camera_quiet",
+    "scan_stale", "scan_back",
 }
 
 MIN_SPEAK_S = 3.0

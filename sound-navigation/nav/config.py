@@ -205,6 +205,12 @@ class Safety:
     # True: during a run, whenever navigation has nothing else to send it sends zeros instead of nothing, so
     # the input below it (/llm_cmd_vel: Gemini's motion tools) cannot walk Pupper off mid-run. Not in comfort.
     hold_still: bool = True
+    # Walking (stepping, zone 1, zone 2) only on a fresh look at what is in front: with the newest
+    # /terrain/obstacles older than scan_stale_s Pupper stands still until one comes, and after scan_hold_s
+    # without one it says HOLD. Before 1 Dec only terrain's /terrain/state was watched, so a camera that
+    # stopped while terrain agility kept talking let Pupper walk blind into a carton and the cover (soak).
+    scan_stale_s: float = 0.75
+    scan_hold_s: float = 10.0
 
 
 @dataclass

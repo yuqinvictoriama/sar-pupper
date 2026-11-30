@@ -80,11 +80,12 @@ ALLOWED = {
     S.ZONE2: {S.ARRIVE, S.HOLD},
     S.ARRIVE: {S.ORIENT, S.ZONE1, S.ZONE2},                  # resume: walk on once the lane is clear
     S.RESCUE: {S.DONE} | set(M.ACTIVE),                      # end; or resume after a "found" pressed by mistake
-    S.PAUSED: {S.HOLD},                                      # plus resume_state, checked separately
-    S.HOLD: set(),                                           # resume_state only
+    S.PAUSED: {S.HOLD, S.RESCUE},                            # plus resume_state, checked separately; RESCUE: "found"
+    S.HOLD: {S.RESCUE},                                      # resume_state only; RESCUE: "found" (Mission._found)
     S.DONE: {S.IDLE, S.PREFLIGHT} | set(M.RUN_ORDER),
 }
-ANY_ACTIVE_TO = {S.PAUSED, S.HOLD, S.DONE, S.RESCUE}          # RESCUE: the operator's "found", from anywhere
+ANY_ACTIVE_TO = {S.PAUSED, S.HOLD, S.DONE, S.RESCUE}          # RESCUE: the operator's "found", from anywhere in a run
+#                                                               (PAUSED and HOLD as well: see ALLOWED)
 WATCHED = {S.PREFLIGHT, S.SEEK, S.ORIENT, S.CONFIRM, S.ZONE1, S.REFIX, S.ZONE2}  # must keep making progress
 STOPPED = {S.IDLE, S.DONE, S.PAUSED, S.HOLD, S.RESCUE, S.ARRIVE}
 OPERATOR_CMDS = ["pause", "resume", "resume", "abort", "end", "start!", "found", "motion_off", "motion_on",

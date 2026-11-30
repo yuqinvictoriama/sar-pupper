@@ -169,7 +169,7 @@ If a part is not ready on the day, each of these is still a working demo:
 | Not ready | Do this instead |
 |---|---|
 | Sound bearing | Pupper turns to a bearing the operator sends by hand, `python3 tools/pupper bearing <degrees, left positive>` (first and second call) |
-| Terrain agility | No fallback for the demo. With `--no-terrain` (tests only) navigation holds the run on the approach ("terrain agility has gone quiet") once motion is on, and nothing would stop Pupper at the cover |
+| Terrain agility | No fallback for the demo. With `--no-terrain` (tests only) navigation holds the run on the approach ("terrain agility has gone quiet") once motion is on, and nothing would stop Pupper at the cover. If `/terrain/state` keeps coming but `/terrain/obstacles` stops, Pupper stands still after `safety.scan_stale_s` (0.75 s) and says HOLD after `safety.scan_hold_s` (10 s): it never walks on an empty list from a scan that has stopped |
 | Dodging | `start.sh` without `--dodge`; the throwers stand down |
 | Gemini | Nothing to do: off by default since 2026-11-30 (`start.sh`; `--gemini` brings it back). Pupper's scripted voice says the call-outs (recordings, else espeak-ng); `--no-voice`: the lines appear in `tools/pupper watch` only |
 | One stage only | `python3 tools/pupper goto gauntlet` (or `approach`, `second-call`, `cover`) starts the run from that stage: place Pupper there first, facing along the line |

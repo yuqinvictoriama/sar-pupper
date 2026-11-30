@@ -69,7 +69,7 @@ class Inputs:
     cmd_vel: tuple | None = None                # what the mux last sent to the legs; None if nothing lately
     mux_source: str = ""                        # the mux input that has the legs
     bearings: list = field(default_factory=list)    # new since the last tick: (rad from the nose, left positive, confidence)
-    terrain: dict = field(default_factory=dict)     # {"alive", "state", "mode", "reason", "scan_fresh"}
+    terrain: dict = field(default_factory=dict)     # {"alive", "state", "mode", "reason", "scan_fresh", "scan_age"}
     obstacles: list = field(default_factory=list)   # /terrain/obstacles, if fresh
     dodge: dict = field(default_factory=dict)       # {"alive", "state", "armed", "can_dodge"}
     dodge_events: list = field(default_factory=list)
@@ -135,6 +135,7 @@ class Mission:
         self.cover_seen = False
         self.cover_range = None
         self.blind_noted = False                # "camera_quiet" noted once per run
+        self.blind_since = None                 # walking with no fresh obstacle scan since then (standing still)
         self.lane_wait = False                  # resumed after a stop for something tall: walk on once it is gone
         self.lane_wait_noted = False
         self.throws = False                     # the team has said projectiles are coming (team_signal)
@@ -157,6 +158,8 @@ class Mission:
         self.t_state = self.t
         self.progress_mark = None
         self.listen_from = None
+        if state not in WALKING:
+            self.blind_since = None             # the wait for a scan starts again on the next walk
         if state in LISTENING or state in (ARRIVE, RESCUE, PAUSED, HOLD, DONE):
             self.brake_until = self.t + self.cfg.walk.brake_s
         if state in (SEEK, REFIX):
@@ -487,6 +490,9 @@ class Mission:
             return None
         if self._operator_line(inp):
             return None
+        stop = self._blind(inp)
+        if stop is not None or self.state != ORIENT:
+            return stop
         stop = self._lane(inp)
         if stop is not None:
             return stop
@@ -617,6 +623,9 @@ class Mission:
             # without the camera it cannot see the cover or anything in the lane: never walk blind on the approach
             self._hold("terrain agility has gone quiet")
             return None
+        stop = self._blind(inp)
+        if stop is not None or self.state != ZONE1:
+            return stop
         if self._stalled(inp):
             return None
         if self._operator_line(inp):
@@ -757,6 +766,40 @@ class Mission:
                         float(ob.get("bearing_deg", 0.0)))
         return best
 
+    def _scan_ok(self, inp: Inputs) -> bool:
+        """A fresh look at what is in front: /terrain/obstacles within safety.scan_stale_s (the board's
+        scan_age), or its scan_fresh where no age is given."""
+        age = inp.terrain.get("scan_age")
+        if age is not None:
+            return float(age) <= self.cfg.safety.scan_stale_s
+        return bool(inp.terrain.get("scan_fresh", False))
+
+    def _blind(self, inp: Inputs):
+        """Walking states: ZERO (stand still) while there is no fresh obstacle scan, HOLD (None) once that has
+        lasted safety.scan_hold_s, None while the scans are coming (walk on).
+
+        An empty obstacle list from a scan that has stopped is not a clear lane. Before 1 Dec only terrain
+        agility's /terrain/state was watched ("alive"); with the camera's scans gone and terrain still talking,
+        Pupper stepped and walked on blind, through a carton on the first stretch and into the cover (soak
+        seeds 128 and 262, scan_dropout)."""
+        if not self.motion:
+            return None                             # a dry run moves nothing
+        sf = self.cfg.safety
+        if self._scan_ok(inp):
+            if self.blind_since is not None:
+                self._note("scan_back", after=round(inp.t - self.blind_since, 1), s=round(self.reck.s, 2))
+                self.blind_since = None
+            return None
+        if self.blind_since is None:
+            self.blind_since = inp.t
+            self._note("scan_stale", state=self.state, s=round(self.reck.s, 2))
+        if inp.t - self.blind_since > sf.scan_hold_s:
+            self.blind_since = None
+            self._hold("no camera scan of what is in front for %d s" % sf.scan_hold_s)
+            return None
+        self.progress_mark = None                   # standing on purpose is not being stuck
+        return ZERO
+
     def _lane(self, inp: Inputs):
         """Something tall in the lane in front, within gauntlet.obstacle_stop_range, or the cover within
         arrive.stop_range: stop and stay stopped (ARRIVE) until the operator says. ZERO, or None (walk on).
@@ -803,11 +846,14 @@ class Mission:
             return None
         # Pupper is told nothing about where the survivor is. It finds the cover by seeing it: a tall
         # thing ahead, as wide as a board, at whatever distance it turns up. With the camera quiet it
-        # cannot see the cover: it walks on until the operator's "found" (or the end of the floor), and says so once.
-        scan_ok = bool(inp.terrain.get("scan_fresh", False))
-        if not scan_ok and not self.blind_noted:
+        # cannot see the cover, so it stands still until the scans come back (HOLD if they do not). Before
+        # 1 Dec it walked on blind until the operator's "found": in the soak it walked into the cardboard.
+        if not self._scan_ok(inp) and not self.blind_noted:
             self.blind_noted = True
             self._note("camera_quiet", s=round(s, 2))
+        stop = self._blind(inp)
+        if stop is not None or self.state != ZONE2:
+            return stop
 
         lane = self._lane(inp)
         if lane is not None:

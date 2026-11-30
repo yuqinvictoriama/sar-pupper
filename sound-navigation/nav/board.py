@@ -124,6 +124,7 @@ class Board:
             terrain = dict(self.terrain)
             terrain["alive"] = alive["terrain"]
             terrain["scan_fresh"] = t - self.t_obstacles < 1.5
+            terrain["scan_age"] = round(min(t - self.t_obstacles, 1e6), 3)   # s since the last /terrain/obstacles
             dodge = dict(self.dodge)
             dodge["alive"] = alive["dodge"]
             inp = Inputs(

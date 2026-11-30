@@ -690,11 +690,46 @@ def test_the_end_of_the_floor_and_a_quiet_camera():
     assert r.m.state == M.ARRIVE and "floor" in r.m.arrive_why      # a room limit, not the survivor's place
     r2 = Rig(cfg=apply(DemoConfig(), {"relisten": {"enabled": False}}))
     r2.to_zone2()
-    r2.terrain["scan_fresh"] = False                # blind: it cannot see the cover, and no distance stands in
+    r2.terrain["scan_fresh"] = False                # blind: it cannot see the cover, so it stands still
     r2.m.reck.set_s(6.05); r2.tick(0.5)
-    assert r2.m.state == M.ZONE2 and r2.events.count("camera_quiet") == 1 and r2.out.cmd[0] > 0
+    assert r2.m.state == M.ZONE2 and r2.events.count("camera_quiet") == 1 and r2.out.cmd == M.ZERO
     r2.tick(commands=["found"])                     # the operator stops it
     assert r2.m.state == M.RESCUE
+
+
+def test_a_stale_scan_stops_the_walk_even_with_terrain_alive():
+    """Soak seeds 128 and 262 (1 Dec): the camera's scans stopped while /terrain/state kept coming, and Pupper
+    walked on with an empty obstacle list, through a carton and into the cover. Now it stands still until a
+    fresh scan comes, walks on when one does, and says HOLD if none comes within safety.scan_hold_s."""
+    sf = DemoConfig().safety
+    for stage in ("ZONE1", "ZONE2"):
+        r = Rig(cfg=apply(DemoConfig(), {"relisten": {"enabled": False}}))
+        r.terrain["scan_age"] = 0.1
+        r.tick(commands=["goto:" + stage]); r.tick(0.5)
+        assert r.m.state == stage and r.out.cmd[0] > 0
+        r.terrain["scan_age"] = sf.scan_stale_s + 0.05    # just stale: alive, scan_fresh still True, no obstacles
+        r.tick(0.1)
+        assert r.m.state == stage and r.out.cmd == M.ZERO and "scan_stale" in r.events
+        r.terrain["scan_age"] = 0.1
+        r.tick(0.2)
+        assert r.out.cmd[0] > 0 and "scan_back" in r.events
+        r.terrain["scan_age"] = 5.0
+        r.tick(sf.scan_hold_s - 1.0)
+        assert r.m.state == stage and r.out.cmd == M.ZERO
+        r.tick(2.0)
+        assert r.m.state == M.HOLD and "camera scan" in r.m.reason
+        r.terrain["scan_age"] = 0.1
+        r.tick(commands=["resume"]); r.tick(0.2)
+        assert r.m.state == stage and r.out.cmd[0] > 0
+    # stepping toward the voice (ORIENT) stands still the same way
+    r = Rig()
+    r.terrain["scan_age"] = 0.1
+    r.to_seek()
+    r.cry(0.0, n=1)
+    assert r.m.state == M.ORIENT
+    r.terrain["scan_age"] = 2.0
+    r.tick(0.2)
+    assert r.m.state == M.ORIENT and r.out.cmd == M.ZERO
 
 
 def test_navigation_is_never_told_where_the_survivor_is():

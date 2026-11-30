@@ -789,6 +789,8 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 | A ball knocks Pupper over | T4 shows paused. `bash robot/stand_up.sh --again`, then `python3 tools/pupper resume` |
 | Pupper settles onto the floor mid-run | Paused ("the walking controller is not active"). `bash robot/stand_up.sh`, then `python3 tools/pupper resume` |
 | T4: `HOLD`, "terrain agility has gone quiet" | The camera or terrain node stopped: look at the end of `/tmp/sar-demo/robot.log` (`tail -n 80 /tmp/sar-demo/robot.log`). `python3 tools/pupper end`, restart the stack |
+| Pupper stops mid-walk for no visible reason, then walks on | The camera's obstacle scans paused for more than 0.75 s (`safety.scan_stale_s`): it never takes a step it has not looked at. Nothing to do |
+| T4: `HOLD`, "no camera scan of what is in front for 10 s" | Terrain agility is talking but its scans stopped (camera, or a busy Pi). `tail -n 80 /tmp/sar-demo/robot.log`. `python3 tools/pupper resume` is safe to try (with the scans still missing it stands still again and holds after 10 s); if it holds again, `end` and restart the stack |
 | T4: `HOLD`, "no progress along the line for 25 s" | Something blocks it or the legs slip: clear it, `python3 tools/pupper resume` |
 | Pupper stopped in front of something that is not the cardboard | Remove it, `python3 tools/pupper resume` (it walks on once the lane is clear) |
 | Pupper walks toward the cardboard and does not stop | **E-stop now** (Return in STOP). Then check terrain was on (`grep "terrain agility ready" /tmp/sar-demo/robot.log`) and the cardboard is at least 0.8 m wide, tall and matte |

@@ -78,6 +78,7 @@ class Rig:
             self.bus.publish("/imu_sensor_broadcaster/imu", fake_ros.Imu())
             self.bus.publish("/keyword/status", fake_ros.String(data='{"alive": true, "level_db": [-40]}'))
             self.bus.publish("/terrain/state", fake_ros.String(data='{"state": "CRUISE", "mode": "off"}'))
+            self.bus.publish("/terrain/obstacles", fake_ros.String(data="[]"))   # every scan, as terrain_node.py does
             self.bus.publish("/dodge/state", fake_ros.String(data=json.dumps({"state": "SEARCH", "armed": self.armed()})))
             for topic, text in topics.items():
                 self.bus.publish(topic, fake_ros.String(data=text))

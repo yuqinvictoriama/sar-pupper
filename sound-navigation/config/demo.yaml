@@ -151,6 +151,8 @@ safety:
   joystick_release_s: 1.0         # carry on this long after the joystick lets go
   require: [imu, walking, sound, terrain]   # dodge is optional (start.sh --dodge): Arm dodging says if it is missing
   hold_still: true                # zeros during a run when there is nothing else to send, so Gemini (/llm_cmd_vel) cannot move Pupper
+  scan_stale_s: 0.75              # walking: no /terrain/obstacles for this long and Pupper stands still until one comes
+  scan_hold_s: 10.0               # ... and still none after this long: HOLD (never walk blind into the cardboard)
 
 # ROS names. /sound/bearing and /sound/status come from robot/sound_node.py, which runs the partner's
 # localize_angle.py and passes its bearing on unchanged: degrees, 0 = nose, positive to the RIGHT.
