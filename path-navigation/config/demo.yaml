@@ -48,7 +48,7 @@ dji:
   fit_low: 0.5                    # fit magnitude is cos(elevation); below this the delays are wrong (his warning: 0.15)
   fit_high: 1.25                  # his script's own limit
   caution_confidence: 0.3         # confidence of a bearing whose fit is outside fit_low..fit_high
-  max_residual_samples: 3.0       # |CH4 - (CH2 + CH3)| above this: one pair locked onto a wrong peak, confidence 0
+  max_residual_samples: 6.0       # |CH4 - (CH2 + CH3)| above this: one pair locked onto a wrong peak, confidence 0
   restart_s: 3.0                  # his script exits if the receiver is unplugged: start it again after this
 
 # Turning to the cry, and the second look once Pupper faces it.
