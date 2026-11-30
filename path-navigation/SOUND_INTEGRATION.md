@@ -205,7 +205,7 @@ Before this change the simulator gave **two** bearings per call and never droppe
 **On the robot (in this order, motion off):**
 
 1. Plug in the receiver (Q mode). `arecord -l`; `pactl list cards short`; `pactl list sources short`.
-2. `python3 sound-localization/test_channels.py --transmitters 4`: four distinct channels, TX1 → CH1 … TX4 → CH4.
+2. `python3 sound-localization/test_channels.py --device pulse --transmitters 4`: four distinct channels, TX1 → CH1 … TX4 → CH4. `pulse` is the receiver through PipeWire, which the demo uses (`dji.device`) so that Gemini can listen too.
 3. `robot/start_demo.sh`. Mission Control's Sound panel shows **Module**: the receiver. Check that the phrase detector still hears (its levels move). If either cannot open the device, see 5.2.
 4. Claps at 1 m from straight ahead, right, behind and left, three each. Compare the printed delays with `robot/dji_bearing.expected_delays`: ahead (0, +32.7, +32.7), right (−16.8, 0, −16.8), behind (0, −32.7, −32.7), left (+16.8, 0, +16.8) samples. A constant difference at every angle is a radio offset (5.3). Repeat after switching the transmitters off and on, to see whether it stays the same. **Straight ahead must read within about ±3°**; a constant error here costs runs (4.4).
 5. Record calls from the cover at 6 m, and from 2 m, in the demo room. Replay them with `tools/sound_replay.py --truth …` to set `dji.threshold`, and to see how many calls pass the checks. If very few pass and the errors are small, lower `sound.min_confidence` (0.3 lets `fit`-flagged bearings through; 0 lets everything through).
