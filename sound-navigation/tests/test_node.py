@@ -69,7 +69,7 @@ class Rig:
         self.bus.publishers.add("/sound/bearing")
 
     def watch(self):
-        """Mission Control starts listening."""
+        """tools/pupper starts listening."""
         self.bus.subs.setdefault("/nav/telemetry", []).append(lambda _m: None)
 
     def run(self, seconds, **topics):
@@ -206,7 +206,7 @@ def test_comfort_runs_the_configured_command_once(tmp_path, monkeypatch):
 
 def test_comfort_starts_the_game_from_path_navigation_and_then_leaves_the_legs_to_it(tmp_path, monkeypatch):
     from nav.config import DemoConfig
-    assert DemoConfig().comfort.command == ""                       # Mission Control's button starts it (29 Nov)
+    assert DemoConfig().comfort.command == ""                       # the operator starts it (29 Nov)
     assert (Path(__file__).resolve().parent.parent / "robot" / "start_game.sh").is_file()
     started = []
 

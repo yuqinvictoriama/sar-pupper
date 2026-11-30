@@ -27,7 +27,7 @@ Out
                     against Gemini's /llm_cmd_vel); nothing at all outside a run or in a dry run
   /nav/event        JSON {"event": name, ...}. personality/event_bridge.py passes the spoken ones to Pupper's voice
   /nav/state        JSON, 5 Hz: state, distance along the line, offset, what it is waiting for
-  /nav/telemetry    JSON, 5 Hz, only while something subscribes: everything Mission Control draws
+  /nav/telemetry    JSON, 5 Hz, only while something subscribes: everything tools/pupper shows
   /terrain/mode     avoid | report | off, by zone
   /dodge/arm        (service call) armed while the team says projectiles are coming (throws_on .. throws_off)
   /mission/mode     search | comfort | idle, on every change and once a second. The subway-surfers game can
@@ -36,7 +36,7 @@ Out
 Every run is logged to data/runs/<date-time>.jsonl: after a bad run that file is the
 only way to tell a bad bearing from a bad distance estimate.
 
-Motion is off unless motion:=true (or Mission Control switches it on). With motion off
+Motion is off unless motion:=true (or tools/pupper motion on). With motion off
 its events carry "dry_run": true, so Pupper does not say it is coming when it is not.
 """
 from __future__ import annotations
@@ -245,7 +245,7 @@ class NavNode(Node):
                 self._log({"k": "state", "t": round(now, 3), "yaw": round(inp.yaw, 4), "cmd": inp.cmd_vel,
                            "mux": inp.mux_source, "terrain": inp.terrain.get("state"), "dodge": inp.dodge.get("state"),
                            **{k: status[k] for k in ("state", "s", "d", "heading_error_deg", "pose", "bearings", "would_cmd")}})
-        # Only while Mission Control is listening, and five times a second: the Pi has little to spare
+        # Only while someone listens (tools/pupper), and five times a second: the Pi has little to spare
         # (about 80 % busy with the dodge stack alone), and every bit taken here costs camera frames.
         if now - self.last_telemetry >= 0.2 and self.pub_telemetry.get_subscription_count() > 0:
             self.last_telemetry = now

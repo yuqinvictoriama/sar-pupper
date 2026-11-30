@@ -6,7 +6,7 @@ What changed from the 29 Nov plan:
 
 | Before | Now |
 |---|---|
-| Mission Control's buttons | Terminals: `python3 tools/pupper ...` on the Pupper. The Mission Control **server** still runs (`tools/pupper` talks to it), but nobody needs the page |
+| Mission Control's buttons | Terminals: `python3 tools/pupper ...` on the Pupper, which talks to ROS directly. Mission Control (page and server, port 8078) was archived on 1 Dec (`sound-navigation/archive/mission-control/`) and is no longer started |
 | Gamepad, right-stick e-stop | No gamepad. The stop is `bash robot/relax.sh --now`, typed and not sent in its own terminal (STOP) |
 | "You found me, Pupper!" phrase detector ends the search | The operator ends it with `python3 tools/pupper found`. Nothing Pupper hears ends the search |
 | Gemini Live speaks | Gemini off. Pupper says 14 recorded lines (else espeak-ng), the same in every take |
@@ -61,7 +61,7 @@ While dodging is armed Pupper stands still, and navigation needs very little com
 
 1. Start with `--no-view` (no Pupper Dodging View), as `stripped-run.md` does.
 2. Stop the `llm-agent` service (`stripped-run.md` §2.6).
-3. Nobody opens a Mission Control page during a take.
+3. Nothing extra on the Pupper: Mission Control was archived on 1 Dec and no longer starts; the live view is `tools/pupper watch` in a terminal.
 
 Watch the rates with `bash ~/sar-pupper/projectile-dodging/robot/watch.sh` during the rehearsal. Never use `--no-terrain` for a take, and never add `--gemini`.
 
@@ -119,7 +119,7 @@ The operator's terminals (`stripped-run.md` §1):
 | **T1** | Laptop, ssh to the Pupper | `start.sh`, `stand_up.sh`, `relax.sh`, `stop.sh` |
 | **T2** | Laptop, ssh to the Pupper | `python3 tools/pupper ...`: motion, start, dodge, found, end, pause, resume |
 | **T3** | Laptop | The game: `sound-navigation/tools/play_game.sh $PUPPER` |
-| **T4** | Laptop | The live view: `python3 sound-navigation/tools/pupper --url http://$PUPPER:8078 watch` |
+| **T4** | Laptop, ssh to the Pupper | The live view: `python3 tools/pupper watch` |
 
 ## 5. Set-up, once per session
 
@@ -139,7 +139,7 @@ All in `stripped-run.md` §2, in this order:
 | # | Who, where | Command |
 |---|---|---|
 | 1 | T1 (Pupper), spotter holds Pupper for homing | `bash start.sh --dodge --no-view` (once per session) |
-| 2 | T4 (laptop) | `python3 sound-navigation/tools/pupper --url http://$PUPPER:8078 watch` |
+| 2 | T4 (Pupper) | `python3 tools/pupper watch` |
 | 3 | T1, floor clear: **Pupper stands up** | `bash robot/stand_up.sh` |
 | 4 | STOP: type, do **not** press Return | `bash robot/relax.sh --now` |
 | 5 | T2, answer `y` | `python3 tools/pupper motion on` |
@@ -153,7 +153,7 @@ All in `stripped-run.md` §2, in this order:
 | 13 | Stop on the page, Ctrl+C in T3, then T3 | `sound-navigation/tools/play_game.sh $PUPPER --stop` |
 | 14 | T1, end of the session | `bash stop.sh` |
 
-`dodge arm` answering `(cannot arm: ...)` means **not armed yet**: the request is kept and arms by itself once the reason clears. Armed too early (for example before Pupper set off), send `dodge disarm` and arm again at the strips. Never use `projectile-dodging/robot/watch.sh arm` during the demo: navigation sets the dodge node's arm state itself, every second.
+`dodge arm` printing `REQUESTED: ...` (or T4's dodge line showing `(cannot arm: ...)`) means **not armed yet**: the request is kept and arms by itself once the reason clears. Armed too early (for example before Pupper set off), send `dodge disarm` and arm again at the strips. Never use `projectile-dodging/robot/watch.sh arm` during the demo: navigation sets the dodge node's arm state itself, every second.
 
 `found` works from any stage of a run, so never send it early. If you do, `python3 tools/pupper resume` puts the run back (only before `end`).
 
@@ -194,7 +194,7 @@ The full symptom table is `stripped-run.md` §7.2. The ones most likely on the d
 | `dodge arm` gives `(cannot arm: ...)` | Not armed yet; it arms by itself once the reason clears (motion off, paused, Pupper not set off yet, or at the cover) |
 | A ball knocks Pupper over | `bash robot/stand_up.sh --again` (T1), then `python3 tools/pupper resume` (T2) |
 | Pupper settles onto the floor mid-run | `bash robot/stand_up.sh`, then `python3 tools/pupper resume` |
-| Dodging slow (camera rates under 15 a second) | Stop `llm-agent`; make sure Dodging View is not running; close any Mission Control page |
+| Dodging slow (camera rates under 15 a second) | Stop `llm-agent`; make sure Dodging View is not running |
 | T4 suddenly `IDLE`, `dry run` mid-session | Navigation restarted itself and motion is off again: `motion on` before the next `start` |
 | Pupper talks like Gemini | A browser is connected to the robot's port 8000: close that tab and tunnel |
 | Pupper is silent | Its lines still appear in T4. `python3 ~/sar-pupper/personality/doctor.py`; `ls ~/sar-pupper/personality/clips/` |

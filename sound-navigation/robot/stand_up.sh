@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stand Pupper up from a terminal on the Pupper: Mission Control's "Stand up" button, without a gamepad or Gemini.
+# Stand Pupper up from a terminal on the Pupper, without a gamepad or Gemini (tools/pupper stand runs this).
 # PUPPER STANDS UP. Floor clear around it, someone beside it; relax.sh (or stop.sh) lets it down again.
 #
 #   bash robot/stand_up.sh            stand up (the walking controller, gemini_walk, takes the legs)
@@ -7,7 +7,7 @@
 #                                     controller latched its e-stop: Pupper lies limp with the controller "active")
 #   bash robot/stand_up.sh --direct   skip the lab's robot server; go straight to the controller manager
 #
-# What it does, in the order Mission Control's button does it (tools/mission_control.py, RobotBackend.command):
+# What it does, in order (the archived Mission Control's Stand up button did the same):
 #   1. If the subway-surfers player (port 8770) holds the legs (its sar_walk controller: ready, or fallen), it is
 #      asked to stop and let go (POST /stop, POST /lie_down). Its page stays up.
 #   2. The lab's robot server, when it answers on port 8000 (it runs while Pupper's voice is on):
@@ -31,7 +31,7 @@ for arg in "$@"; do
   esac
 done
 
-# 1. Take the legs back from the subway-surfers player, if its controller holds them (Mission Control's _release_game).
+# 1. Take the legs back from the subway-surfers player, if its controller holds them (as the archived Mission Control's _release_game did).
 STATUS=$(curl -s -m 1 "$GAME/status" 2>/dev/null)
 if [ -n "$STATUS" ] && printf '%s' "$STATUS" | python3 -c 'import json,sys; s=json.load(sys.stdin); sys.exit(0 if s.get("ready") or str(s.get("state","")).startswith("fell") else 1)' 2>/dev/null; then
   echo "[1/3] the subway-surfers player holds the legs: asking it to stop and let go"
@@ -45,10 +45,10 @@ else
   echo "[1/3] the subway-surfers player does not hold the legs"
 fi
 
-# 2. The lab's robot server, as Mission Control does.
+# 2. The lab's robot server, when it answers (voice on).
 ROUTE=""
 if [ $DIRECT = false ] && [ -z "$AGAIN" ] && curl -s -m 2 -o /dev/null "$SERVER/health"; then
-  echo "[2/3] route: the lab's robot server ($SERVER/walking/activate), the same request as Mission Control's Stand up"
+  echo "[2/3] route: the lab's robot server ($SERVER/walking/activate)"
   OUT=$(curl -s -m 10 -X POST -H "Content-Type: application/json" -d '{}' "$SERVER/walking/activate" 2>/dev/null)
   read -r OK MSG < <(printf '%s' "$OUT" | python3 -c 'import json,sys
 try:

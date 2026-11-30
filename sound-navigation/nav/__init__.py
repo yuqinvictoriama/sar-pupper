@@ -10,5 +10,5 @@ ways on a laptop.
     steer     walking a line
     events    what the mission reports, and the line Pupper says for each
     mission   the state machine
-    board     the latest word from every other component, and the snapshot Mission Control draws
+    board     the latest word from every other component, and the snapshot tools/pupper shows (/nav/telemetry)
 """

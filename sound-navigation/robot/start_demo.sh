@@ -1,29 +1,29 @@
 #!/bin/bash
-# Start everything the demo needs, on the Pupper. One command, then one click in Mission Control.
+# Start everything the demo needs, on the Pupper. Then run the demo from a terminal: python3 tools/pupper (see
+# stripped-run.md). Mission Control (the web page on port 8078) is archived: archive/mission-control/.
 # (For sound navigation on its own, ../start.sh runs this with the right flags: see ../DEPLOY.md.)
 #
-#   robot/start_demo.sh                 everything; NOTHING may move the robot until you allow it in Mission Control
+#   robot/start_demo.sh                 everything; NOTHING may move the robot until you allow it (tools/pupper motion on)
 #   robot/start_demo.sh --motion        navigation may walk as soon as a run is started (someone at the e-stop!)
 #   robot/start_demo.sh --stand         at the end, stand Pupper up (robot/stand_up.sh). PUPPER STANDS UP
-#   robot/start_demo.sh --no-voice      no robot server, no Gemini, no kiosk (Pupper's lines are only shown in Mission Control)
+#   robot/start_demo.sh --no-voice      no robot server, no Gemini, no kiosk (Pupper's lines are only shown in tools/pupper watch)
 #   robot/start_demo.sh --no-kiosk      Pupper's scripted voice (robot server, mission feed, call-outs) but no Gemini app
 #   robot/start_demo.sh --gemini        the Gemini app on Pupper's screen (the kiosk; the default here). --voice: voice on
 #   robot/start_demo.sh --keyword       start the phrase detector (off by default: the operator's `found` ends the search)
 #   robot/start_demo.sh --no-terrain    no terrain agility (open-floor tests)
 #   robot/start_demo.sh --no-dodge      no dodge node (and no Pupper Dodging View)
-#   robot/start_demo.sh --no-sound      do not start the sound module (bearings from Mission Control's compass)
+#   robot/start_demo.sh --no-sound      do not start the sound module (bearings by hand: tools/pupper bearing 30)
 #   robot/start_demo.sh --sound "<cmd>" start another sound module with this shell command instead
-#   robot/start_demo.sh --no-mission-control   do not start Mission Control (port 8078; tools/pupper needs it)
 #   robot/start_demo.sh --no-view       do not start Pupper Dodging View (port 8077)
 #   robot/start_demo.sh --no-game       comfort does not start the subway-surfers player (robot/start_game.sh)
 #   robot/start_demo.sh --game "<args>" the player's arguments, e.g. --game "--game real" for the real Subway Surfers
 #   (by default robot/sound_node.py runs the partner's sound-localization/localize_angle.py, unchanged)
 #
-# Then open Mission Control from the laptop:  http://<pupper>.local:8078
+# Then, in a terminal on the Pupper:  python3 tools/pupper watch   (the live view; commands: tools/pupper --help)
 # Stop everything with robot/stop_demo.sh. Logs are in /tmp/sar-demo/.
 #
 # The walking controller (gemini_walk) is loaded INACTIVE: Pupper lies still until something stands it up
-# (robot/stand_up.sh, Mission Control's Stand up, or --stand). The last lines say whether it is loaded and active.
+# (robot/stand_up.sh, tools/pupper stand, or --stand). The last lines say whether it is loaded and active.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(dirname "$(dirname "$HERE")")
@@ -31,7 +31,7 @@ GEMINI_DIR=${GEMINI_PUPPER_DIR:-$HOME/gemini_pupper}
 LOG=/tmp/sar-demo; mkdir -p $LOG /tmp/gemini-pupper
 HOMING=$REPO/projectile-dodging/robot/homing_report.py
 MOTION=false; VOICE=1; KIOSK="--kiosk"; KEYWORD=false; TERRAIN=true; DODGE=true; SOUND=${PUPPER_SOUND_CMD:-dji}
-MC=true; VIEW=true; STAND=false
+VIEW=true; STAND=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --motion) MOTION=true ;;
@@ -48,8 +48,7 @@ while [ $# -gt 0 ]; do
     --no-dodge) DODGE=false ;;
     --sound) shift; SOUND=${1:-} ;;
     --no-sound) SOUND=none ;;
-    --mission-control) MC=true ;;
-    --no-mission-control) MC=false ;;
+    --mission-control|--no-mission-control) echo "($1: Mission Control is archived; nothing to start or skip)" ;;
     --no-view) VIEW=false ;;
     --no-game) export PUPPER_GAME=off ;;
     --game) shift; export PUPPER_GAME_ARGS=${1:-} ;;
@@ -66,7 +65,7 @@ KIOSK_PROCS="[g]emini-pupper-kiosk|[p]ersonality/run.py kiosk|[r]obot/kiosk.py"
 # ROS link (29 Nov: the page loaded but Start did nothing), an old robot server on port 8000 or a kiosk still
 # connected to Gemini. Clear them first.
 if ! pgrep -f "[r]os2_control_node" >/dev/null; then
-  LEFT=$(pgrep -fa "[f]ast_mux.py|[d]odge_node.py|[t]errain_node.py|[r]obot/nav_node.py|[k]eyword_node.py|[r]obot/sound_node.py|[t]ools/mission_control.py|[c]amera_node|[s]pawn_controllers.py|[p]ersonality/run.py|[r]obot/server.py|[p]ersonality/event_bridge.py|$KIOSK_PROCS" | cut -c1-110)
+  LEFT=$(pgrep -fa "[f]ast_mux.py|[d]odge_node.py|[t]errain_node.py|[r]obot/nav_node.py|[k]eyword_node.py|[r]obot/sound_node.py|[m]ission_control.py|[c]amera_node|[s]pawn_controllers.py|[p]ersonality/run.py|[r]obot/server.py|[p]ersonality/event_bridge.py|$KIOSK_PROCS" | cut -c1-110)
   if [ -n "$LEFT" ]; then
     echo "Left over from an earlier start (they would run twice and fight over the cameras and ports 8078 and 8000):"
     echo "$LEFT" | sed 's/^/      /'
@@ -137,7 +136,7 @@ for name in "${NAMES[@]}"; do
   if [ $found = 1 ]; then echo "      ok: $name"; else echo "      NOT YET: $name (see $LOG/robot.log)"; fi
 done
 case "$SOUND" in
-  ""|none) echo "      the sound module was not started here (--no-sound): start it now, or use Mission Control's compass" ;;
+  ""|none) echo "      the sound module was not started here (--no-sound): start it now, or give bearings by hand: tools/pupper bearing 30" ;;
   dji) grep -q "Four-channel localization needs\|Could not start four-channel input\|Could not uniquely select\|More than one input matches" $LOG/robot.log \
          && echo "      SOUND MODULE PROBLEM: $(grep -m1 "Four-channel localization needs\|Could not start four-channel input\|Could not uniquely select\|More than one input matches" $LOG/robot.log)" ;;
 esac
@@ -154,7 +153,7 @@ if [ $VOICE = 1 ]; then
     echo "[2/4] Pupper's voice with Gemini (the robot server, the mission prompt, the event bridge, the kiosk)"
   fi
   bash "$REPO/personality/start.sh" $KIOSK 2>&1 | sed 's/^/      /' \
-    || echo "      the voice did not start; the run works without it (lines are shown in Mission Control)"
+    || echo "      the voice did not start; the run works without it (lines are shown in tools/pupper watch)"
   # Who listens to the mission feed: the Gemini app counts as a listener; 0 means Gemini is off.
   LISTENERS=$(curl -s -m 3 localhost:8000/mission/recent 2>/dev/null | python3 -c 'import json,sys
 try:
@@ -172,18 +171,9 @@ else
   echo "[2/4] no voice (--no-voice): no robot server on :8000; stand_up.sh and relax.sh go to the controller manager"
 fi
 
-echo "[3/4] Mission Control and Pupper Dodging View"
-if [ $MC = true ]; then
-  pkill -f "[t]ools/mission_control.py" 2>/dev/null
-  for i in $(seq 1 5); do pgrep -f "[t]ools/mission_control.py" >/dev/null || break; sleep 1; done
-  pkill -9 -f "[t]ools/mission_control.py" 2>/dev/null && sleep 1      # an old one must not keep port 8078
-  setsid nohup bash -c "$ROS; exec python3 -u $HERE/../tools/mission_control.py --robot" > $LOG/mission_control.log 2>&1 < /dev/null &
-  for i in $(seq 1 15); do curl -s -m 2 -o /dev/null localhost:8078/api/state && break; sleep 1; done
-  if curl -s -m 2 -o /dev/null localhost:8078/api/state; then echo "      Mission Control is up (log $LOG/mission_control.log)"
-  else echo "      MISSION CONTROL DID NOT START: see $LOG/mission_control.log"; tail -3 $LOG/mission_control.log | sed 's/^/      /'; fi
-else
-  echo "      Mission Control not started (--no-mission-control): tools/pupper will not work"
-fi
+echo "[3/4] Pupper Dodging View (Mission Control is archived: the demo runs from tools/pupper)"
+# An old Mission Control (from before 1 Dec) would still send commands from its page: close it.
+pkill -f "[m]ission_control.py" 2>/dev/null && echo "      closed an old Mission Control (archived; the page no longer controls the demo)"
 if [ $DODGE = true ] && [ $VIEW = true ] && ! pgrep -f "[t]ools/dodging_view.py" >/dev/null \
    && [ -f "$REPO/projectile-dodging/tools/dodging_view.py" ]; then
   setsid nohup bash -c "$ROS; exec python3 -u $REPO/projectile-dodging/tools/dodging_view.py" > $LOG/dodging_view.log 2>&1 < /dev/null &
@@ -191,11 +181,10 @@ fi
 sleep 2
 
 echo "[4/4] ready."
-[ $MC = true ] && echo "      Mission Control:      http://$(hostname).local:8078      (the Start button is there)"
 [ $DODGE = true ] && [ $VIEW = true ] && echo "      Pupper Dodging View:  http://$(hostname).local:8077"
-[ $MC = true ] && echo "      In a terminal:        $HERE/../tools/pupper watch      (pupper start | pause | end | run log ... ; --help)"
+echo "      Live view:            python3 $(dirname "$HERE")/tools/pupper watch      (commands: tools/pupper --help)"
 echo "      Stand up / relax:     bash $HERE/stand_up.sh      bash $HERE/relax.sh"
-echo "      Subway surfers: in comfort, Mission Control's Start subway surfers button (robot/start_game.sh; stop: robot/stop_game.sh)."
+echo "      Subway surfers:       after tools/pupper found, on the laptop: tools/play_game.sh <address> (stop: --stop)"
 echo "      Stop everything:      bash $HERE/stop_demo.sh"
 if [ $STAND = true ]; then
   echo "      --stand: PUPPER STANDS UP NOW"
@@ -206,7 +195,7 @@ WALK=$(bash "$HERE/legs.sh" status 2>&1); WALK_CODE=$?
 echo "      $WALK"
 case $WALK_CODE in
   0) echo "      Nothing walks until a run is started with motion allowed." ;;
-  1) echo "      Pupper is lying down and nothing may move it. Stand up (bash $HERE/stand_up.sh, or Mission Control), then Allow motion, Start." ;;
+  1) echo "      Pupper is lying down and nothing may move it. Stand up (bash $HERE/stand_up.sh), then tools/pupper motion on, tools/pupper start." ;;
   *) echo "      PUPPER CANNOT STAND UP YET: see the line above and $LOG/robot.log." ;;
 esac
 exit 0

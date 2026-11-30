@@ -68,7 +68,7 @@ def test_without_the_operator_it_stops_at_the_cover_and_waits():
     assert res["state"] == "ARRIVE" and c.cover_near - 1.1 < res["x"] < c.cover_near and res["clear_cover"] > 0.1
     names = [n for _, n in res["events"]]
     assert names.count("arrived") >= 2 and "hold" in names and "saved" not in names
-    sim.command("found")                                # the operator's button, Found: comfort
+    sim.command("found")                                # the operator: tools/pupper found
     for _ in range(40):
         sim.step()
     assert sim.mission.state == "RESCUE"

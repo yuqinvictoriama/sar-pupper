@@ -1,12 +1,12 @@
 #!/bin/bash
-# Let Pupper's legs go from a terminal on the Pupper: Mission Control's "Relax" button, without a gamepad or Gemini.
+# Let Pupper's legs go from a terminal on the Pupper, without a gamepad or Gemini (tools/pupper relax runs this).
 # The motors relax and Pupper settles onto the floor. With no gamepad plugged in, this (or stop.sh) is how to stop it.
 #
 #   bash robot/relax.sh            relax
 #   bash robot/relax.sh --now      skip the lab's robot server (its request waits behind anything it has queued)
 #                                  and switch the leg controllers off through the controller manager at once
 #
-# What it does, in the order Mission Control's button does it (tools/mission_control.py, RobotBackend.command):
+# What it does, in order (the archived Mission Control's Relax button did the same):
 #   1. If the subway-surfers player (port 8770) holds the legs (sar_walk), it is asked to stop and let go.
 #   2. The lab's robot server, when it answers on port 8000: POST /walking/deactivate, the button's request.
 #   3. If the server does not answer, or a leg controller is still active 5 s later, every active leg controller
@@ -24,7 +24,7 @@ for arg in "$@"; do
   esac
 done
 
-# 1. The subway-surfers player (Mission Control's _release_game).
+# 1. The subway-surfers player (as the archived Mission Control's _release_game did).
 STATUS=$(curl -s -m 1 "$GAME/status" 2>/dev/null)
 if [ -n "$STATUS" ] && printf '%s' "$STATUS" | python3 -c 'import json,sys; s=json.load(sys.stdin); sys.exit(0 if s.get("ready") or str(s.get("state","")).startswith("fell") else 1)' 2>/dev/null; then
   echo "[1/3] the subway-surfers player holds the legs: asking it to stop and let go"
@@ -37,7 +37,7 @@ fi
 # 2. The lab's robot server.
 DONE=false
 if [ $NOW = false ] && curl -s -m 2 -o /dev/null "$SERVER/health"; then
-  echo "[2/3] route: the lab's robot server ($SERVER/walking/deactivate), the same request as Mission Control's Relax"
+  echo "[2/3] route: the lab's robot server ($SERVER/walking/deactivate)"
   OUT=$(curl -s -m 10 -X POST -H "Content-Type: application/json" -d '{}' "$SERVER/walking/deactivate" 2>/dev/null)
   echo "      the server says: $(printf '%s' "$OUT" | python3 -c 'import json,sys
 try:

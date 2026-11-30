@@ -2,7 +2,7 @@
 
 The robot node's ROS callbacks write here; so does the simulator. Twenty
 times a second `inputs()` hands the mission what is new, and `snapshot()`
-builds the one dictionary Mission Control draws, the same on the robot and
+builds the one dictionary tools/pupper shows (/nav/telemetry), the same on the robot and
 in simulation.
 """
 from __future__ import annotations
@@ -38,7 +38,7 @@ class Board:
         self._dodge_events: list = []
         self._estop = False
         self._commands: list = []
-        # the log Mission Control shows
+        # the log tools/pupper shows
         self.log: list = []
         self.said = {"event": "", "line": "", "t": -1e9}
         self.wanted = {"arm_dodge": False, "terrain_mode": "off"}
@@ -62,7 +62,7 @@ class Board:
             self.t_bearing = self.t_sound = t
 
     def sound_alive(self, t: float, status: dict | None = None) -> None:
-        """A heartbeat from the sound module. One that says "alive": false is kept (Mission Control shows
+        """A heartbeat from the sound module. One that says "alive": false is kept (tools/pupper shows
         why) but does not count: robot/sound_node.py says false while the partner's script is not running."""
         with self.lock:
             self.sound_status = dict(status or {})
@@ -150,7 +150,7 @@ class Board:
                     self.said = {"event": name, "line": line, "t": t}
             del self.log[:-200]
 
-    # ------------------------------------------------------------------ for Mission Control
+    # ------------------------------------------------------------------ for tools/pupper (/nav/telemetry)
     def snapshot(self, t: float, mission: Mission, mode: str = "robot", extra: dict | None = None) -> dict:
         with self.lock:
             alive = self.alive(t)

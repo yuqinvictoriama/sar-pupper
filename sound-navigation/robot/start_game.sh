@@ -1,7 +1,8 @@
 #!/bin/bash
 # Start the subway-surfers player (subway-surfers/surfer/server.py) on the demo's robot stack.
 #
-# Mission Control's "Start subway surfers" button runs this in comfort (and "Stop subway surfers" runs stop_game.sh).
+# tools/pupper game start runs this in comfort (tools/pupper game stop runs stop_game.sh); tools/play_game.sh on
+# the laptop runs it over ssh and opens the game page.
 # Set config comfort.command to "bash robot/start_game.sh" to have navigation run it by itself when comfort starts.
 # By hand, on the Pupper:
 #
@@ -19,7 +20,7 @@
 #
 # Nothing moves here. The player stands Pupper up and plays only when Start is pressed on its page
 # (http://localhost:8770 on the laptop, through: ssh -N -L 8770:localhost:8770 pi@<pupper>).
-# Pressing Start hands the legs to the player's own controller, sar_walk. Mission Control's Stand up and Relax take
+# Pressing Start hands the legs to the player's own controller, sar_walk. robot/stand_up.sh and robot/relax.sh take
 # them back first; robot/stop_game.sh also stops the player.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

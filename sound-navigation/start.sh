@@ -2,16 +2,15 @@
 # Start sound navigation on the Pupper: one command. (It runs robot/start_demo.sh with the flags below.)
 #
 #   bash start.sh                  robot stack + walking controller (loaded, not active), sound module, navigation
-#                                  (motion OFF), terrain agility (Pupper stops in front of the cardboard), Mission
-#                                  Control, Pupper's scripted voice; Gemini OFF; no phrase detector, no dodge node.
-#                                  Pupper stays lying down.
+#                                  (motion OFF), terrain agility (Pupper stops in front of the cardboard),
+#                                  Pupper's scripted voice; Gemini OFF; no phrase detector, no dodge node.
+#                                  Pupper stays lying down. Then: python3 tools/pupper watch (stripped-run.md).
 #   bash start.sh --stand          ... and stand Pupper up at the end (robot/stand_up.sh). PUPPER STANDS UP
 #   bash start.sh --motion         navigation may walk as soon as a search is started (someone beside Pupper!)
 #   bash start.sh --no-terrain     without terrain agility: NOTHING then stops Pupper at the cardboard (tests only)
 #   bash start.sh --dodge          also the dodge node (needs the USB cameras) and Pupper Dodging View
 #   bash start.sh --gemini         also Gemini Live on Pupper's screen (the kiosk)
-#   bash start.sh --no-voice       silent: no robot server, no call-outs (lines only in Mission Control)
-#   bash start.sh --no-mission-control   no Mission Control (port 8078); tools/pupper then cannot run a search
+#   bash start.sh --no-voice       silent: no robot server, no call-outs (lines only in tools/pupper watch)
 #   bash start.sh --keyword        also the phrase detector (normally the operator ends the search with `found`)
 #   bash start.sh --no-sound       no sound module (send bearings by hand: tools/pupper bearing 30)
 #   bash start.sh --no-game        comfort does not offer the subway-surfers player
@@ -32,16 +31,17 @@ while [ $# -gt 0 ]; do
     --no-terrain) TERRAIN=(--no-terrain) ;;
     --dodge) DODGE=(--dodge) ;;
     --no-dodge) DODGE=(--no-dodge) ;;
-    --stand|--motion|--keyword|--no-keyword|--no-sound|--no-game|--no-mission-control|--mission-control|--no-view)
+    --stand|--motion|--keyword|--no-keyword|--no-sound|--no-game|--no-view)
       PASS+=("$1") ;;
     --sound|--game) PASS+=("$1" "${2:-}"); shift ;;
-    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --mission-control|--no-mission-control) echo "($1: Mission Control is archived; ignored)" ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option $1 (bash start.sh --help lists them)"; exit 1 ;;
   esac
   shift
 done
 
-# The DJI receiver: without it the sound module starts and then waits (Mission Control shows it red).
+# The DJI receiver: without it the sound module starts and then waits (tools/pupper watch shows "sound missing").
 if ! printf '%s' "${PASS[*]:-}" | grep -q -- "--no-sound"; then
   if arecord -l 2>/dev/null | grep -qi "dji\|wireless mic"; then
     echo "sound: the DJI receiver is plugged in: $(arecord -l 2>/dev/null | grep -i -m1 "dji\|wireless mic" | cut -c1-90)"

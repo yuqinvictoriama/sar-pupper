@@ -22,7 +22,7 @@ What is real and what is a stand-in:
 
 So it checks the logic that strings the components together: zones, the line, step and listen, the
 second listen, who has the legs, when the reflexes are switched on. It says nothing about perception,
-real sound in a real room, or the legs. Mission Control's simulation mode runs this same class.
+real sound in a real room, or the legs. The archived Mission Control's simulation mode ran this same class.
 """
 from __future__ import annotations
 
@@ -492,7 +492,7 @@ class CourseSim:
             self.rects[-1].distance((p[0] + bx * c - by * s_, p[1] + bx * s_ + by * c))
             for bx in (-BODY_HALF_X, 0.0, BODY_HALF_X) for by in (-BODY_HALF_Y, 0.0, BODY_HALF_Y)))
 
-    # ------------------------------------------------------------------ what Mission Control draws
+    # ------------------------------------------------------------------ what tools/pupper shows (/nav/telemetry)
     def snapshot(self) -> dict:
         x, y, th = (float(v) for v in self.pose)
         truth = {

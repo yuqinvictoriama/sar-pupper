@@ -22,6 +22,51 @@ below is pushed (`e4f8436` and later). **None of it has run on the Pupper yet**:
 (no answer on 10.16.140.135 or 192.168.1.73) while this was done. It is tested in simulation and with the test
 suite only.
 
+### Update 1 Dec: Mission Control archived; the demo runs from the terminal
+
+You decided to run the demo and the rehearsals only from the terminal with `stripped-run.md`. So:
+
+- **Mission Control is archived** in `sound-navigation/archive/mission-control/`. That covers the web page, its
+  server on port 8078, its test and the Mac double-click file. `robot/start_demo.sh` no longer starts it, and
+  closes an old one if it finds one. The `--mission-control` / `--no-mission-control` flags are accepted and
+  ignored. The archived copy still runs in simulation for a look
+  (`python3 archive/mission-control/mission_control.py --sim`), and its README says how to restore it.
+- **`tools/pupper` talks to ROS directly now, so it runs on the Pupper** (over ssh, from
+  `~/sar-pupper/sound-navigation`): `python3 tools/pupper watch`, `start`, `found`, and so on. It reads the
+  snapshot navigation publishes on `/nav/telemetry` and sends commands on `/nav/command`. It sets up ROS
+  (`robot/env.sh`) by itself, and on a Mac it says where to run it. `--url` is gone.
+  - The commands and the live screen are the same as before.
+  - After each command it now prints what navigation answered (the stage, the cue and new events). If
+    navigation is not running it prints `NOT SENT`.
+  - `watch` shows the commands typed in every other terminal.
+- **What Pupper hears, live:**
+  - `python3 tools/pupper watch` shows the last bearing (marked when navigation did not use it), the agreed
+    direction and how many bearings back it, and the step it is walking.
+  - Each raw bearing with its quality check is in the robot log. To follow it live on the Pupper:
+    `tail -n 20 -f /tmp/sar-demo/robot.log | grep --line-buffered "bearing"`. Those degrees are positive to the
+    right.
+- **`tools/pupper dodge arm` does every step**, as the page's Arm button did:
+  1. checks the dodge node is running;
+  2. asks once;
+  3. stands Pupper up if needed (`robot/stand_up.sh`);
+  4. allows motion;
+  5. arms;
+  6. checks the dodge node says ARMED within 6 s.
+- **`tools/pupper stand | relax | game start | game stop`** run the scripts in `robot/` directly.
+- **Checked on the laptop:**
+  - The new `tools/pupper` has 14 tests against the real navigation node on a stand-in ROS. The whole suite
+    gives 123 passed.
+  - An independent agent checked about 150 commands in `stripped-run.md` against the code; its findings are
+    fixed.
+  - 100 simulated runs: 96 reached the cover and none walked into it. The mission code is unchanged; only
+    comments changed.
+  - Every script in `sound-navigation/` passes `bash -n`.
+- **Not checked on the Pupper:** how long each command takes there. Each `tools/pupper` call starts a small ROS
+  node and waits for navigation to be found, so expect 1–3 s per command; this has not been timed. Time it at
+  the first rehearsal: the stop (`robot/relax.sh --now`) does not depend on it.
+
+Where this section below says "Mission Control" or "the button", read `tools/pupper` on the Pupper.
+
 ### What you need to do, in order (you)
 
 1. **Turn the Pupper on and find its address** (`stripped-run.md` §2.1). Then

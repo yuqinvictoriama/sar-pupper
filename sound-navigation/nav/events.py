@@ -9,7 +9,7 @@ The list is used three ways here:
   - robot/nav_node.py publishes every event on /nav/event; personality/event_bridge.py passes
     the spoken ones to Pupper's voice and drops the rest;
   - the mission waits for a line to finish before it listens (Pupper's voice reaches its own mics);
-  - Mission Control shows the line and the cue, so the team can follow a run without the script.
+  - tools/pupper watch shows the line and the cue, so the team can follow a run without the script.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ FALLBACK_LINES = {
     "hold": "I've stopped. I need my team. Still here.",
     "cancelled": "Team: rescue cancelled. Standing by.",
 }
-# Said by the dodge node's own event (the bridge listens to /dodge/event), shown in Mission Control.
+# Said by the dodge node's own event (the bridge listens to /dodge/event), shown in tools/pupper watch.
 DODGE_LINE = "Something flew past me. I'm okay. Still coming."
 CALLOUTS_FILE = Path(__file__).resolve().parent.parent.parent / "personality" / "callouts.py"
 
@@ -102,11 +102,11 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
     walking = state in ("ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2", "ARRIVE")
     if throws is not None and walking and throws:
         return c("Throwers", "PROJECTILES. Pupper stands still and dodges. Underhand lobs from your marks, one at a time, "
-                             "3 seconds apart. Operator: press Projectiles over when you stop; Pupper then listens and "
+                             "3 seconds apart. Operator: `pupper dodge disarm` when you stop; Pupper then listens and "
                              "walks on. Survivor: keep calling \"Help!\" every 5 s.", "go")
     if throws is not None and state in ("ZONE1", "ZONE2"):
         return c("Survivor", "Keep calling \"Help!\" every 5 seconds until Pupper stops at the cover. "
-                             "Throwers: wait for the operator's Projectiles signal.", "go")
+                             "Throwers: wait for the operator's signal (`pupper dodge arm`).", "go")
     if state == "ZONE1":
         return c("Everyone", "Silence. Pupper is walking to the voice. No throws until it passes the 3 m markers.", "stop")
     if state == "REFIX":
@@ -124,19 +124,19 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
         return c("Throwers", "STOP THROWING. Pupper is past the last markers.", "stop")
     if state == "ARRIVE":
         if "cover" in (arrive_why or "") or not arrive_why:
-            return c("Operator", "Pupper has stopped at the cover. Survivor: answer Pupper. Operator: press Found: comfort. "
-                                 "(Not the cover? Clear it away, then Resume.)", "go")
-        return c("Operator", f"Pupper has stopped: {arrive_why}. The cover? Press Found: comfort. "
-                             "Something else? Clear it away, then Resume (it walks on once the lane is clear).", "go")
+            return c("Operator", "Pupper has stopped at the cover. Survivor: answer Pupper. Operator: `pupper found`. "
+                                 "(Not the cover? Clear it away, then `pupper resume`.)", "go")
+        return c("Operator", f"Pupper has stopped: {arrive_why}. The cover? `pupper found`. "
+                             "Something else? Clear it away, then `pupper resume` (it walks on once the lane is clear).", "go")
     if state == "RESCUE":
         return c("Survivor", "Pupper found you: comfort and subway surfers. Put the cardboard down, answer Pupper, "
-                             "then set Pupper in front of the game monitor. Operator: press Start subway surfers, "
-                             "then Start on the game's page, and play together.", "done")
+                             "then set Pupper in front of the game monitor. Operator: on the laptop, "
+                             "tools/play_game.sh <address>, then Start on the game's page, and play together.", "done")
     if state == "PAUSED" and "walking controller" in (reason or ""):
-        return c("Operator", "Paused: Pupper is not standing (no walking controller). Press Stand up, then Resume.",
+        return c("Operator", "Paused: Pupper is not standing (no walking controller). `bash robot/stand_up.sh`, then `pupper resume`.",
                  "stop")
     if state == "PAUSED":
-        return c("Operator", f"Paused: {reason or 'operator'}. Press Resume when Pupper is standing and clear.", "stop")
+        return c("Operator", f"Paused: {reason or 'operator'}. `pupper resume` when Pupper is standing and clear.", "stop")
     if state == "HOLD":
         return c("Operator", f"Pupper has stopped: {reason or 'needs its team'}. Sort it out, then Resume or End run.", "stop")
     if state == "DONE":

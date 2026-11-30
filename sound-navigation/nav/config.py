@@ -20,7 +20,7 @@ DEFAULT_PATH = Path(__file__).resolve().parent.parent / "config" / "demo.yaml"
 class Course:
     """The room as laid out on the demo floor, measured along the line from the start mark (metres).
 
-    The survivor's place (cover_near, length) is for the simulation, Mission Control's map and the cues
+    The survivor's place (cover_near, length) is for the simulation, the live view (tools/pupper watch) and the cues
     for people only. Navigation never reads it: Pupper finds the survivor by sound and sight
     (tests/test_mission.py checks this). It reads refix_at, and throw_from/throw_to only when
     gauntlet.team_signal is off."""
@@ -153,7 +153,7 @@ class Relisten:
 class Gauntlet:
     arm_dodge: bool = True
     # True: the dodge node is armed only between the team's "projectiles" and "projectiles over" signals
-    # (Mission Control, or `pupper throws on|off`), in whichever walking stage Pupper is in. False: armed for
+    # (`tools/pupper dodge arm|disarm`), in whichever walking stage Pupper is in. False: armed for
     # all of zone 2, by distance, as before 2026-11-29.
     team_signal: bool = True
     # True (29 Nov, the team's choice): from "projectiles" to "projectiles over" Pupper stands where it is and
@@ -173,7 +173,7 @@ class Gauntlet:
 class Arrive:
     # Navigation is never told where the survivor is (2026-11-29): no distance, no direction. It walks the
     # line from its own sound fix and finds the cover by seeing it, at whatever distance it turns up.
-    # The search ends only with the operator's "found" (Mission Control's Found: comfort, `pupper found`):
+    # The search ends only with the operator's "found" (`tools/pupper found`):
     # the phrase detector ("You found me, Pupper!") is no longer part of the mission (2026-11-30).
     cover_min_width: float = 0.8    # m: a tall thing ahead at least this wide is the cover; narrower ones are obstacles
     cover_cone_deg: float = 35.0
@@ -191,7 +191,7 @@ class Comfort:
     # Run once by robot/nav_node.py when the comfort state starts: the subway-surfers player
     # (robot/start_game.sh; it moves nothing until Start is pressed on the game's page).
     # Empty: nothing is run; the game's own code can watch /mission/mode instead (it reads "comfort").
-    # Empty since 29 Nov evening: Mission Control's "Start subway surfers" button runs robot/start_game.sh in comfort.
+    # Empty since 29 Nov evening: the operator runs tools/play_game.sh (laptop) or tools/pupper game start in comfort.
     command: str = ""
     cwd: str = ""                   # folder to run it in (empty: sound-navigation/)
 

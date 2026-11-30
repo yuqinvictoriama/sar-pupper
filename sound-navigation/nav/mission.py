@@ -267,7 +267,7 @@ class Mission:
     def _jump(self, state: str, inp: Inputs) -> None:
         """Start the run from a later stage: Pupper has been placed there, facing along the line."""
         if state not in RUN_ORDER or self.state not in (IDLE, DONE):
-            return                                  # only from idle, as Mission Control's stage buttons are
+            return                                  # only from idle, as the stage commands (tools/pupper goto) are
         c = self.cfg.course
         at = {SEEK: 0.0, ORIENT: 0.0, CONFIRM: 0.0, ZONE1: 0.0, REFIX: c.refix_at, ZONE2: c.refix_at,
               ARRIVE: c.length, RESCUE: c.length}[state]
@@ -575,7 +575,7 @@ class Mission:
         self._go(ZONE1)
 
     def _operator_line(self, inp: Inputs) -> bool:
-        """A bearing clicked on Mission Control's compass while Pupper steps or walks: it is the line now."""
+        """A bearing given by hand (tools/pupper bearing) while Pupper steps or walks: it is the line now."""
         op = self._operator_fix(inp)
         if op is None:
             return False

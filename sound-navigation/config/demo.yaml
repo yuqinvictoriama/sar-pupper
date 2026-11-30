@@ -6,7 +6,7 @@
 
 # The course, measured along the line from the start mark. "Demo instructions" in README.md is the same layout.
 # Measured on the demo floor, 2026-11-29: start 0, second listen 2 m, throws 3 to 5 m, survivor 5.97 m.
-# The survivor's place (cover_near, length) is for the simulation, Mission Control's map and the cues for
+# The survivor's place (cover_near, length) is for the simulation, the live view (tools/pupper watch) and the cues for
 # people ONLY: navigation never reads it. Pupper finds the survivor by sound and sight.
 course:
   length: 5.1                     # Pupper's body centre when it stands in front of the cover (simulation, goto)
@@ -126,7 +126,7 @@ gauntlet:
   min_obstacle_range: 0.25        # m: tall things nearer than this to the lens are part of Pupper in view, ignored
 
 # Stopping at the cover and waiting for the operator. The search ends only with the operator's "found"
-# (Mission Control's Found: comfort, `pupper found`); the phrase detector is no longer part of the mission.
+# (`tools/pupper found`); the phrase detector is no longer part of the mission.
 arrive:
   cover_min_width: 0.8            # m: a tall thing ahead this wide or wider is the cover, at any distance
   cover_cone_deg: 35.0
@@ -139,7 +139,7 @@ arrive:
 
 # When the search ends: the comfort state, then the subway-surfers game.
 comfort:
-  # "" since 29 Nov evening: the operator starts subway surfers with Mission Control's button in comfort.
+  # "" since 29 Nov evening: the operator starts subway surfers on the laptop in comfort (tools/play_game.sh, or tools/pupper game start).
   # "bash robot/start_game.sh" starts it by itself when comfort starts instead.
   command: ""                     # run once when comfort starts; "" = none
   cwd: ""                         # folder to run it in ("" = sound-navigation/). The game can also watch /mission/mode

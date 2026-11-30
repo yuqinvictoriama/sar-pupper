@@ -399,7 +399,7 @@ def test_orient_takes_the_short_way_round():
 
 
 def test_a_bearing_by_hand_is_the_line_at_once_while_stepping_or_walking():
-    """Mission Control's compass: before 30 Nov a click while Pupper walked was dropped without a word."""
+    """A bearing given by hand (tools/pupper bearing, once Mission Control's compass): before 30 Nov a click while Pupper walked was dropped without a word."""
     r = Rig()
     r.to_seek()
     r.tick(commands=["bearing:25"])

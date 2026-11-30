@@ -5,7 +5,7 @@
 #
 # 1. The player stops playing (POST /stop): Pupper stands still.
 # 2. If the player's controller (sar_walk) holds the legs (standing, playing or fallen), it lets them go
-#    (POST /lie_down): Pupper settles onto the floor. The lab's Stand up / Relax (Mission Control's buttons) do not know sar_walk, so this step is what
+#    (POST /lie_down): Pupper settles onto the floor. The lab's Stand up / Relax do not know sar_walk, so this step is what
 #    lets them take the legs again. If Start was never pressed, the demo's own controller still holds the legs
 #    and they are left alone.
 # 3. The player's server goes.

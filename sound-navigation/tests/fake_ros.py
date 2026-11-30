@@ -14,6 +14,7 @@ class Bus:
     def __init__(self):
         self.subs, self.sent, self.calls, self.publishers = {}, {}, [], set()
         self.logs = []                      # (level, message) from every node's get_logger()
+        self.sub_nodes = {}                 # topic -> names of the nodes subscribed (ROS graph introspection)
 
     def logged(self, level=None):
         return [m for lv, m in self.logs if level is None or lv == level]
@@ -128,6 +129,10 @@ class Node:
 
     def create_subscription(self, _type, topic, cb, _qos):
         self.bus.subs.setdefault(topic, []).append(cb)
+        self.bus.sub_nodes.setdefault(topic, []).append(self.name)
+
+    def get_subscriptions_info_by_topic(self, topic):
+        return [types.SimpleNamespace(node_name=n) for n in self.bus.sub_nodes.get(topic, [])]
 
     def create_client(self, _type, name):
         return Client(self.bus, name)

@@ -10,8 +10,9 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
+ROOT = Path(__file__).resolve().parent.parent.parent   # sound-navigation/ (archived: run by hand, not by `pytest tests`)
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 pytest.importorskip("numpy")
 try:
     import mission_control as MC
@@ -151,6 +152,7 @@ def test_robot_actions_never_include_a_shell_or_a_request_value():
     assert robot["update"]["confirm"] and robot["update"]["steps"][0][-2:] == ["pull", "--ff-only"]
 
 
+@pytest.mark.skip(reason="since 1 Dec tools/pupper talks to ROS directly, not to this server")
 def test_tools_pupper_drives_the_server(server, capsys):
     base, _ = server
     pupper = load_pupper()

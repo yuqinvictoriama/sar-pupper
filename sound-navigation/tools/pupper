@@ -1,80 +1,91 @@
 #!/usr/bin/env python3
-"""pupper: Mission Control from a terminal. The same buttons, the same console, the same rules.
+"""pupper: the demo from a terminal ON THE PUPPER. It talks to ROS directly (no web server).
 
-    tools/pupper                  what Pupper is doing now (status)
-    tools/pupper watch            a live view: state, cue, the senses, and the console as it grows
-    tools/pupper log              follow the console only (commands, events, Pupper's lines, action output)
+    python3 tools/pupper                  what Pupper is doing now (status)
+    python3 tools/pupper watch            the live view: stage, cue, what Pupper hears and is doing, the log
+    python3 tools/pupper log              follow the log only (commands, events, Pupper's lines, stage changes)
 
-    tools/pupper start            run the mission            start --anyway   run without what is missing
-    tools/pupper pause | resume | end
-    tools/pupper motion on|off    the dry-run switch (on: someone at the e-stop!)
-    tools/pupper goto ZONE2       start from a stage: SEEK ORIENT CONFIRM ZONE1 REFIX ZONE2 ARRIVE RESCUE
-                                  (or approach, second-call, gauntlet, cover, comfort)
-    tools/pupper bearing 30       stand in for the sound module: a cry 30 degrees to the LEFT
-    tools/pupper found            the survivor is found: ends the run from any stage, comfort starts
-                                  (Mission Control's Found: comfort; `phrase` is the old name, still accepted)
-    tools/pupper dodge arm|disarm projectile dodging on / off (same as throws on|off). In a run Pupper stands
-                                  still while armed, then listens and walks on; idle (motion on): dodging only
-    tools/pupper game start|stop  robot, comfort only: start / stop subway surfers (robot/start_game.sh)
-    tools/pupper stand | relax    robot only: the lab's robot server stands Pupper up / lets the legs go
+    python3 tools/pupper start            run the mission            start --anyway   run without what is missing
+    python3 tools/pupper pause | resume | end
+    python3 tools/pupper motion on|off    the dry-run switch (on: someone at the stop!)
+    python3 tools/pupper found            the survivor is found: ends the run from any stage, comfort starts
+                                          (`phrase` is the old name, still accepted)
+    python3 tools/pupper dodge arm        projectile dodging on, with every step it needs: the dodge node must be
+                                          running; Pupper is stood up (robot/stand_up.sh) and motion is allowed if
+                                          they are not; then it arms and checks the dodge node says ARMED
+    python3 tools/pupper dodge disarm     dodging off (same as throws off)
+    python3 tools/pupper goto ZONE2       start from a stage: SEEK ORIENT CONFIRM ZONE1 REFIX ZONE2 ARRIVE RESCUE
+                                          (or approach, second-call, gauntlet, cover, comfort)
+    python3 tools/pupper bearing 30       stand in for the sound module: a cry 30 degrees to the LEFT (-30: right)
+    python3 tools/pupper stand | relax    run robot/stand_up.sh / robot/relax.sh (the STOP is relax.sh --now)
+    python3 tools/pupper game start|stop  comfort only: start / stop subway surfers (robot/start_game.sh)
 
-    tools/pupper actions          the checks Mission Control can run here (robot log, audio devices, tests ...)
-    tools/pupper run log          run one; its output appears here and in the page's console
-    tools/pupper sim speed 5      simulation only: speed, reset (a new room), moe 8
-    tools/pupper open             open the page in the browser
+    --yes   do not ask before motion on, stand, or dodge arm
 
-It talks to Mission Control's server (tools/mission_control.py), not to ROS, so it works from the
-laptop too:  tools/pupper --url http://pupper.local:8078 watch   (or export PUPPER_URL=...).
-Everything it sends is written to the page's console with "terminal" beside it, and every button
-pressed on the page shows up in `pupper watch` and `pupper log` in this same form.
-Needs Python 3 only.
+Run it on the Pupper (over ssh), from sound-navigation/ (or give its path). It reads /nav/telemetry, the
+snapshot robot/nav_node.py publishes five times a second while someone listens, and sends the commands on
+/nav/command, which robot/nav_node.py obeys (it alone decides what moves). It sources robot/env.sh by itself
+when ROS is not set up in the shell. Several can run at once: `watch` shows the commands sent from the others.
+
+Until 1 Dec this talked to Mission Control's web server (port 8078). Mission Control is archived
+(archive/mission-control/); --url is no longer accepted.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import platform
 import shutil
+import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
-import webbrowser
+from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent                                       # sound-navigation/
+ROBOT = ROOT / "robot"
 STAGES = ("SEEK", "ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2", "ARRIVE", "RESCUE")
 ALIASES = {"approach": "ZONE1", "zone1": "ZONE1", "second-call": "REFIX", "refix": "REFIX", "gauntlet": "ZONE2",
            "zone2": "ZONE2", "cover": "ARRIVE", "arrive": "ARRIVE", "rescue": "RESCUE", "comfort": "RESCUE", "seek": "SEEK",
            "orient": "ORIENT", "confirm": "CONFIRM"}
+COMMANDS = ("start", "start!", "pause", "resume", "end", "abort", "found", "phrase", "motion_on", "motion_off",
+            "throws_on", "throws_off")
 TTY = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
 COLOURS = {"cmd": "1;34", "event": "0", "say": "1;34", "state": "1", "shell": "2", "out": "0", "err": "1;31",
            "info": "2", "robot": "34", "sound": "35", "terrain": "33", "ball": "32", "stop": "1;31", "go": "1;32",
            "dim": "2", "bold": "1"}
+FRESH_S = 1.5                                            # telemetry older than this: navigation has gone quiet
 
 
 def paint(text: str, kind: str) -> str:
     return "\033[%sm%s\033[0m" % (COLOURS.get(kind, "0"), text) if TTY else text
 
 
-class Client:
-    def __init__(self, url: str):
-        self.url = url.rstrip("/")
-
-    def get(self, path: str):
-        with urllib.request.urlopen(self.url + path, timeout=5) as r:
-            return json.loads(r.read())
-
-    def post(self, path: str, body: dict) -> tuple[bool, str]:
-        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json", "X-Pupper-Client": "cli"})
+def valid_command(text: str) -> bool:
+    """Only these reach robot/nav_node.py (the same list Mission Control allowed)."""
+    if text in COMMANDS:
+        return True
+    if text.startswith("goto:"):
+        return text[5:] in STAGES
+    if text.startswith("bearing:"):
         try:
-            with urllib.request.urlopen(req, timeout=15) as r:
-                out = json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            try:
-                out = json.loads(e.read())
-            except ValueError:
-                out = {"ok": False, "message": "HTTP %d" % e.code}
-        return bool(out.get("ok")), str(out.get("message", ""))
+            return -180.0 <= float(text[8:]) <= 180.0
+        except ValueError:
+            return False
+    return False
+
+
+def cli_form(text: str) -> str:
+    """A /nav/command string as it is typed here: `goto:ZONE2` -> `pupper goto ZONE2`."""
+    named = {"start!": "start --anyway", "motion_on": "motion on", "motion_off": "motion off",
+             "throws_on": "dodge arm", "throws_off": "dodge disarm"}
+    if text in named:
+        return "pupper " + named[text]
+    if text.startswith(("goto:", "bearing:")):
+        verb, _, arg = text.partition(":")
+        return "pupper %s %s" % (verb, arg)
+    return "pupper " + text
 
 
 # ------------------------------------------------------------------ what is shown
@@ -105,7 +116,8 @@ def status_lines(s: dict) -> list[str]:
     last = nav["bearings"][-1] if nav.get("bearings") else None
     target = nav.get("target_deg")
     out.append("  %s %s  %s" % (paint("sound  ", "sound"), "LISTENING" if nav["listening"] else "not listening",
-                                ("last %s deg %s" % (fmt(abs(last["deg"]), 0), "left" if last["deg"] >= 0 else "right")
+                                ("last %s deg %s%s" % (fmt(abs(last["deg"]), 0), "left" if last["deg"] >= 0 else "right",
+                                                     "" if last.get("used", True) else " (not used: moving or unsure)")
                                  if last else "no bearing yet") + (" · fix %s deg from %d" % (fmt(fix["deg"], 0), fix["count"])
                                                                  if fix else "") +
                                 (" · going %s deg %s (step %d)" % (fmt(abs(target), 0), "left" if target >= 0 else "right",
@@ -146,7 +158,7 @@ def console_line(line: dict) -> str:
     return "%s %s %s" % (paint(clock, "dim"), paint("%-9s" % tag[:9], "dim"), paint(text, kind))
 
 
-# ------------------------------------------------------------------ the commands
+# ------------------------------------------------------------------ the commands (words -> /nav/command)
 def to_command(args: list[str]) -> str | None:
     """`goto gauntlet` -> `goto:ZONE2`. None if it is not one of the mission's commands."""
     if not args:
@@ -174,52 +186,296 @@ def to_command(args: list[str]) -> str | None:
             return None
     if verb in ("stand", "relax") and not rest:
         return "robot:" + verb
-    if verb == "nudge":
-        return "nudge:" + (rest[0] if rest else "0.3,0")
     return None
 
 
-def follow(client: Client, live: bool) -> int:
-    """`watch` (live) or `log`: print the console as it grows; with `watch`, redraw the status above it."""
-    last, shown_lines = 0, []
-    try:
-        first = client.get("/api/console?since=0")
-        last = max(0, first["last"] - (12 if live else 30))
+# ------------------------------------------------------------------ ROS
+class Link:
+    """/nav/telemetry in, /nav/command out. With hear_commands, also /nav/command in (what other terminals send):
+    only for watch and log, which send nothing, so a send never mistakes its own subscription for navigation's."""
+
+    def __init__(self, hear_commands: bool = False):
+        import rclpy
+        from rclpy.node import Node
+        from std_msgs.msg import String
+
+        self.rclpy, self.String = rclpy, String
+        rclpy.init()
+        self.node = Node("pupper_cli_%d" % os.getpid())
+        self.pub = self.node.create_publisher(String, "/nav/command", 10)
+        self.snap, self.t_snap = None, 0.0
+        self.heard: list = []                                   # (wall time, command) from /nav/command
+        self.node.create_subscription(String, "/nav/telemetry", self._on_telemetry, 5)
+        if hear_commands:
+            self.node.create_subscription(String, "/nav/command", self._on_command, 20)
+
+    def _on_telemetry(self, msg) -> None:
+        try:
+            snap = json.loads(msg.data)
+        except ValueError:
+            return
+        self.snap, self.t_snap = snap, time.monotonic()
+
+    def _on_command(self, msg) -> None:
+        self.heard.append((time.time(), str(msg.data)))
+
+    def spin(self, seconds: float) -> None:
+        end = time.monotonic() + seconds
         while True:
-            got = client.get("/api/console?since=%d" % last)
-            last = got["last"]
+            left = end - time.monotonic()
+            if left <= 0:
+                return
+            self.rclpy.spin_once(self.node, timeout_sec=min(0.1, left))
+
+    def state(self, wait: float = 3.0, newer_than: float | None = None) -> dict | None:
+        """The latest snapshot (with "server": its age), waiting up to `wait` s for a fresh one. None: none came."""
+        end = time.monotonic() + wait
+        while True:
+            fresh = self.snap is not None and time.monotonic() - self.t_snap < FRESH_S and (
+                newer_than is None or self.t_snap > newer_than)
+            if fresh or time.monotonic() >= end:
+                break
+            self.spin(0.1)
+        if self.snap is None:
+            return None
+        age = time.monotonic() - self.t_snap
+        return dict(self.snap, server={"mode": "robot", "connected": age < FRESH_S, "age": round(age, 1)})
+
+    def navigation_listens(self) -> bool:
+        """Is something other than a tools/pupper (a `watch` or `log` also listens on /nav/command) subscribed?"""
+        info = getattr(self.node, "get_subscriptions_info_by_topic", None)
+        if info is None:
+            return self.pub.get_subscription_count() > 0
+        try:
+            return any(not str(getattr(i, "node_name", "")).startswith("pupper_cli") for i in info("/nav/command"))
+        except Exception:                                       # noqa: BLE001  graph not ready: count instead
+            return self.pub.get_subscription_count() > 0
+
+    def send(self, text: str, wait: float = 3.0) -> tuple[bool, str]:
+        """Publish one command once robot/nav_node.py is subscribed (DDS discovery takes a moment)."""
+        end = time.monotonic() + wait
+        while not self.navigation_listens() and time.monotonic() < end:
+            self.spin(0.1)
+        if not self.navigation_listens():
+            return False, ("nobody listens on /nav/command within %g s: navigation (robot/nav_node.py) is not "
+                           "running. Start it: bash start.sh (log: /tmp/sar-demo/robot.log)" % wait)
+        self.pub.publish(self.String(data=text))
+        self.spin(0.3)                                          # let it go out before this process ends
+        return True, "sent"
+
+    def close(self) -> None:
+        try:
+            self.node.destroy_node()
+            self.rclpy.shutdown()
+        except Exception:                                       # noqa: BLE001  leaving anyway
+            pass
+
+
+def ros_ready_or_reexec(argv: list) -> None:
+    """Make sure this process can see the robot stack's topics; if not, run again inside robot/env.sh (once)."""
+    if platform.system() == "Darwin":
+        print("tools/pupper runs ON THE PUPPER (it talks to ROS there). From the laptop:\n"
+              "  ssh -i ~/.ssh/id_ed25519_pupper -o IdentitiesOnly=yes pi@$PUPPER\n"
+              "  cd ~/sar-pupper/sound-navigation && python3 tools/pupper %s" % " ".join(argv))
+        raise SystemExit(2)
+    try:
+        import rclpy  # noqa: F401
+        ok = os.environ.get("ROS_LOCALHOST_ONLY") == "1"        # without it the stack's topics are not seen
+    except ImportError:
+        ok = False
+    if ok:
+        return
+    env = ROBOT / "env.sh"
+    if os.environ.get("PUPPER_ROS_ENV") == "1" or not env.is_file():
+        print("ROS is not usable here even after %s (rclpy, ROS_LOCALHOST_ONLY=1). Is this the Pupper?" % env)
+        raise SystemExit(2)
+    script = ('source "$1" >/dev/null 2>&1 || { echo "could not source $1"; exit 2; }; '
+              'export PUPPER_ROS_ENV=1; shift; exec python3 "$@"')
+    os.execvp("bash", ["bash", "-c", script, "pupper", str(env), str(Path(__file__).resolve())] + list(argv))
+
+
+# ------------------------------------------------------------------ the log (built here from the snapshots)
+class Log:
+    """Commands (from any terminal), the mission's events, Pupper's lines and stage changes, in order."""
+
+    def __init__(self, backlog: int = 12):
+        self.lines: list = []
+        self.n = 0                                              # lines ever added (the list keeps the last 400)
+        self.seen = None
+        self.state = None
+        self.backlog = backlog
+
+    def add(self, kind: str, text: str, src: str, t: float | None = None) -> None:
+        self.n += 1
+        self.lines.append({"n": self.n, "t": t or time.time(), "kind": kind, "src": src, "text": str(text)})
+        del self.lines[:-400]
+
+    def update(self, snap: dict | None, heard: list) -> int:
+        """Take in what is new; returns how many lines were added."""
+        before = len(self.lines)
+        for t, text in heard:
+            self.add("cmd", cli_form(text), "command", t)
+        heard.clear()
+        if not snap:
+            return len(self.lines) - before
+        events = snap.get("events") or []
+        keys = [(e.get("t"), e.get("event"), e.get("run_s")) for e in events]
+        if self.seen is None:
+            new, src = events[-self.backlog:] if self.backlog else [], "earlier"   # what happened before this started
+        elif self.seen in keys:
+            new, src = events[keys.index(self.seen) + 1:], "mission"
+        else:
+            new, src = events, "mission"                                       # a new run: all of it is new
+        if keys:
+            self.seen = keys[-1]
+        for e in new:
+            details = ", ".join("%s %s" % kv for kv in (e.get("details") or {}).items())
+            self.add("event", e.get("event", "").replace("_", " ") + (": " + details if details else ""), src)
+            if e.get("line"):
+                self.add("say", e["line"], "pupper" if src == "mission" else src)
+        nav = snap.get("nav") or {}
+        st = nav.get("state")
+        if st and st != self.state:
+            if self.state is not None:
+                why = nav.get("reason") or ""
+                self.add("state", "%s -> %s%s" % (self.state, st, (": " + why) if why else ""), "mission")
+            self.state = st
+        return len(self.lines) - before
+
+
+NOTHING_YET = ("No word from navigation (/nav/telemetry) yet. Is start.sh running? Log: /tmp/sar-demo/robot.log")
+
+
+def follow(link: Link, live: bool, rounds: int | None = None) -> int:
+    """`watch` (live: the status block redrawn above the log) or `log` (the lines only, as they come)."""
+    log = Log(backlog=12 if live else 30)
+    n, printed = 0, 0
+    try:
+        while rounds is None or n < rounds:
+            n += 1
+            snap = link.state(wait=0.5)
+            log.update(snap, link.heard)
             if live:
-                shown_lines = (shown_lines + [console_line(x) for x in got["lines"]])[-400:]
-                snap = client.get("/api/state")
+                if snap is None:
+                    top = [paint("Pupper: NO DATA", "stop") + "  " + NOTHING_YET]
+                elif not snap["server"]["connected"]:
+                    top = [paint("Pupper: NAVIGATION SILENT FOR %s s" % snap["server"]["age"], "stop") +
+                           "  (robot/nav_node.py stopped? tail /tmp/sar-demo/robot.log)"] + status_lines(snap)[1:]
+                else:
+                    top = status_lines(snap)
                 cols, rows = shutil.get_terminal_size((100, 30))
-                top = [ln[:cols + 40] for ln in status_lines(snap)]
+                top = [ln[:cols + 40] for ln in top]
                 room = max(3, rows - len(top) - 3)
+                shown = [console_line(x) for x in log.lines[-room:]]
                 sys.stdout.write("\033[H\033[2J" + "\n".join(top) + "\n" + paint("-" * min(cols, 100), "dim") + "\n" +
-                                 "\n".join(shown_lines[-room:]) + "\n" +
-                                 paint("Ctrl+C to leave. Commands from another terminal: tools/pupper pause | resume | end ...", "dim"))
+                                 "\n".join(shown) + "\n" +
+                                 paint("Ctrl+C to leave. Another terminal: python3 tools/pupper pause | resume | found | end"
+                                       "   STOP: bash robot/relax.sh --now", "dim"))
                 sys.stdout.flush()
-                time.sleep(0.5)
             else:
-                for x in got["lines"]:
-                    print(console_line(x), flush=True)
-                time.sleep(0.4)
+                for x in log.lines:
+                    if x["n"] > printed:
+                        print(console_line(x), flush=True)
+                printed = log.n
+                if snap is None and n == 1:
+                    print(NOTHING_YET, flush=True)
+            link.spin(0.4)
     except KeyboardInterrupt:
         print()
+    return 0
+
+
+# ------------------------------------------------------------------ the scripts in robot/
+def run_script(name: str, *args: str) -> int:
+    """Run robot/<name> here, its output straight to this terminal; its exit code."""
+    try:
+        return subprocess.call(["bash", str(ROBOT / name), *args], cwd=str(ROOT))
+    except KeyboardInterrupt:
+        return 130
+
+
+def arm_dodging(link: Link, ask) -> int:
+    """Every step dodging needs, in order, saying which one failed (Mission Control's Arm button did the same)."""
+    snap = link.state()
+    if snap is None:
+        print("Cannot arm dodging: " + NOTHING_YET)
+        return 1
+    nav, dodge, alive = snap.get("nav") or {}, snap.get("dodge") or {}, snap.get("alive") or {}
+    if not dodge.get("alive"):
+        print("Cannot arm dodging: the dodge node is not running. Start the demo with it: bash start.sh --dodge")
+        return 1
+    if nav.get("state") == "RESCUE":
+        print("Cannot arm dodging: comfort (the game may have the legs). End the run first: python3 tools/pupper end")
+        return 1
+    if dodge.get("can_dodge") is False:
+        print("Cannot arm dodging: dodge node says %s" % (dodge.get("cannot_reason") or "it cannot dodge"))
+        return 1
+    stand = not alive.get("walking")
+    motion = not nav.get("motion")
+    steps = [s for s, need in (("stand Pupper up (robot/stand_up.sh)", stand), ("allow motion", motion)) if need]
+    if not ask("Arm dodging? %sPupper may jump sideways at any moment. Floor clear around it; STOP typed and "
+               "ready (bash robot/relax.sh --now)." % (("First: " + " and ".join(steps) + ". ") if steps else "")):
+        print("Nothing changed.")
+        return 1
+    if stand:
+        print("[1/3] standing Pupper up")
+        if run_script("stand_up.sh") != 0:
+            print("Dodging NOT armed: Pupper did not stand up (see above).")
+            return 1
+    else:
+        print("[1/3] Pupper is standing (walking controller on)")
+    if motion:
+        print("[2/3] allowing motion")
+        ok, msg = link.send("motion_on")
+        if not ok:
+            print("Dodging NOT armed: " + msg)
+            return 1
+        snap = link.state(wait=3.0, newer_than=time.monotonic())
+        if not (snap and (snap.get("nav") or {}).get("motion")):
+            print("Dodging NOT armed: navigation did not report motion allowed within 3 s.")
+            return 1
+    else:
+        print("[2/3] motion is allowed")
+    print("[3/3] arming")
+    ok, msg = link.send("throws_on")
+    if not ok:
+        print("Dodging NOT armed: " + msg)
+        return 1
+    end = time.monotonic() + 6.0
+    while time.monotonic() < end:
+        snap = link.state(wait=0.5) or {}
+        if (snap.get("dodge") or {}).get("armed"):
+            print("OK: dodging ARMED (the dodge node says so). Disarm: python3 tools/pupper dodge disarm")
+            return 0
+        link.spin(0.3)
+    why = (snap.get("nav") or {}).get("arm_blocked") or ""
+    if why:
+        print("REQUESTED: dodging is on, but navigation holds the arm for now: %s. It arms by itself when that "
+              "changes (watch the dodge line in `tools/pupper watch`)." % why)
         return 0
+    print("FAILED: asked to arm, but the dodge node does not say ARMED after 6 s. "
+          "bash ~/sar-pupper/projectile-dodging/robot/watch.sh (camera rates) and /tmp/sar-demo/robot.log")
+    return 1
 
 
-def main(argv=None) -> int:
+# ------------------------------------------------------------------ main
+def main(argv=None, link: Link | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(prog="pupper", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--url", default=os.environ.get("PUPPER_URL", "http://localhost:8078"),
-                    help="Mission Control's address (default $PUPPER_URL or http://localhost:8078)")
-    ap.add_argument("--yes", action="store_true", help="do not ask before motion on, stand, or an action that asks")
+    ap.add_argument("--yes", action="store_true", help="do not ask before motion on, stand, or dodge arm")
+    ap.add_argument("--url", help=argparse.SUPPRESS)
     ap.add_argument("words", nargs="*", help="status | watch | log | start | pause | ... (see above)")
     a, extra = ap.parse_known_args(argv)        # so "start --anyway" and "-f" reach the command
     unknown = [w for w in extra if w not in ("--anyway", "-f")]
     if unknown:
         ap.error("unrecognized arguments: " + " ".join(unknown))
     a.words += [w for w in extra if w not in unknown]
-    client = Client(a.url)
+    if a.url:
+        print("--url is gone: Mission Control's web server is archived (archive/mission-control/). tools/pupper now\n"
+              "runs on the Pupper and talks to ROS: ssh in, cd ~/sar-pupper/sound-navigation, python3 tools/pupper ...")
+        return 2
+    if link is None and platform.system() == "Darwin":         # before anything runs: robot/*.sh on a Mac too
+        ros_ready_or_reexec(argv)
     words = a.words or ["status"]
     verb = words[0].lower()
 
@@ -231,89 +487,75 @@ def main(argv=None) -> int:
             return False
         return input(question + " [y/N] ").strip().lower() in ("y", "yes")
 
+    if verb in ("open", "actions", "run", "sim"):
+        print("`%s` was Mission Control's, which is archived (archive/mission-control/). See stripped-run.md." % verb)
+        return 1
+    view = verb in ("status", "watch", "log", "console")
+    cmd = None if view else to_command(words)
+    if not view and cmd is None:
+        print("Not a command: %s  (python3 tools/pupper --help)" % " ".join(words))
+        return 1
+    # the scripts: no ROS needed in this process
+    if cmd in ("robot:stand", "robot:relax"):
+        if cmd == "robot:stand" and not ask("Stand Pupper up? Floor clear, STOP typed and ready (bash robot/relax.sh --now)."):
+            return 1
+        return run_script("stand_up.sh" if cmd == "robot:stand" else "relax.sh")
+    if cmd == "game:stop":
+        return run_script("stop_game.sh")
+    if cmd not in (None, "game:start", "throws_on") and not valid_command(cmd):
+        print("Not a command: %s  (python3 tools/pupper --help)" % " ".join(words))
+        return 1
+    if link is None:
+        ros_ready_or_reexec(argv)
+        link = Link(hear_commands=verb in ("watch", "log", "console"))
     try:
         if verb == "status":
-            print("\n".join(status_lines(client.get("/api/state"))))
-            return 0
+            snap = link.state()
+            print("\n".join(status_lines(snap)) if snap else NOTHING_YET)
+            return 0 if snap else 1
         if verb in ("watch", "log", "console"):
-            return follow(client, live=verb == "watch")
-        if verb == "open":
-            webbrowser.open(a.url)
-            return 0
-        if verb == "actions":
-            got = client.get("/api/actions")
-            for x in got["actions"]:
-                print("  %-10s %-24s %s" % (x["id"], x["label"], paint(x["shell"], "dim")))
-            if got.get("running"):
-                print("running now:", got["running"])
-            return 0
-        if verb == "run" and len(words) == 2:
-            name = words[1]
-            listed = {x["id"]: x for x in client.get("/api/actions")["actions"]}
-            if name == "stop":
-                ok, msg = client.post("/api/action", {"stop": True})
-                print(msg)
-                return 0 if ok else 1
-            if name not in listed:
-                print("No action %r here. These are: %s" % (name, ", ".join(listed)))
+            return follow(link, live=verb == "watch")
+        if cmd == "throws_on":                              # dodge arm, throws on, projectiles on: every step
+            return arm_dodging(link, ask)
+        if cmd == "game:start":
+            nav = ((link.state() or {}).get("nav") or {}).get("state")
+            if nav != "RESCUE":
+                print("Subway surfers starts only in comfort (now %s): the search must be over "
+                      "(python3 tools/pupper found)." % (nav or "unknown"))
                 return 1
-            if listed[name].get("confirm") and not ask(listed[name]["confirm"]):
-                return 1
-            since = client.get("/api/console?since=0")["last"]
-            ok, msg = client.post("/api/action", {"id": name})
-            if not ok:
-                print(msg)
-                return 1
-            while True:                                     # print its output until it says it is done
-                got = client.get("/api/console?since=%d" % since)
-                since = got["last"]
-                for x in got["lines"]:
-                    if x.get("src") == name:
-                        print(console_line(x), flush=True)
-                if client.get("/api/actions").get("running") != name:
-                    got = client.get("/api/console?since=%d" % since)
-                    for x in got["lines"]:
-                        if x.get("src") == name:
-                            print(console_line(x))
-                    return 0
-                time.sleep(0.3)
-        if verb == "sim" and len(words) >= 2:
-            sub = words[1].lower()
-            if sub == "reset":
-                body = {"action": "reset"}
-            elif sub == "speed" and len(words) == 3:
-                body = {"speed": float(words[2])}
-            elif sub == "moe" and len(words) == 3:
-                body = {"options": {"moe_deg": float(words[2])}}
-            elif sub in ("throws", "second_call", "operator") and len(words) == 3:
-                body = {"options": {sub: words[2]}}
-            else:
-                print("sim reset | sim speed <0-20> | sim moe <deg> | sim throws on|off | sim operator on|off")
-                return 1
-            ok, msg = client.post("/api/sim", body)
-            print(msg)
-            return 0 if ok else 1
-        cmd = to_command(words)
-        if cmd is None:
-            print("Not a command: %s  (tools/pupper --help)" % " ".join(words))
+            return run_script("start_game.sh")
+        snap = link.state()
+        nav = (snap or {}).get("nav") or {}
+        if cmd == "motion_on" and not ask("Allow motion? Pupper will walk when a run starts. "
+                                          "Keep the stop typed and ready: bash robot/relax.sh --now (no gamepad)."):
             return 1
-        snap = client.get("/api/state")
-        robot = (snap.get("server") or {}).get("mode") == "robot"
-        if robot and cmd == "motion_on" and not ask("Allow motion? Pupper will walk when a run starts. "
-                                                    "Keep the stop typed and ready: bash robot/relax.sh --now (no gamepad)."):
+        if cmd.startswith("bearing:") and snap and nav.get("state") not in ("SEEK", "ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2"):
+            print("Pupper is not looking for a direction now (%s): a bearing counts from SEEK to ZONE2." % nav.get("state"))
             return 1
-        if robot and cmd == "robot:stand" and not ask("Stand Pupper up? Floor clear, operator at the e-stop."):
-            return 1
-        if robot and cmd in ("start", "start!") and not (snap.get("nav") or {}).get("motion"):
+        if cmd in ("start", "start!") and snap and not nav.get("motion"):
             print("Motion is off: this is a dry run. Pupper will listen and report but not walk.")
-        ok, msg = client.post("/api/command", {"command": cmd})
-        print("sent" if ok else "refused: " + msg)
-        return 0 if ok else 1
-    except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
-        print("Mission Control does not answer at %s (%s).\n"
-              "Start it: python3 tools/mission_control.py --sim   (laptop)   or robot/start_demo.sh (Pupper),\n"
-              "or point at it: tools/pupper --url http://pupper.local:8078 ..." % (a.url, getattr(exc, "reason", exc)))
-        return 2
+        t_sent = time.monotonic()
+        ok, msg = link.send(cmd, wait=3.0 if snap else 1.0)      # no telemetry for 3 s already: do not wait long
+        if not ok:
+            print("NOT SENT: " + msg)
+            return 1
+        after = link.state(wait=1.5, newer_than=t_sent + 0.25)
+        if after is None:
+            print("SENT, BUT NO ANSWER: navigation published nothing for 1.5 s after it. Check T4 (NO DATA or "
+                  "NAVIGATION SILENT) and tail -40 /tmp/sar-demo/robot.log")
+            return 1
+        log = Log(backlog=0)
+        log.update(snap, [])
+        log.update(after, [])
+        n = after.get("nav") or {}
+        cue = (n.get("cue") or {}).get("text") or ""
+        print("sent. Pupper: %s%s%s" % (n.get("state", "?"), "  motion ALLOWED" if n.get("motion") else "  motion off",
+                                        ("  · " + cue) if cue else ""))
+        for x in log.lines:
+            print("  " + console_line(x))
+        return 0
+    finally:
+        link.close()
 
 
 if __name__ == "__main__":

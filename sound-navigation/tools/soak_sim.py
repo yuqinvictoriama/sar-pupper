@@ -35,8 +35,8 @@ and watches for:
                        Pupper has set off; terrain steering (anything but report | off)
     walked_through     the body centre inside an obstacle (the sim does not block)
     touched_cover      the body's box touching the cover (Pupper must never walk into the cardboard)
-    goto_mid_run       a goto:<stage> (Mission Control's stage buttons) accepted while PAUSED, HOLD or RESCUE
-    bad_json           a Mission Control snapshot that is not strict JSON (NaN or infinity)
+    goto_mid_run       a goto:<stage> (tools/pupper goto) accepted while PAUSED, HOLD or RESCUE
+    bad_json           a /nav/telemetry snapshot (tools/pupper) that is not strict JSON (NaN or infinity)
 
 Each failure is minimised: faults are removed one at a time while the same failure class still
 happens, so the report gives a seed and the smallest set of faults that still shows it. All of it is
@@ -226,7 +226,7 @@ class SoakSim(CourseSim):
             finally:
                 self._jumping = False
             if m.state != before and before not in (S.IDLE, S.DONE):
-                # Mission Control's stage buttons: accepted from PAUSED, HOLD and RESCUE as well
+                # the stage commands (tools/pupper goto): accepted from PAUSED, HOLD and RESCUE as well
                 self.problem("goto_mid_run", f"goto:{state} accepted in {before} (reck.s was reset)")
 
         m._jump = recorded_jump

@@ -3,7 +3,7 @@
     ros2 launch robot/demo.launch.py                      everything, nothing may move the robot
     ros2 launch robot/demo.launch.py motion:=true         navigation may walk (someone at the e-stop!)
 
-robot/start_demo.sh runs this for you and then starts Pupper's voice and Mission Control.
+robot/start_demo.sh runs this for you and then starts Pupper's voice.
 
 What it starts
   projectile-dodging/robot/sar_dodge.launch.py   the course stack, gemini_walk, the velocity mux and the dodge node
@@ -18,12 +18,12 @@ What it starts
                                                  localize_angle.py, unchanged) on /sound/bearing and /sound/status
 
 Arguments
-  motion:=false     true lets navigation publish velocity. Mission Control can switch it too
+  motion:=false     true lets navigation publish velocity. tools/pupper motion on|off switches it too
   keyword:=false    true: start the phrase detector (off by default; the operator's command ends the search)
   terrain:=true     false: no terrain agility (open floor tests)
   dodge:=true       false: no dodge node (frees the USB cameras)
   sound:=dji        dji: robot/sound_node.py runs the partner's script (config/demo.yaml, section dji).
-                    none: nothing (send bearings with tools/fake_sound.py or Mission Control's compass).
+                    none: nothing (send bearings with tools/fake_sound.py or tools/pupper bearing 30).
                     Anything else is run as a shell command instead.
   gemini_dir:=~/gemini_pupper
   demo_config:=...  another sound-navigation demo.yaml
@@ -63,7 +63,7 @@ def sound_module(context):
     cmd = LaunchConfiguration("sound").perform(context).strip()
     if cmd.lower() in ("", "none", "off", "false"):
         return [LogInfo(msg="[demo] sound:=none : the sound module is not started here. Start it yourself, or send "
-                            "bearings by hand with tools/fake_sound.py or Mission Control's compass.")]
+                            "bearings by hand with tools/fake_sound.py or tools/pupper bearing 30.")]
     if cmd.lower() == "dji":
         args = ["--ros-args", "-p", "config:=" + LaunchConfiguration("demo_config").perform(context)]
         return [ExecuteProcess(cmd=["python3", "-u", str(HERE / "sound_node.py"), *args], cwd=str(ROOT),

@@ -1,6 +1,6 @@
 # Sound navigation on the Pupper: deploy, start, stand up, search, stop
 
-Sound navigation is the search: Pupper hears a cry for help through the DJI microphones on its back, turns to it, walks towards it, listens again on the way, and stops when the operator says the survivor is found. This page is how to put it on the Pupper and run it from a terminal. How the mission works, Mission Control and the full demo script are in [`README.md`](README.md) and [`../DEMO_DAY.md`](../DEMO_DAY.md).
+Sound navigation is the search: Pupper hears a cry for help through the DJI microphones on its back, turns to it, walks towards it, listens again on the way, and stops when the operator says the survivor is found. This page is how to put it on the Pupper and run it from a terminal. How the mission works and the full demo script are in [`README.md`](README.md) and [`../DEMO_DAY.md`](../DEMO_DAY.md); the take, terminal by terminal, is [`../stripped-run.md`](../stripped-run.md). Mission Control (the page on port 8078) was archived on 1 Dec: [`archive/mission-control/`](archive/mission-control/README.md).
 
 All commands run **on the Pupper**, from `~/sar-pupper/sound-navigation`, unless a line says **on the laptop**. Log in with:
 
@@ -13,8 +13,8 @@ The address changes with the network (10.16.140.135 on 29 November). On the Pupp
 **Safety, throughout.** There is **no gamepad** (all four USB sockets are taken), so there is no joystick e-stop. Instead:
 
 - Keep a terminal on the Pupper open with `bash robot/relax.sh --now` typed and ready. It switches every leg controller off at once and Pupper settles onto the floor. `bash stop.sh` stops everything.
-- **Motion is off when the stack starts.** Navigation publishes no velocity until `tools/pupper motion on` (or Mission Control's **Allow motion**).
-- Pupper only stands up when you run `robot/stand_up.sh` (or `start.sh --stand`, or Mission Control's **Stand up**). Floor clear, someone beside it, 1.5 m clear around it.
+- **Motion is off when the stack starts.** Navigation publishes no velocity until `python3 tools/pupper motion on`.
+- Pupper only stands up when you run `robot/stand_up.sh` (or `start.sh --stand`, `python3 tools/pupper stand`, or `python3 tools/pupper dodge arm`, which stands it up if needed). Floor clear, someone beside it, 1.5 m clear around it.
 
 ## What starts
 
@@ -25,7 +25,6 @@ The address changes with the network (10.16.140.135 on 29 November). On the Pupp
 | Robot stack: motors, IMU, camera, the velocity mux; **the walking controller `gemini_walk` loaded but not active** (Pupper lies still) | on | |
 | Sound module: `robot/sound_node.py` running the partner's `sound-localization/localize_angle.py` (unchanged) on the DJI receiver; publishes `/sound/bearing` and `/sound/status` | on | `--no-sound` |
 | Navigation: `robot/nav_node.py`, the mission | on, **motion off** | `--motion` (may walk as soon as a search starts) |
-| Mission Control on port 8078 (`tools/pupper` talks to it) | on | `--no-mission-control` |
 | Pupper's scripted voice: the robot server on port 8000, the mission feed, the event bridge; call-outs from clips or espeak-ng | on | `--no-voice` (silent) |
 | Gemini Live on Pupper's screen (the kiosk) | **off** | `--gemini` |
 | Terrain agility: Pupper **stops** for anything tall in front, the cardboard included. Without it nothing stops Pupper at the cardboard | **on** | `--no-terrain` (tests only) |
@@ -34,7 +33,7 @@ The address changes with the network (10.16.140.135 on 29 November). On the Pupp
 | Stand up at the end | off | `--stand` |
 | Subway-surfers player offered in comfort | on | `--no-game` |
 
-`bash start.sh --help` lists them. Logs are in `/tmp/sar-demo/` (`robot.log` is the stack, `mission_control.log`).
+`bash start.sh --help` lists them. Logs are in `/tmp/sar-demo/` (`robot.log` is the stack). Mission Control is archived and no longer started: `--mission-control` and `--no-mission-control` are accepted and ignored.
 
 ## Before you start
 
@@ -123,7 +122,7 @@ bash robot/relax.sh --now         # the same, straight away (skips the robot ser
 bash robot/legs.sh status         # one line: is the walking controller loaded, is it active
 ```
 
-They do what Mission Control's **Stand up** and **Relax** do, in the same order:
+`python3 tools/pupper stand` and `relax` run these same scripts. They work in this order:
 
 1. If the subway-surfers player holds the legs, it is asked to stop and let go (`POST /stop`, `POST /lie_down` on port 8770).
 2. If the lab's robot server answers on port 8000 (the voice is on): `POST /walking/activate` (or `/walking/deactivate`), exactly the button's request.
@@ -145,29 +144,30 @@ Clap once 1 m in front of Pupper, then once 1 m to its left. Each clap gives a m
 
 ## Running a search from the terminal
 
-`tools/pupper` is Mission Control in a terminal (Python 3 only, no ROS). It needs Mission Control running (it is, unless `--no-mission-control`).
+`tools/pupper` runs **on the Pupper** and talks to ROS directly: it reads `/nav/telemetry` and sends commands on `/nav/command`. It sources `robot/env.sh` by itself; on the laptop it only says how to log in and run it here. The take, terminal by terminal, is [`../stripped-run.md`](../stripped-run.md).
 
 ```bash
 cd ~/sar-pupper/sound-navigation
-tools/pupper --url http://localhost:8078 watch        # live view; leave it running in its own terminal
-tools/pupper --url http://localhost:8078 start           # start --anyway if a part is off on purpose
+python3 tools/pupper watch        # live view; leave it running in its own terminal
+python3 tools/pupper start        # start --anyway if a part is off on purpose
 ```
-
-From the laptop use `--url http://<pupper-address>:8078`, or `export PUPPER_URL=http://<pupper-address>:8078` once.
 
 | Command | Does |
 |---|---|
-| `tools/pupper` | One look: state, cue, Pupper's last line, sound, what is missing |
-| `tools/pupper watch` · `log` | Live view · the console only |
-| `tools/pupper motion on` · `motion off` | Allow navigation to walk (asks first; someone beside Pupper) · the dry run |
-| `tools/pupper start` · `start --anyway` | Start the search. Plain `start` refuses while a part listed in `safety.require` (IMU, walking controller, sound, terrain) is missing; `start --anyway` starts without the missing ones, but never without the IMU. The dodge node is optional |
-| `tools/pupper pause` · `resume` · `end` | Pause, carry on, end the run |
-| `tools/pupper found` | **The survivor is found:** the search ends and Pupper goes to comfort. `tools/pupper phrase` is the same command |
-| `tools/pupper bearing 30` | Stand in for the sound module: a cry 30° to the **left** (navigation's convention) |
-| `tools/pupper stand` · `relax` | Mission Control's buttons (through the robot server on port 8000) |
-| `tools/pupper --help` | Everything else |
+| `python3 tools/pupper` | One look: state, cue, Pupper's last line, sound, terrain, dodge, what is missing |
+| `python3 tools/pupper watch` · `log` | Live view · the log only |
+| `python3 tools/pupper motion on` · `motion off` | Allow navigation to walk (asks first; someone beside Pupper) · the dry run |
+| `python3 tools/pupper start` · `start --anyway` | Start the search. Plain `start` refuses while a part listed in `safety.require` (IMU, walking controller, sound, terrain) is missing; `start --anyway` starts without the missing ones, but never without the IMU. The dodge node is optional |
+| `python3 tools/pupper pause` · `resume` · `end` | Pause, carry on, end the run |
+| `python3 tools/pupper found` | **The survivor is found:** the search ends and Pupper goes to comfort. `phrase` is the same command |
+| `python3 tools/pupper bearing 30` | Stand in for the sound module: a cry 30° to the **left** (navigation's convention; the robot log's raw bearings are positive to the right) |
+| `python3 tools/pupper dodge arm` · `dodge disarm` | Dodging on: checks the dodge node runs, stands Pupper up and turns motion on if needed (asks first), arms, and checks it says ARMED within 6 s · dodging off |
+| `python3 tools/pupper goto <stage>` | Start the run from a stage (`approach`, `second-call`, `gauntlet`, `cover`, `comfort`) |
+| `python3 tools/pupper stand` · `relax` | `robot/stand_up.sh` · `robot/relax.sh` (`stand` asks first) |
+| `python3 tools/pupper game start` · `game stop` | Comfort only: subway surfers on the Pupper (`robot/start_game.sh`) |
+| `python3 tools/pupper --help` | Everything else; `--yes` skips the questions |
 
-A search, motion on: `bash robot/stand_up.sh`, `tools/pupper motion on`, `tools/pupper start`, the survivor calls "Help!", Pupper turns and walks; when it reaches them, `tools/pupper found`. Then `tools/pupper end`, `bash robot/relax.sh`.
+A search, motion on: `bash robot/stand_up.sh`, `python3 tools/pupper motion on`, `python3 tools/pupper start`, the survivor calls "Help!", Pupper turns and walks; when it reaches them, `python3 tools/pupper found`. Then `python3 tools/pupper end`, `bash robot/relax.sh`.
 
 ## Subway surfers from the laptop
 
@@ -187,7 +187,7 @@ It runs `robot/start_game.sh` on the Pupper over ssh (through the `path-navigati
 bash stop.sh
 ```
 
-It relaxes the legs first, then stops the subway-surfers player, navigation, Mission Control, the voice, the robot stack and any Gemini kiosk, and lists anything still running.
+It relaxes the legs first, then stops the subway-surfers player, navigation, an old Mission Control if one still runs, the voice, the robot stack and any Gemini kiosk, and lists anything still running.
 
 ## Troubleshooting
 
@@ -199,16 +199,16 @@ It relaxes the legs first, then stops the subway-surfers player, navigation, Mis
 | `stand up: REFUSED ... tilted` or `... moving` | Pupper is on its side, or someone is holding it. Put it on the floor, let go, run it again |
 | `stand_up.sh` says OK but Pupper does not get up, or one leg sits wrong | Battery or homing: `python3 ../projectile-dodging/robot/homing_report.py --log /tmp/sar-demo/robot.log`. Change the battery, or home again (`bash stop.sh`, `bash start.sh` with the legs held off the floor) |
 | Pupper lies limp although `legs.sh status` says ACTIVE | It fell and the controller latched its e-stop: `bash robot/stand_up.sh --again` |
-| Mission Control's **Stand up** says "the robot server did not answer" | The voice is off (`--no-voice`): use `bash robot/stand_up.sh`, which goes to the controller manager |
 | `start.sh` says NO DJI RECEIVER | Plug it in (Q mode), check `arecord -l`, then `bash stop.sh` and `bash start.sh` |
 | `/sound/status` has `"alive": false` | The partner's script is not running or found no four-channel device: its last line is in the status and in `robot.log` ("SOUND MODULE PROBLEM") |
 | Claps give no `/sound/bearing` | Too quiet for `dji.threshold` (0.01 RMS) in `config/demo.yaml`, or the room is loud enough that the script never re-arms: see `SOUND_INTEGRATION.md` point 4 |
-| `tools/pupper` says it cannot reach Mission Control | It was not started (`--no-mission-control`) or stopped: `tail /tmp/sar-demo/mission_control.log` |
-| `start` does nothing; the console says "preflight failed" | A required part is off on purpose: `tools/pupper start --anyway` |
+| `tools/pupper` says it runs on the Pupper | It was run on the laptop: ssh to the Pupper, `cd ~/sar-pupper/sound-navigation`, `python3 tools/pupper ...` |
+| `tools/pupper` says "--url is gone" | An old command from before 1 Dec: drop `--url ...` and run it on the Pupper |
+| `start` does nothing; `tools/pupper watch` says "preflight failed" | A required part is off on purpose: `tools/pupper start --anyway` |
 | Pupper talks like Gemini although `--gemini` was not given | Start-up prints `Gemini: N app(s) STILL CONNECTED`: a browser on port 8000 (a laptop tunnel). Close that tab |
 | `play_game.sh` says the robot stack is not running | Start it on the Pupper first (`bash start.sh`) |
 
 ## What has and has not been verified (30 November)
 
 - Written and checked on the laptop only: every script passes `bash -n`; `robot/legs.sh`'s logic was run against a stand-in controller manager and IMU (stand, relax, refusals, a missing controller); `play_game.sh` was run against a stand-in ssh; the rename steps were tried on a copy of a repository with the same layout. **None of it has run on the Pupper**: it could not be reached over the network that day.
-- `stand_up.sh`'s route through port 8000 is Mission Control's own request; the direct route uses the controller manager's `list_controllers` and `switch_controller` services, the same ones the lab's server uses.
+- `stand_up.sh`'s route through port 8000 is the request Mission Control's **Stand up** button sent (archived 1 Dec); the direct route uses the controller manager's `list_controllers` and `switch_controller` services, the same ones the lab's server uses.

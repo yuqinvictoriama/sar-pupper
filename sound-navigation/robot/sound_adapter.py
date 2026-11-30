@@ -9,7 +9,7 @@ the one thing navigation uses:
     bearing in radians from Pupper's nose, positive to its LEFT, and a confidence 0..1
 
 Check the sign with one clap before anything else (tools/fake_sound.py and
-Mission Control's compass both show which way a bearing points): if it is
+tools/pupper watch both show which way a bearing points): if it is
 wrong, Pupper turns confidently the wrong way.
 
     sound_type      what the topic carries
