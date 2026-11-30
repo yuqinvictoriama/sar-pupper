@@ -1,5 +1,7 @@
 # Sound navigation: the demo, start to finish
 
+For a shareable explanation of the microphone layout, GCC-PHAT math, confidence filters, and connection to the upstream terminal tools, open [Pupper sound localization system](docs/sound_localization.html) in a browser. The HTML is self contained and can be sent directly to teammates or printed to PDF.
+
 This is the module that runs the demo (the folder was `path-navigation/`; that name stays as a link). Pupper listens for a cry for help, turns to the first bearing it hears and steps towards it, stopping to listen and re-aim after each short step until the bearings agree, walks to the voice (stopping for anything tall in its way, never walking round it), asks the survivor to call again, stands still to dodge thrown balls, stops in front of the cardboard sheet the survivor hides behind, and waits; the operator says the survivor is found (`found`), and Pupper stops searching and comforts them. `plan.md` is the why. This file is how to run it, [`DEPLOY.md`](DEPLOY.md) is how to deploy, start, stand up and stop it from a terminal, and **"Demo instructions" below is the one place the team's set-up and script live.**
 
 **Status, 2026-12-01.** **Mission Control is archived:** the page and its server on port 8078 are in [`archive/mission-control/`](archive/mission-control/README.md), and `start.sh` no longer starts them. The demo runs from terminals, following [`../stripped-run.md`](../stripped-run.md). `tools/pupper` now runs on the Pupper and talks to ROS directly ("From a terminal: `tools/pupper`").
