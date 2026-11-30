@@ -119,6 +119,7 @@ relisten:
 gauntlet:
   arm_dodge: true
   team_signal: true               # dodging armed only between the team's "projectiles" and "projectiles over"
+  stand_for_throws: true          # and Pupper stands still to dodge until "projectiles over", then listens and walks on
   obstacle_stop_range: 0.6        # m: something tall this close in the lane, before the cover is expected
   obstacle_wait_s: 3.0            # stand this long; if it is still there, walk around it
   lane_half: 0.2

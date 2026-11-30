@@ -541,8 +541,34 @@ def test_it_stops_at_the_cover_and_waits_for_the_phrase():
     assert r.m.state == M.RESCUE
 
 
-def test_the_team_arms_and_disarms_dodging_wherever_pupper_is():
+def test_projectiles_on_it_stands_and_dodges_and_after_it_listens_and_walks_on():
+    """29 Nov, the team's choice: stand still for the throws, then pick up the voice again."""
     r = Rig()
+    r.to_zone2()
+    r.m.reck.set_s(2.5); r.tick(0.5)                            # (a listening stop is due at 3.0)
+    assert r.out.cmd[0] > 0                                     # walking to the voice
+    r.tick(0.2, commands=["throws_on"])
+    assert r.out.arm_dodge is True and r.out.cmd == M.ZERO      # stops where it is, dodging armed
+    assert "Pupper stands still" in r.m.status()["cue"]["text"]
+    r.mux, r.sent = "/dodge_cmd_vel", (0.0, 0.4, 0.0)           # a ball: the dodge has the legs
+    r.tick(0.5, dodge_events=[{"event": "dodge"}])
+    r.mux = "none"
+    r.tick(40.0)                                                # as long as the team throws: no HOLD for standing
+    assert r.m.state == M.ZONE2 and r.out.cmd == M.ZERO and r.m.dodges == 1
+    line0 = r.m.reck.line.heading
+    r.tick(0.2, commands=["throws_off"])
+    assert r.out.arm_dodge is False and "relisten" in r.events and r.out.cmd == M.ZERO   # listens first
+    r.tick(1.0)
+    r.cry(10.0, n=1)                                            # the voice, a little to the left now
+    assert "line_redrawn" in r.events
+    assert math.degrees(diff(r.m.reck.line.heading, line0)) > 5
+    r.tick(0.5)
+    assert r.out.cmd[0] > 0                                     # and walks on toward it
+
+
+def test_the_team_arms_and_disarms_dodging_wherever_pupper_is():
+    """With stand_for_throws off: it keeps walking to the voice while dodging (before 29 Nov evening)."""
+    r = Rig(cfg=apply(DemoConfig(), {"gauntlet": {"stand_for_throws": False}}))
     r.to_zone1()
     assert r.out.arm_dodge is False and r.out.terrain_mode == "report"
     r.tick(0.2, commands=["throws_on"])

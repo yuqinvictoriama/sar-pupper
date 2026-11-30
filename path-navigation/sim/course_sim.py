@@ -74,6 +74,7 @@ class SimOptions:
     # The sim stands in for the team: "projectiles" when Pupper passes the first markers, "projectiles over"
     # at the last (only with gauntlet.team_signal; the buttons and `pupper throws on|off` work as well).
     team_signals: bool = True
+    volley: int = 4                         # with gauntlet.stand_for_throws: balls thrown before "projectiles over"
     throw_gap_s: float = 3.0
     flight_s: float = 1.0
     aim_sigma: float = 0.12                 # m, how well the throwers hit where Pupper is
@@ -127,6 +128,7 @@ class CourseSim:
         self.next_throw = 0.0
         self.throw_side = 1
         self.team_said = ""                     # the team's stand-in: "", "on", "off"
+        self.throws_at_on = 0                   # balls thrown when the team said "on"
         self.throws = self.hits = self.dodged = 0
         # the survivor
         self.voice_until = -1e9             # Pupper is talking until then (the survivor waits)
@@ -303,10 +305,16 @@ class CourseSim:
         if self.cfg.gauntlet.team_signal:
             m = self.mission
             if opt.throws and opt.team_signals and m.state in (ZONE1, REFIX, ZONE2, ARRIVE):
+                standing = self.cfg.gauntlet.stand_for_throws
                 if self.team_said == "" and x >= c.throw_from:
                     self.team_said = "on"
+                    self.throws_at_on = self.throws
                     self.command("throws_on")
-                elif self.team_said == "on" and x > c.throw_to:
+                elif self.team_said == "on" and standing and self.throws - self.throws_at_on >= opt.volley \
+                        and not any(b["flying"] for b in self.balls):
+                    self.team_said = "off"              # Pupper stood for the volley: the team calls it over
+                    self.command("throws_off")
+                elif self.team_said == "on" and not standing and x > c.throw_to:
                     self.team_said = "off"
                     self.command("throws_off")
             in_window = m.throws and m.state in (ZONE1, REFIX, ZONE2, ARRIVE)

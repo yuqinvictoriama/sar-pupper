@@ -161,6 +161,10 @@ class Gauntlet:
     # (Mission Control, or `pupper throws on|off`), in whichever walking stage Pupper is in. False: armed for
     # all of zone 2, by distance, as before 2026-11-29.
     team_signal: bool = True
+    # True (29 Nov, the team's choice): from "projectiles" to "projectiles over" Pupper stands where it is and
+    # only dodges; after "projectiles over" it listens once (a relisten stop), turns toward the voice and walks
+    # on. False: it keeps walking to the voice while dodging. Only with team_signal.
+    stand_for_throws: bool = True
     obstacle_stop_range: float = 0.60   # m: something tall this close in the lane, before the cover is expected
     obstacle_wait_s: float = 3.0        # stand this long; if it is still there, walk around it
     lane_half: float = 0.20

@@ -222,6 +222,10 @@ class Mission:
             if on != self.throws and (self.state in ACTIVE or self.state in (PAUSED, HOLD) or not on):
                 self.throws = on
                 self._note("throws_on" if on else "throws_off", s=round(self.reck.s, 1))
+                if not on and self.cfg.gauntlet.stand_for_throws:
+                    # it stood (and dodged) through the throws: listen once, right away, and turn to the voice
+                    self.relisten_mark = self.reck.s - self.cfg.relisten.every_m
+                    self.progress_mark = None
         elif text.startswith("bearing:"):
             try:
                 self.operator_bearing = math.radians(float(text.split(":", 1)[1]))
@@ -331,7 +335,10 @@ class Mission:
 
         handler = {PREFLIGHT: self._preflight_state, SEEK: self._seek, ORIENT: self._orient, CONFIRM: self._confirm,
                    ZONE1: self._zone1, REFIX: self._refix, ZONE2: self._zone2, ARRIVE: self._arrive}.get(self.state)
-        cmd = handler(inp) if handler else None
+        if self._standing_for_throws():
+            cmd = self._stand_for_throws(inp)
+        else:
+            cmd = handler(inp) if handler else None
         if cmd is None and inp.t < self.brake_until and self.state != IDLE:
             cmd = ZERO                          # brake, then go silent
         if cmd is None and cfg.safety.hold_still and self.state in ACTIVE:
@@ -609,6 +616,24 @@ class Mission:
         if stop is not None:
             return stop
         return line_command(self.reck.d, self.reck.heading_error, cfg.walk.cruise, cfg.walk)
+
+    def _standing_for_throws(self) -> bool:
+        g = self.cfg.gauntlet
+        return bool(g.team_signal and g.stand_for_throws and self.throws and self.state in (ZONE1, ZONE2))
+
+    def _stand_for_throws(self, inp: Inputs):
+        """Projectiles on: stand where it is and let the dodge node have the legs when a ball comes.
+        Zeros rank below the dodge in the mux, so a dodge always gets through; afterwards Pupper stays
+        where the dodge left it. Nothing about the walk is decided until "projectiles over"."""
+        self._terrain_watch(inp)
+        for e in inp.dodge_events:
+            if e.get("event") == "dodge" and not e.get("dry_run"):
+                self.dodges += 1
+                self._note("dodged", n=self.dodges, s=round(self.reck.s, 1))
+        self.relisten_until = None
+        self.progress_mark = None                   # standing on purpose is not being stuck
+        self.blocked_since, self.blocked_avoiding = None, False
+        return ZERO
 
     def _relisten(self, inp: Inputs, may_start: bool):
         """A listening stop on the way. ZERO while standing to listen, else None (walk on)."""

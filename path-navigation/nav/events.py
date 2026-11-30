@@ -104,8 +104,9 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
         return c("Survivor", "Keep calling \"Help!\" every 5 seconds.", "go")
     walking = state in ("ZONE1", "REFIX", "ZONE2", "ARRIVE")
     if throws is not None and walking and throws:
-        return c("Throwers", "PROJECTILES. Underhand lobs from your marks, one at a time, 3 seconds apart. "
-                             "Operator: press Projectiles over when you stop. Survivor: keep calling \"Help!\" every 5 s.", "go")
+        return c("Throwers", "PROJECTILES. Pupper stands still and dodges. Underhand lobs from your marks, one at a time, "
+                             "3 seconds apart. Operator: press Projectiles over when you stop; Pupper then listens and "
+                             "walks on. Survivor: keep calling \"Help!\" every 5 s.", "go")
     if throws is not None and state in ("ZONE1", "ZONE2"):
         return c("Survivor", "Keep calling \"Help!\" every 5 seconds. Throwers: wait for the operator's Projectiles signal. "
                              "Say \"You found me, Pupper!\" when Pupper reaches you.", "go")

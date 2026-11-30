@@ -28,9 +28,9 @@ So **give the bring-up in section 5 an hour before the first take**, and expect 
 | 1 | Pupper stands on the start mark, listening | Operator presses **Start** in Mission Control |
 | 2 | The survivor, behind the cardboard, calls **"Help!" every 5 seconds**. Pupper hears it and works out the direction | Max's sound script; two bearings that agree make a fix, or one good bearing after 12 s. A rough fix is fine: Pupper corrects it on the way |
 | 3 | Pupper turns to the voice, checks once more nose-on, says "I hear you", and walks towards it | Navigation |
-| 4 | The team signals that projectiles are coming | Operator presses **Projectiles** in Mission Control |
-| 5 | Pupper keeps walking along the direction it already has, and dodges each ball | Navigation walks the remembered line; the dodge node takes the legs for each dodge, then hands them back. It does not triangulate again while dodging |
-| 6 | The team signals the end of the projectiles; Pupper carries on to the survivor | Operator presses **Projectiles over** |
+| 4 | Pupper reaches the 3 m strips; the team signals that projectiles are coming | Operator presses **Projectiles** in Mission Control as Pupper reaches the 3 m strips |
+| 5 | Pupper **stops where it is** and only dodges, for as long as the throws go on | Navigation holds the legs still (`gauntlet.stand_for_throws`); the dodge node takes them for each dodge, then hands them back. No HOLD however long it stands |
+| 6 | The team signals the end of the projectiles. Pupper stands still to listen once, turns toward the voice, and walks on to the survivor | Operator presses **Projectiles over**. The survivor must call "Help!" right after, since that listen is what re-aims Pupper after the dodges pushed it off its line |
 | 7 | Pupper reaches the cardboard. The survivor says **"You found me, Pupper!"** and Pupper stops whatever it is doing and goes into comfort | The phrase detector (or the operator's button); this works from **any** stage now |
 | 8 | The survivor puts the cardboard down, Pupper comforts them, and they set Pupper in front of the monitor and play subway surfers together | Pupper's voice does the comfort lines; the game starts by itself and plays when Start is pressed on its page (section 6) |
 
@@ -38,7 +38,7 @@ One thing to know: Pupper stops for up to 6 s every metre to listen and turns to
 
 ## 2. Can it dodge and walk to the sound at the same time? (the CPU question)
 
-**Yes, by design: that is exactly what it does.** While projectiles are on, navigation keeps sending "walk along the line to the voice" into the velocity mux, and the dodge node, which ranks above it, takes the legs only for the second or so of each dodge. Navigation does not listen or triangulate while walking; it follows the direction it fixed at the start (and at 2 m). That needs very little computing.
+**It no longer has to (since the evening of 29 Nov).** While projectiles are on, Pupper stands still and navigation only holds the legs; the dodge node, which ranks above it, takes them for the second or so of each dodge. After **Projectiles over** it listens once and walks on. To walk and dodge at the same time instead, as before, set `gauntlet.stand_for_throws: false` in `path-navigation/config/demo.yaml`. Either way navigation needs very little computing.
 
 **The risk is the cameras' frame rate, not whether it works.** The dodge node alone already keeps all four of the Pi's cores busy (measured 26 Nov with real throws: 15–21 pictures a second per camera). Everything else running for the full demo has never been measured together:
 
@@ -87,7 +87,7 @@ The layout as measured on the demo floor (29 Nov), along the line from the start
 - Nothing within 1 m of the line; nobody within 1.5 m of it. Operator and film camera stand behind the start mark or behind the throwers.
 - **Floor size, 8 × 7 m:** 0.5 m behind the start and room to 7.2 m along the line, where Pupper stops whatever happens (`arrive.hard_stop`, a limit for the room, not the survivor's place: on a shorter floor, lower it to where the floor ends); 3 m out to each thrower plus 0.5 m for the basket, on each side.
 - **Why the monitor must be 2 m out:** after the second listen, navigation takes any tall thing within 35° of straight ahead (`arrive.cover_cone_deg`) and 0.8 m or wider for the cardboard, and steers at it. The camera sees tall things out to 2.5 m, so a monitor first comes into view at that range. With its nearest edge 2 m from the line it is then 53° off, and still 41° off if Pupper has drifted 0.37 m towards it (the worst in simulation), and only further off as Pupper walks on. At 1.5 m it would come into view only 37° off, and a 0.1 m drift would put it inside the cone. Keep it dark or on a still page with no green during the take: the dodge node looks for the balls' green.
-- **Projectiles over before Pupper reaches the cardboard.** The throws end at 5 m and Pupper stops at about 5.1 m, so press **Projectiles over** as it passes the 5 m strips. Dodging is armed until then, and a dodge at the cardboard can push Pupper into it (seen in simulation).
+- **Projectiles from the 3 m strips.** Press **Projectiles** as Pupper reaches the 3 m strips: it stands there for the whole volley (4 balls or so), then press **Projectiles over** and it walks on. Pressed later, Pupper may already be near the cardboard, and a dodge there can push it into the cardboard (seen in simulation).
 - **Nothing on or across the line** up to the cardboard: no tape, cables, rugs or floor seams (terrain agility takes a stripe for an obstacle). Tape strips, about 30 cm, sit 1 m to the side.
 - **At least 2.5 m clear overhead** where they throw: a high lob peaks about 1 m above the hand.
 - **Check at bring-up, never tried on the robot:** walls (a reflection can give a wrong direction; if you can, keep the survivor 1.5 m from any wall and out of corners, and do not run the line along a wall; reasoned, not measured), and side throws from 3 m (dodging was tried from 2 m; if it misses, the throwers step in to 2.5 m).
