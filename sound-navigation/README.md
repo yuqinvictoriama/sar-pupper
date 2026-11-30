@@ -178,7 +178,7 @@ If a part is not ready on the day, each of these is still a working demo:
 
 ## From a terminal: `tools/pupper`
 
-**Mission Control is archived (1 Dec).** The page and its server on port 8078 are in [`archive/mission-control/`](archive/mission-control/README.md): the team runs the demo from terminals with [`../stripped-run.md`](../stripped-run.md), and the page's buttons were a second way to send the same commands. `start.sh` and `robot/start_demo.sh` no longer start it (they close an old one if they find it); `--mission-control` and `--no-mission-control` are accepted and ignored.
+**Mission Control is archived (30 Nov).** The page and its server on port 8078 are in [`archive/mission-control/`](archive/mission-control/README.md): the team runs the demo from terminals with [`../stripped-run.md`](../stripped-run.md), and the page's buttons were a second way to send the same commands. `start.sh` and `robot/start_demo.sh` no longer start it (they close an old one if they find it); `--mission-control` and `--no-mission-control` are accepted and ignored.
 
 `tools/pupper` runs **on the Pupper** (over ssh), from `~/sar-pupper/sound-navigation`, as `python3 tools/pupper <verb>`. It talks to ROS directly: it reads `/nav/telemetry`, the snapshot `robot/nav_node.py` publishes five times a second while someone listens, and sends commands on `/nav/command`. It sources `robot/env.sh` by itself. On a Mac it only says how to log in to the Pupper and run it there. Several can run at once: `watch` shows the commands sent from the others.
 
@@ -323,7 +323,7 @@ sound-navigation/
                test_pupper_cli.py
                (+ dji_synth.py and fake_sounddevice/: synthetic calls through the partner's script)
   data/runs/   run logs (git-ignored)
-  archive/mission-control/   Mission Control (the page and server on port 8078), archived 1 Dec: its README
+  archive/mission-control/   Mission Control (the page and server on port 8078), archived 30 Nov: its README
 ```
 
 Tests, on a laptop: `python3 -m pytest sound-navigation/tests -q` (needs pytest, numpy and pyyaml; the phrase detector's tests also need `sherpa-onnx` and its model, and skip without them).
@@ -332,7 +332,7 @@ Tests, on a laptop: `python3 -m pytest sound-navigation/tests -q` (needs pytest,
 
 **Verified off the robot**
 
-- 92 tests on 2026-11-28 (the 24 phrase-detector tests skip without the phrase model; `tests/test_mission.py` was rewritten for step and listen, the stop for anything tall and `found` on 2026-11-30): angles and fixes, the position estimate, line following, every state and transition of the mission with hand-made inputs, the node on a stand-in for ROS (dry run publishes no velocity and marks its events `dry_run`; the dodge node is armed only in the gauntlet), the sound adapter's conventions, the partner's script end to end on synthetic calls, Mission Control's server, console, checks and `tools/pupper` (Mission Control's test is archived with it since 1 Dec and runs only by hand; `tests/test_pupper_cli.py` now tests `tools/pupper` against the real node on a stand-in for ROS).
+- 92 tests on 2026-11-28 (the 24 phrase-detector tests skip without the phrase model; `tests/test_mission.py` was rewritten for step and listen, the stop for anything tall and `found` on 2026-11-30): angles and fixes, the position estimate, line following, every state and transition of the mission with hand-made inputs, the node on a stand-in for ROS (dry run publishes no velocity and marks its events `dry_run`; the dodge node is armed only in the gauntlet), the sound adapter's conventions, the partner's script end to end on synthetic calls, Mission Control's server, console, checks and `tools/pupper` (Mission Control's test is archived with it since 30 Nov and runs only by hand; `tests/test_pupper_cli.py` now tests `tools/pupper` against the real node on a stand-in for ROS).
 - The whole run in simulation, 200 different rooms per row (random starting direction; the partner's sound module as it behaves on synthetic calls: one bearing per call, about 8 % echoes, and a share of calls giving nothing usable; the legs at 0.53 of commanded speed as measured and a further 8 % short that the mission does not know about; IMU drift 1.5° a minute; throws every 3 s). Seed 1, 2026-11-27:
 
 | Sound module's margin of error | Calls with no usable bearing | Survivor calls again at 2 m | Ended in front of the cover | Sideways miss at the cover, median (worst) | First fix, median (slowest) |
@@ -348,7 +348,7 @@ Tests, on a laptop: `python3 -m pytest sound-navigation/tests -q` (needs pytest,
   **One thing these runs do suggest about dodging, to be checked on the robot:** the simulated dodge is a stand-in, but it moves the same slow legs. With the legs at 0.53 of commanded speed its burst covers about half the planned distance, and the simulated hit rate rose from about 1 throw in 11 to about 4 in 10. If the real legs fall as far short in a burst, dodges will be late. The dodging work has the tool for it (`projectile-dodging/tools/step_response.py`) and has been told.
 
 - In that simulation the real mission code drives terrain agility's real state machine and steering. That is how the stuck walk-around was found (see below).
-- Until 1 Dec (now archived): Mission Control was run in simulation in a browser (2026-11-27, after the redesign): `start` typed at the console's prompt goes through all eight stages to the comfort state, the console shows every command, state change and line, and the checks run from it. `tools/pupper` drove the same server from a terminal. Tests cover the console, the command echo, the fixed list of checks and the CLI (now `archive/mission-control/test_mission_control.py`). **None of it was opened on the robot.** `tools/pupper` as it is now (ROS directly) has not run on the robot either.
+- Until 30 Nov (now archived): Mission Control was run in simulation in a browser (2026-11-27, after the redesign): `start` typed at the console's prompt goes through all eight stages to the comfort state, the console shows every command, state change and line, and the checks run from it. `tools/pupper` drove the same server from a terminal. Tests cover the console, the command echo, the fixed list of checks and the CLI (now `archive/mission-control/test_mission_control.py`). **None of it was opened on the robot.** `tools/pupper` as it is now (ROS directly) has not run on the robot either.
 
 **Not verified: needs the robot**
 

@@ -27,7 +27,7 @@ snapshot robot/nav_node.py publishes five times a second while someone listens, 
 /nav/command, which robot/nav_node.py obeys (it alone decides what moves). It sources robot/env.sh by itself
 when ROS is not set up in the shell. Several can run at once: `watch` shows the commands sent from the others.
 
-Until 1 Dec this talked to Mission Control's web server (port 8078). Mission Control is archived
+Until 30 Nov this talked to Mission Control's web server (port 8078). Mission Control is archived
 (archive/mission-control/); --url is no longer accepted.
 """
 from __future__ import annotations

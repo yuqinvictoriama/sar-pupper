@@ -152,7 +152,7 @@ def test_robot_actions_never_include_a_shell_or_a_request_value():
     assert robot["update"]["confirm"] and robot["update"]["steps"][0][-2:] == ["pull", "--ff-only"]
 
 
-@pytest.mark.skip(reason="since 1 Dec tools/pupper talks to ROS directly, not to this server")
+@pytest.mark.skip(reason="since 30 Nov tools/pupper talks to ROS directly, not to this server")
 def test_tools_pupper_drives_the_server(server, capsys):
     base, _ = server
     pupper = load_pupper()

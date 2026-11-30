@@ -1,5 +1,5 @@
 #!/bin/bash
-# ARCHIVED 1 Dec (the demo runs from the terminal: stripped-run.md). Still works for a look at the simulation.
+# ARCHIVED 30 Nov (the demo runs from the terminal: stripped-run.md). Still works for a look at the simulation.
 # Double-click this file on a Mac (or run it): Pupper Mission Control opens in your browser,
 # running the whole demo in simulation. No robot and no ROS needed, only Python 3 with numpy.
 #

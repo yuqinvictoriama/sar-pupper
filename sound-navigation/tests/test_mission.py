@@ -698,7 +698,7 @@ def test_the_end_of_the_floor_and_a_quiet_camera():
 
 
 def test_a_stale_scan_stops_the_walk_even_with_terrain_alive():
-    """Soak seeds 128 and 262 (1 Dec): the camera's scans stopped while /terrain/state kept coming, and Pupper
+    """Soak seeds 128 and 262 (30 Nov): the camera's scans stopped while /terrain/state kept coming, and Pupper
     walked on with an empty obstacle list, through a carton and into the cover. Now it stands still until a
     fresh scan comes, walks on when one does, and says HOLD if none comes within safety.scan_hold_s."""
     sf = DemoConfig().safety

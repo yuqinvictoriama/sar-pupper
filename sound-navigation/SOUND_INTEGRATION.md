@@ -90,7 +90,7 @@ nav/mission.py                             uses a bearing only if Pupper is stil
 | `robot/nav_node.py` | The "publisher exists" fallback for sound liveness applies only until the first heartbeat |
 | `robot/demo.launch.py` | `sound:=dji` (default) starts `sound_node.py`; `sound:=none` starts nothing; any other value is still run as a shell command |
 | `robot/start_demo.sh` | Starts the sound module by default; `--no-sound`; reports his script's start-up errors from the log |
-| `tools/mission_control.html` | Sound panel: a **Module** row (device and last check, or "not listening" and his last message). Archived with Mission Control on 1 Dec (`archive/mission-control/`) |
+| `tools/mission_control.html` | Sound panel: a **Module** row (device and last check, or "not listening" and his last message). Archived with Mission Control on 30 Nov (`archive/mission-control/`) |
 | `sim/course_sim.py` | Models his script: one bearing per call (was two), 40 % of calls giving nothing usable; `--drop`, `--call-every`; prints time to first fix |
 | `robot/sound_adapter.py`, `tests/test_node.py`, `tests/fake_ros.py`, `README.md`, `plan.md` | Convention and wording; the node test now sends −90 (left, in his convention) |
 

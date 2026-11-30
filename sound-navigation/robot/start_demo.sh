@@ -172,7 +172,7 @@ else
 fi
 
 echo "[3/4] Pupper Dodging View (Mission Control is archived: the demo runs from tools/pupper)"
-# An old Mission Control (from before 1 Dec) would still send commands from its page: close it.
+# An old Mission Control (from before the 30 Nov change) would still send commands from its page: close it.
 pkill -f "[m]ission_control.py" 2>/dev/null && echo "      closed an old Mission Control (archived; the page no longer controls the demo)"
 if [ $DODGE = true ] && [ $VIEW = true ] && ! pgrep -f "[t]ools/dodging_view.py" >/dev/null \
    && [ -f "$REPO/projectile-dodging/tools/dodging_view.py" ]; then

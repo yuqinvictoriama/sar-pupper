@@ -6,7 +6,7 @@ What changed from the 29 Nov plan:
 
 | Before | Now |
 |---|---|
-| Mission Control's buttons | Terminals: `python3 tools/pupper ...` on the Pupper, which talks to ROS directly. Mission Control (page and server, port 8078) was archived on 1 Dec (`sound-navigation/archive/mission-control/`) and is no longer started |
+| Mission Control's buttons | Terminals: `python3 tools/pupper ...` on the Pupper, which talks to ROS directly. Mission Control (page and server, port 8078) was archived on 30 Nov (`sound-navigation/archive/mission-control/`) and is no longer started |
 | Gamepad, right-stick e-stop | No gamepad. The stop is `bash robot/relax.sh --now`, typed and not sent in its own terminal (STOP) |
 | "You found me, Pupper!" phrase detector ends the search | The operator ends it with `python3 tools/pupper found`. Nothing Pupper hears ends the search |
 | Gemini Live speaks | Gemini off. Pupper says 14 recorded lines (else espeak-ng), the same in every take |
@@ -61,7 +61,7 @@ While dodging is armed Pupper stands still, and navigation needs very little com
 
 1. Start with `--no-view` (no Pupper Dodging View), as `stripped-run.md` does.
 2. Stop the `llm-agent` service (`stripped-run.md` §2.6).
-3. Nothing extra on the Pupper: Mission Control was archived on 1 Dec and no longer starts; the live view is `tools/pupper watch` in a terminal.
+3. Nothing extra on the Pupper: Mission Control was archived on 30 Nov and no longer starts; the live view is `tools/pupper watch` in a terminal.
 
 Watch the rates with `bash ~/sar-pupper/projectile-dodging/robot/watch.sh` during the rehearsal. Never use `--no-terrain` for a take, and never add `--gemini`.
 

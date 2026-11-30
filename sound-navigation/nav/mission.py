@@ -778,7 +778,7 @@ class Mission:
         """Walking states: ZERO (stand still) while there is no fresh obstacle scan, HOLD (None) once that has
         lasted safety.scan_hold_s, None while the scans are coming (walk on).
 
-        An empty obstacle list from a scan that has stopped is not a clear lane. Before 1 Dec only terrain
+        An empty obstacle list from a scan that has stopped is not a clear lane. Before the 30 Nov afternoon change only terrain
         agility's /terrain/state was watched ("alive"); with the camera's scans gone and terrain still talking,
         Pupper stepped and walked on blind, through a carton on the first stretch and into the cover (soak
         seeds 128 and 262, scan_dropout)."""
@@ -847,7 +847,7 @@ class Mission:
         # Pupper is told nothing about where the survivor is. It finds the cover by seeing it: a tall
         # thing ahead, as wide as a board, at whatever distance it turns up. With the camera quiet it
         # cannot see the cover, so it stands still until the scans come back (HOLD if they do not). Before
-        # 1 Dec it walked on blind until the operator's "found": in the soak it walked into the cardboard.
+        # the 30 Nov afternoon change it walked on blind until the operator's "found": in the soak it walked into the cardboard.
         if not self._scan_ok(inp) and not self.blind_noted:
             self.blind_noted = True
             self._note("camera_quiet", s=round(s, 2))

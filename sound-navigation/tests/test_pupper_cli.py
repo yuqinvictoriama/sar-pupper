@@ -1,6 +1,6 @@
 """tools/pupper, the terminal tool, against the real robot/nav_node.py on the fake ROS (tests/fake_ros.py).
 
-Since 1 Dec it talks to ROS itself (Mission Control is archived): it reads /nav/telemetry and sends
+Since 30 Nov it talks to ROS itself (Mission Control is archived): it reads /nav/telemetry and sends
 /nav/command. Here every spin of its node also ticks the navigation node, as the robot's executor would."""
 import importlib.machinery
 import importlib.util

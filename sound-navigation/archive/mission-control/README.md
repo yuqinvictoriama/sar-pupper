@@ -1,4 +1,4 @@
-# Pupper Mission Control (archived 1 Dec)
+# Pupper Mission Control (archived 30 Nov)
 
 Mission Control was one web page, served on port 8078, that showed the whole demo (the course, the sound bearings, terrain agility, the dodge node, Pupper's lines, a cue for the people in the room) and ran it with buttons. It is kept here so it can be looked at or brought back. It no longer controls anything.
 
@@ -15,7 +15,7 @@ They were moved here with `git mv` from `tools/`, `tests/` and the top of `sound
 
 ## Why it was archived
 
-On 1 Dec the team decided to run the demo from the terminal, following [`../../../stripped-run.md`](../../../stripped-run.md). The page's buttons were a second way to send the same commands as `tools/pupper`, and the terminal is simpler and more reliable: one path to test, nothing to keep open on the laptop, no server on the Pupper.
+On 30 Nov the team decided to run the demo from the terminal, following [`../../../stripped-run.md`](../../../stripped-run.md). The page's buttons were a second way to send the same commands as `tools/pupper`, and the terminal is simpler and more reliable: one path to test, nothing to keep open on the laptop, no server on the Pupper.
 
 What changed with it:
 

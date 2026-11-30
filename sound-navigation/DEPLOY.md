@@ -1,6 +1,6 @@
 # Sound navigation on the Pupper: deploy, start, stand up, search, stop
 
-Sound navigation is the search: Pupper hears a cry for help through the DJI microphones on its back, turns to it, walks towards it, listens again on the way, and stops when the operator says the survivor is found. This page is how to put it on the Pupper and run it from a terminal. How the mission works and the full demo script are in [`README.md`](README.md) and [`../DEMO_DAY.md`](../DEMO_DAY.md); the take, terminal by terminal, is [`../stripped-run.md`](../stripped-run.md). Mission Control (the page on port 8078) was archived on 1 Dec: [`archive/mission-control/`](archive/mission-control/README.md).
+Sound navigation is the search: Pupper hears a cry for help through the DJI microphones on its back, turns to it, walks towards it, listens again on the way, and stops when the operator says the survivor is found. This page is how to put it on the Pupper and run it from a terminal. How the mission works and the full demo script are in [`README.md`](README.md) and [`../DEMO_DAY.md`](../DEMO_DAY.md); the take, terminal by terminal, is [`../stripped-run.md`](../stripped-run.md). Mission Control (the page on port 8078) was archived on 30 Nov: [`archive/mission-control/`](archive/mission-control/README.md).
 
 All commands run **on the Pupper**, from `~/sar-pupper/sound-navigation`, unless a line says **on the laptop**. Log in with:
 
@@ -203,7 +203,7 @@ It relaxes the legs first, then stops the subway-surfers player, navigation, an 
 | `/sound/status` has `"alive": false` | The partner's script is not running or found no four-channel device: its last line is in the status and in `robot.log` ("SOUND MODULE PROBLEM") |
 | Claps give no `/sound/bearing` | Too quiet for `dji.threshold` (0.01 RMS) in `config/demo.yaml`, or the room is loud enough that the script never re-arms: see `SOUND_INTEGRATION.md` point 4 |
 | `tools/pupper` says it runs on the Pupper | It was run on the laptop: ssh to the Pupper, `cd ~/sar-pupper/sound-navigation`, `python3 tools/pupper ...` |
-| `tools/pupper` says "--url is gone" | An old command from before 1 Dec: drop `--url ...` and run it on the Pupper |
+| `tools/pupper` says "--url is gone" | An old command from before the 30 Nov change: drop `--url ...` and run it on the Pupper |
 | `start` does nothing; `tools/pupper watch` says "preflight failed" | A required part is off on purpose: `tools/pupper start --anyway` |
 | Pupper talks like Gemini although `--gemini` was not given | Start-up prints `Gemini: N app(s) STILL CONNECTED`: a browser on port 8000 (a laptop tunnel). Close that tab |
 | `play_game.sh` says the robot stack is not running | Start it on the Pupper first (`bash start.sh`) |
@@ -211,4 +211,4 @@ It relaxes the legs first, then stops the subway-surfers player, navigation, an 
 ## What has and has not been verified (30 November)
 
 - Written and checked on the laptop only: every script passes `bash -n`; `robot/legs.sh`'s logic was run against a stand-in controller manager and IMU (stand, relax, refusals, a missing controller); `play_game.sh` was run against a stand-in ssh; the rename steps were tried on a copy of a repository with the same layout. **None of it has run on the Pupper**: it could not be reached over the network that day.
-- `stand_up.sh`'s route through port 8000 is the request Mission Control's **Stand up** button sent (archived 1 Dec); the direct route uses the controller manager's `list_controllers` and `switch_controller` services, the same ones the lab's server uses.
+- `stand_up.sh`'s route through port 8000 is the request Mission Control's **Stand up** button sent (archived 30 Nov); the direct route uses the controller manager's `list_controllers` and `switch_controller` services, the same ones the lab's server uses.

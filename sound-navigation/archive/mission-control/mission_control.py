@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pupper Mission Control: one page that shows the whole demo and starts it with one click.
 
-ARCHIVED on 1 Dec: the demo runs from the terminal (stripped-run.md, tools/pupper). Kept here so it can be
+ARCHIVED on 30 Nov: the demo runs from the terminal (stripped-run.md, tools/pupper). Kept here so it can be
 looked at or run again: python3 archive/mission-control/mission_control.py --sim (from sound-navigation/).
 robot/start_demo.sh no longer starts it.
 
@@ -57,7 +57,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent                                  # sound-navigation/ (archived 1 Dec in archive/mission-control/)
+ROOT = HERE.parent.parent                                  # sound-navigation/ (archived 30 Nov in archive/mission-control/)
 sys.path.insert(0, str(ROOT))
 PAGE = HERE / "mission_control.html"
 COMMANDS = ("start", "start!", "pause", "resume", "end", "abort", "found", "phrase", "motion_on", "motion_off",

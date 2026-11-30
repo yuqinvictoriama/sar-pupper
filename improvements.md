@@ -22,7 +22,7 @@ below is pushed (`e4f8436` and later). **None of it has run on the Pupper yet**:
 (no answer on 10.16.140.135 or 192.168.1.73) while this was done. It is tested in simulation and with the test
 suite only.
 
-### Update 1 Dec: Mission Control archived; the demo runs from the terminal
+### Update 30 Nov: Mission Control archived; the demo runs from the terminal
 
 You decided to run the demo and the rehearsals only from the terminal with `stripped-run.md`. So:
 

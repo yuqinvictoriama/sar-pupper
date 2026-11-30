@@ -1,14 +1,14 @@
 # Stripped run: the whole demo from the terminal
 
-No gamepad, no web page for the mission: only terminals. Mission Control (the web page and server on port 8078) was archived on 1 December, to `sound-navigation/archive/mission-control/`; the demo no longer uses it, and `start.sh` no longer starts it. Written on 30 November 2026 from the code (checked against commit `e4f8436`), not from the older docs; updated on 1 December for the archived Mission Control and the new `tools/pupper`. Where this page and `DEMO_DAY.md` disagree, this page follows the code: there is no phrase detector, no gamepad and no Gemini in the take.
+No gamepad, no web page for the mission: only terminals. Mission Control (the web page and server on port 8078) was archived on 30 November, to `sound-navigation/archive/mission-control/`; the demo no longer uses it, and `start.sh` no longer starts it. Written on 30 November 2026 from the code (checked against commit `e4f8436`), not from the older docs; updated on 30 November for the archived Mission Control and the new `tools/pupper`. Where this page and `DEMO_DAY.md` disagree, this page follows the code: there is no phrase detector, no gamepad and no Gemini in the take.
 
 **How to read it.** Every command is in its own block, with the machine it runs on: **Laptop** (the Mac) or **Pupper** (in an ssh session on the robot). `$PUPPER` is the robot's address, set once in each laptop terminal (section 2.1). Anything marked **UNVERIFIED** has not been checked against the code or the hardware; treat it with care.
 
-**`tools/pupper` runs on the Pupper.** Since 1 December it talks to navigation over ROS directly, so it runs only in an ssh session on the robot, from `~/sar-pupper/sound-navigation`, as `python3 tools/pupper ...`. It sets up ROS by itself (no `source` step; **UNVERIFIED** on the Pupper: if it says ROS is not usable, run `source robot/env.sh` first). On the laptop it only prints how to log in and stops. `--url` and `PUPPER_URL` are gone, and so are the verbs `open`, `actions`, `run` and `sim`.
+**`tools/pupper` runs on the Pupper.** Since 30 November it talks to navigation over ROS directly, so it runs only in an ssh session on the robot, from `~/sar-pupper/sound-navigation`, as `python3 tools/pupper ...`. It sets up ROS by itself (no `source` step; **UNVERIFIED** on the Pupper: if it says ROS is not usable, run `source robot/env.sh` first). On the laptop it only prints how to log in and stops. `--url` and `PUPPER_URL` are gone, and so are the verbs `open`, `actions`, `run` and `sim`.
 
 > **Before anything else: the Pupper has to pull the code.** The code is on GitHub at `e4f8436` or later (it includes the rename to `sound-navigation/` (`5ffcd24`), the voice clips (`d0ca994`), `bec804e` (`start.sh`, `stop.sh`, `stand_up.sh`, `relax.sh`, `legs.sh`, `play_game.sh`, the `found` command, step-and-listen) and `e4f8436`). The robot gets code only from GitHub (`git pull`), so until it has pulled **none of the commands below exist on the Pupper.** Check with 2.2, pull with 2.3; the first pull after the rename is 2.4.
 >
-> **The commands on this page also need the 1 December change** (Mission Control archived, `tools/pupper` rewritten, navigation publishing `/nav/telemetry`). It is the commit after `e320d17` on GitHub ("Archive Mission Control ..."): GitHub's latest commit must be newer than `e320d17`, and after the pull the Pupper must have the folder `~/sar-pupper/sound-navigation/archive/mission-control/` (2.3). With older code on the Pupper, `python3 tools/pupper` is the old Mission Control client and the commands here do not work as written.
+> **The commands on this page also need the 30 November change** (Mission Control archived, `tools/pupper` rewritten, navigation publishing `/nav/telemetry`). It is the commit after `e320d17` on GitHub ("Archive Mission Control ..."): GitHub's latest commit must be newer than `e320d17`, and after the pull the Pupper must have the folder `~/sar-pupper/sound-navigation/archive/mission-control/` (2.3). With older code on the Pupper, `python3 tools/pupper` is the old Mission Control client and the commands here do not work as written.
 >
 > **Nothing in these commits had run on the robot when this was written** (`sound-navigation/DEPLOY.md`, last section). Give the first session an hour of rehearsal (section 2.8) before filming.
 
@@ -145,7 +145,7 @@ bash stop.sh
 
 | Process | What it does |
 |---|---|
-| The robot stack (`robot/demo.launch.py`, which includes `projectile-dodging/robot/sar_dodge.launch.py`) | Motors and homing, IMU, cameras, the velocity mux (navigation ranks above anything else except a dodge), and the walking controller `gemini_walk`, **loaded but not active**: Pupper lies still until `stand_up.sh` |
+| The robot stack (`robot/demo.launch.py`, which includes `projectile-dodging/robot/sar_dodge.launch.py`) | Motors and homing, IMU, cameras, the velocity mux (navigation ranks below the gamepad, dodge and terrain inputs and above Gemini; with no gamepad and terrain only reporting, only a dodge overrides it), and the walking controller `gemini_walk`, **loaded but not active**: Pupper lies still until `stand_up.sh` |
 | `robot/sound_node.py` | Runs the partner's `sound-localization/localize_angle.py` on the DJI receiver (through PipeWire, device `pulse`); publishes `/sound/bearing` and `/sound/status` |
 | `robot/nav_node.py` | The mission. Starts with **motion off** (dry run). Arms and disarms the dodge node itself; publishes `/mission/mode` (`search`, `comfort`, `idle`). Obeys the commands on `/nav/command` (from `tools/pupper`) and publishes `/nav/telemetry`, which `tools/pupper` shows |
 | `terrain-agility/robot/terrain_node.py` | Only reports what is in front (it never steers in the demo). This is how Pupper sees the cardboard and stops; without it Pupper cannot stop at the cover |
@@ -212,7 +212,7 @@ The first line must read `## main...origin/main`, with no `[ahead N]`. The code 
 git log --oneline -1 origin/main
 ```
 
-For this page it must be newer than `e320d17` and include the 1 December change (Mission Control archived). This prints the archived files if GitHub has it, and nothing if not:
+For this page it must be newer than `e320d17` and include the 30 November change (Mission Control archived). This prints the archived files if GitHub has it, and nothing if not:
 
 ```bash
 git ls-tree --name-only origin/main sound-navigation/archive/mission-control/
@@ -244,7 +244,7 @@ If it says `No such file` (a Pupper still on code from before 30 Nov), use `bash
 ```
 
 ```bash
-git log --oneline -1
+git -C ~/sar-pupper log --oneline -1
 ```
 
 It should show the same commit as GitHub in 2.2 (newer than `e320d17`). The new `tools/pupper` is there if this lists the archived Mission Control files:
@@ -315,7 +315,7 @@ Keep `~/sar-pupper-before-rename` until a run has worked. If `git pull --ff-only
 
 ### 2.5 Tests
 
-On the laptop (the laptop's own `python3` has numpy but not PyYAML or pytest, so use a virtual environment; 30 November: 96 passed, 1 skipped, about 30 s; 1 December, with the new `tools/pupper` and its 14 tests in `tests/test_pupper_cli.py`: 123 passed on a laptop that also has sherpa-onnx and the keyword model; with only `pytest numpy pyyaml`, the 24 phrase-detector tests are skipped, so expect 99 passed, 1 skipped). Laptop, once:
+On the laptop (the laptop's own `python3` has numpy but not PyYAML or pytest, so use a virtual environment; 30 November, morning: 96 passed, 1 skipped, about 30 s; 30 November, afternoon, with the new `tools/pupper` and its 14 tests in `tests/test_pupper_cli.py`: 123 passed on a laptop that also has sherpa-onnx and the keyword model; with only `pytest numpy pyyaml`, the 24 phrase-detector tests are skipped, so expect 99 passed, 1 skipped). Laptop, once:
 
 ```bash
 python3 -m venv ~/sar-venv
@@ -484,7 +484,7 @@ It takes one to four minutes. In order, it prints:
 ```
 
 - `[2/4] Pupper's scripted voice (the robot server, the mission feed, the event bridge); Gemini off` and `Gemini: off (no app connected to the mission feed)`;
-- `[3/4] Pupper Dodging View (Mission Control is archived: the demo runs from tools/pupper)`; if an old Mission Control from before 1 December was still running, also `closed an old Mission Control ...`;
+- `[3/4] Pupper Dodging View (Mission Control is archived: the demo runs from tools/pupper)`; if an old Mission Control from before the 30 November change was still running, also `closed an old Mission Control ...`;
 - `[4/4] ready.`, a short list including `Live view: python3 .../tools/pupper watch`, and last, the walking controller:
 
 ```
@@ -777,8 +777,8 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 | `tools/pupper`: `No word from navigation (/nav/telemetry) yet`; T4: `Pupper: NO DATA` or `NAVIGATION SILENT FOR N s` | The same: navigation is not running, or has stopped. `tail -40 /tmp/sar-demo/robot.log`; it respawns by itself (then motion is off again); if it stays silent, restart the stack as above |
 | `tools/pupper` prints `tools/pupper runs ON THE PUPPER` | It was run on the laptop: run it in an ssh session on the Pupper, in `~/sar-pupper/sound-navigation` |
 | `tools/pupper` prints `ROS is not usable here even after .../robot/env.sh` | Not on the Pupper, or the robot's ROS set-up is missing; check you are in `~/sar-pupper/sound-navigation` on the Pupper |
-| `tools/pupper` prints `--url is gone` or `... was Mission Control's, which is archived` | An old command from before 1 December: drop `--url ...` and run it on the Pupper |
-| `python3 tools/pupper watch` on the Pupper fails, or behaves like the old Mission Control client | The Pupper has code from before 1 December: pull (2.3) and restart the stack |
+| `tools/pupper` prints `--url is gone` or `... was Mission Control's, which is archived` | An old command from before the 30 November change: drop `--url ...` and run it on the Pupper |
+| `python3 tools/pupper watch` on the Pupper fails, or behaves like the old Mission Control client | The Pupper has code from before the 30 November change: pull (2.3) and restart the stack |
 | `start` does nothing; T4's log: `preflight failed: missing ...` | The named part is down. `walking`: stand Pupper up first. `terrain`: do not start; restart the stack. `sound`: see above |
 | `dodge arm` prints `REQUESTED: ...`, or T4 shows `(cannot arm: ...)` | Not armed YET: the request is kept and arms by itself as soon as the reason clears (motion off, run paused, hold, Pupper not set off yet, or at the cover); while armed, Pupper stands still. Armed too early: `python3 tools/pupper dodge disarm`, and arm again at the 3 m strips |
 | `dodge arm` prints `Cannot arm dodging: ...` | Nothing changed; it says why: the dodge node is not running (stack started without `--dodge`), comfort (`RESCUE`: dodging is not for comfort), or the dodge node cannot dodge |
@@ -812,7 +812,7 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 **Safety**
 - **No gamepad, so no joystick e-stop.** The stop is `bash robot/relax.sh --now` in the STOP terminal, typed and unsent whenever Pupper stands; nothing else is ever typed there, and after using it you type it again. Practise it once at the start of the session. It is not instant (a few seconds); `python3 tools/pupper pause` in T2 stops the walking but leaves Pupper standing, and it too takes a moment to start (neither has been timed).
 - **Motion is off when the stack starts** and stays off until `python3 tools/pupper motion on`. Turn it off again at the end of every take. If the navigation node restarts, motion is off again.
-- Pupper stands up only with `stand_up.sh` (also run by `python3 tools/pupper stand` and, if Pupper is lying down, by `python3 tools/pupper dodge arm`) or the game's Start. Floor clear, 1.5 m around it, nobody touching it. **Never lift a standing Pupper**: relax it first.
+- Pupper stands up only with `stand_up.sh` (also run by `python3 tools/pupper stand` and, if Pupper is lying down, by `python3 tools/pupper dodge arm`) or the game's Start (and by `start.sh --stand`, which the take never uses). Floor clear, 1.5 m around it, nobody touching it. **Never lift a standing Pupper**: relax it first.
 - During homing (every `start.sh`) the legs drive to their end stops: hold Pupper off the floor, no leg touching anything, from `HOMING:` until T1 prints `homing finished in ... s`.
 - Nobody within 1.5 m of the line during a take; nothing within 1 m of it. Operator and camera behind the start mark or behind the throwers.
 - The game: Pupper sidesteps and jumps. 0.5 m clear each side, nobody between Pupper and the laptop.
@@ -861,11 +861,11 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 
 Checked on the laptop on 30 November: every script passes `bash -n`; the `--help` of `start.sh`, `stand_up.sh`, `relax.sh`, `legs.sh` and `play_game.sh`; the sound-navigation tests (96 passed, 1 skipped).
 
-Checked on the laptop on 1 December: the new `tools/pupper`, against the real navigation node (`robot/nav_node.py`) on a fake ROS: 14 tests in `tests/test_pupper_cli.py`; the whole sound-navigation suite, 123 passed. Then an independent check of every command on this page against the code (about 150), whose findings are fixed here: among them, a command sent while T4's `watch` was open could say "sent" with navigation dead (now `NOT SENT`), and on a Mac `tools/pupper relax` ran the robot script locally (now refused). The checks made on 30 November against the Mission Control simulator no longer apply: Mission Control is archived.
+Checked on the laptop on 30 November: the new `tools/pupper`, against the real navigation node (`robot/nav_node.py`) on a fake ROS: 14 tests in `tests/test_pupper_cli.py`; the whole sound-navigation suite, 123 passed. Then an independent check of every command on this page against the code (about 150), whose findings are fixed here: among them, a command sent while T4's `watch` was open could say "sent" with navigation dead (now `NOT SENT`), and on a Mac `tools/pupper relax` ran the robot script locally (now refused). The checks made on 30 November against the Mission Control simulator no longer apply: Mission Control is archived.
 
 Not checked:
 
-- Anything on the robot: nothing in the commits up to `e4f8436` had run there when this was written (they are on GitHub; the Pupper still has to pull them). Nor has the 1 December change (committed and pushed on 1 December, not yet pulled on the Pupper).
+- Anything on the robot: nothing in the commits up to `e4f8436` had run there when this was written (they are on GitHub; the Pupper still has to pull them). Nor has the 30 November change (committed and pushed on 30 November, not yet pulled on the Pupper).
 - The new `tools/pupper` on the Pupper, in particular: how long each command takes (each call starts a ROS node and waits for DDS discovery; expect 1 to 3 s per command on the Pi, never timed); and whether it sets up ROS by itself (sourcing `robot/env.sh`) in a plain ssh session.
 - `tools/pupper stand`, `relax`, `game start|stop`, and the stand-up step inside `dodge arm` (they run the scripts in `robot/`; robot only).
 - `ping -c 1 pupper6.local` on the venue network; the robot's screen showing its address.
