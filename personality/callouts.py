@@ -49,7 +49,11 @@ class Callout:
 
 
 _LIST = [
+    # One Gemini session runs across several takes, so the start event also tells it that
+    # nothing from an earlier search counts (the prompt's "On duty and off duty" says the same).
     Callout("start", "Pupper, on duty. If you need help, call out. I will come to your voice.",
+            prompt='"Pupper, on duty. If you need help, call out. I will come to your voice." '
+                   "A new search: nobody has been found yet.",
             status="searching"),
     Callout("heard", "I hear you. Keep calling. I'm coming to you.", status="coming"),
     Callout("no_sound", "I can't hear anyone yet. Call out if you need help. Still searching.",

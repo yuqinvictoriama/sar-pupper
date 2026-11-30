@@ -180,6 +180,25 @@ def test_prompt() -> None:
     check(f'nothing Pupper is told to say contains "{PHRASE}", and the prompt forbids it',
           not said and bool(rule) and rule in section(p, "What you never do"), f"said: {said}")
 
+    # On set, one Gemini session runs across several takes and hears every rehearsal through the
+    # navigation microphones. Only the saved event may end the search (Demo path navigation,
+    # 2026-11-29: Gemini told people it had found the survivor in takes that never reached RESCUE).
+    duty, never = section(p, "On duty and off duty"), section(p, "What you never do")
+    check("the comfort steps start only on the saved event, not on hearing \"you found me\"",
+          "only when the saved event arrives" in reach and "whichever comes first" not in reach and "hear the person say" not in reach)
+    check("each start event is a new search, and earlier searches are forgotten",
+          "nobody has been found" in duty and "Forget earlier searches" in duty
+          and "nobody has been found" in callouts.CALLOUTS["start"].prompt_line())
+    check("during the search it says only the call-outs, not its own answer to a cry",
+          "say only the call-out lines" in duty and "cries for help" in duty)
+    check("on duty it calls no motion tool but stop, or what the team names",
+          all(w in duty for w in ("call no motion tool", "stand_up", "lie_down", "trick", "Only stop", "by name"))
+          and "on duty or off. Lying down" not in p and "unless your team asks for one" not in p)
+    quoted = [q for q in re.findall(r'"([^"]*)"', p) if re.search(r"found you|survivor found", q, flags=re.I)]
+    allowed = reach[:reach.find("I'm staying with them")] + next((l for l in never.splitlines() if "After the saved event" in l), "")
+    check("it never claims a find before the saved event",
+          "before the saved event" in never and quoted and all(q in allowed for q in quoted), f"{quoted}")
+
     games = section(p, "Games")
     # Native-audio Live models pick the language from what they hear and take no language code
     # (Gemini API docs, "Change voice and language"), so the prompt is the only control.
