@@ -1,18 +1,18 @@
 # Stripped run: the whole demo from the terminal
 
-No Mission Control page, no buttons, no gamepad: only terminals. Written on 30 November 2026 from the code at commit `bec804e` (laptop), not from the older docs. Where this page and `DEMO_DAY.md` disagree, this page follows the code: there is no phrase detector, no gamepad and no Gemini in the take.
+No Mission Control page, no buttons, no gamepad: only terminals. Written on 30 November 2026 from the code (checked against commit `e4f8436`), not from the older docs. Where this page and `DEMO_DAY.md` disagree, this page follows the code: there is no phrase detector, no gamepad and no Gemini in the take.
 
 **How to read it.** Every command is in its own block, with the machine it runs on: **Laptop** (the Mac) or **Pupper** (in an ssh session on the robot). `$PUPPER` is the robot's address, set once in each laptop terminal (section 2.1). Anything marked **UNVERIFIED** has not been checked against the code or the hardware; treat it with care.
 
-> **Before anything else: the code is not on GitHub yet.** On 30 November at 02:50, GitHub's `main` was `4e3e172`. The three newest commits exist only on the laptop: the rename to `sound-navigation/` (`5ffcd24`), the voice clips (`d0ca994`) and `bec804e` (`start.sh`, `stop.sh`, `stand_up.sh`, `relax.sh`, `legs.sh`, `play_game.sh`, the `found` command, step-and-listen). The robot gets code only from GitHub (`git pull`), so until they are pushed **none of the commands below exist on the Pupper.** Section 2.2 shows how to check and push.
+> **Before anything else: the Pupper has to pull the code.** The code is on GitHub at `e4f8436` or later (it includes the rename to `sound-navigation/` (`5ffcd24`), the voice clips (`d0ca994`), `bec804e` (`start.sh`, `stop.sh`, `stand_up.sh`, `relax.sh`, `legs.sh`, `play_game.sh`, the `found` command, step-and-listen) and `e4f8436`). The robot gets code only from GitHub (`git pull`), so until it has pulled **none of the commands below exist on the Pupper.** Check with 2.2, pull with 2.3; the first pull after the rename is 2.4.
 >
-> **Nothing in `bec804e` has run on the robot yet** (`sound-navigation/DEPLOY.md`, last section). Give the first session an hour of rehearsal (section 2.8) before filming.
+> **Nothing in these commits had run on the robot when this was written** (`sound-navigation/DEPLOY.md`, last section). Give the first session an hour of rehearsal (section 2.8) before filming.
 
 ---
 
 ## 0. Cheat sheet: one take
 
-Terminals: **T1** = Pupper (start, stand up, the stop), **T2** = Pupper (mission commands), **T3** = Laptop (the game), **T4** = Laptop (live view). Details in sections 3 to 5.
+Terminals: **STOP** = Pupper (the e-stop, and nothing else), **T1** = Pupper (start, stand up, relax, stop.sh), **T2** = Pupper (mission commands), **T3** = Laptop (the game), **T4** = Laptop (live view). Details in sections 3 to 5.
 
 1. Laptop, every terminal you open (use the address of the day):
 
@@ -20,19 +20,19 @@ Terminals: **T1** = Pupper (start, stand up, the stop), **T2** = Pupper (mission
 export PUPPER=10.16.140.135
 ```
 
-2. Laptop, T1 and T2: log in to the Pupper.
+2. Laptop, STOP, T1 and T2: log in to the Pupper.
 
 ```bash
 ssh -i ~/.ssh/id_ed25519_pupper -o IdentitiesOnly=yes pi@$PUPPER
 ```
 
-3. Pupper, T1 and T2:
+3. Pupper, STOP, T1 and T2:
 
 ```bash
 cd ~/sar-pupper/sound-navigation
 ```
 
-4. Pupper, T1. **Hold Pupper off the floor by its body** when it prints `HOMING:`, until the legs stop (about 10 s); then lay it on the start mark. Takes 1 to 4 minutes.
+4. Pupper, T1. **Hold Pupper off the floor by its body** from the moment it prints `HOMING:` until T1 prints the homing times (`homing finished in ... s`, then `Look at the legs now`); then lay it on the start mark. That can be a minute or more. The whole start takes 1 to 4 minutes.
 
 ```bash
 bash start.sh --dodge --no-view
@@ -50,7 +50,7 @@ python3 sound-navigation/tools/pupper --url http://$PUPPER:8078 watch
 bash robot/stand_up.sh
 ```
 
-7. Pupper, T1: **type this and do NOT press Return.** It is the e-stop for the whole take.
+7. Pupper, **STOP**: **type this and do NOT press Return.** It is the e-stop for the whole take. Press Return to stop Pupper; after using it, type it again. Never type anything else in STOP.
 
 ```bash
 bash robot/relax.sh --now
@@ -68,7 +68,7 @@ python3 tools/pupper motion on
 python3 tools/pupper start
 ```
 
-10. Pupper, T2, as Pupper reaches the 3 m strips (watch T4 says `ARMED` before anyone throws):
+10. Pupper, T2, as Pupper reaches the 3 m strips (T4's top line reads about `3.00 m along`). Nobody throws until T4 says `ARMED`; `(cannot arm: ...)` means not armed yet (section 4, step 8):
 
 ```bash
 python3 tools/pupper dodge arm
@@ -86,17 +86,7 @@ python3 tools/pupper dodge disarm
 python3 tools/pupper found
 ```
 
-13. Laptop, T3, from the repo folder, after carrying Pupper to the laptop (section 4, step 11): the game. Press **Start** on the page to play.
-
-```bash
-sound-navigation/tools/play_game.sh $PUPPER
-```
-
-14. End of the take: Ctrl+C in T3, then Laptop T3, then Pupper T2 twice:
-
-```bash
-sound-navigation/tools/play_game.sh $PUPPER --stop
-```
+13. Pupper, T2, as soon as the comfort lines have finished (about 10 s): end the run, then motion off.
 
 ```bash
 python3 tools/pupper end
@@ -106,7 +96,25 @@ python3 tools/pupper end
 python3 tools/pupper motion off
 ```
 
-15. End of the session, Pupper, T1:
+14. Pupper, T1: lay Pupper down. Wait for `relax: OK ...`, then carry it, lying, to the laptop (section 4, step 12).
+
+```bash
+bash robot/relax.sh
+```
+
+15. Laptop, T3, from the repo folder: the game. Press **Start** on the page to play.
+
+```bash
+sound-navigation/tools/play_game.sh $PUPPER
+```
+
+16. End of the take: press **Stop** on the game page; Ctrl+C in T3; then in T3:
+
+```bash
+sound-navigation/tools/play_game.sh $PUPPER --stop
+```
+
+17. End of the session, Pupper, T1:
 
 ```bash
 bash stop.sh
@@ -120,7 +128,8 @@ bash stop.sh
 
 | Terminal | Machine | Used for | Stays open with |
 |---|---|---|---|
-| **T1 "robot"** | Laptop, ssh to the Pupper, in `~/sar-pupper/sound-navigation` | `start.sh`, `stand_up.sh`, the e-stop, `stop.sh` | `bash robot/relax.sh --now` typed, not sent, whenever Pupper stands |
+| **STOP "e-stop"** | Laptop, ssh to the Pupper, in `~/sar-pupper/sound-navigation` | Only the e-stop: `bash robot/relax.sh --now`, typed and not sent; press Return to stop Pupper, then type it again. **Nothing else is ever typed here** (anything typed after it is added to the same line, and then nothing relaxes) | `bash robot/relax.sh --now` typed, not sent |
+| **T1 "robot"** | Laptop, ssh to the Pupper, in `~/sar-pupper/sound-navigation` | `start.sh`, `stand_up.sh`, `relax.sh` (laying Pupper down on purpose), `stop.sh`, and any other Pupper command | a prompt |
 | **T2 "control"** | Laptop, ssh to the Pupper, in `~/sar-pupper/sound-navigation` | `python3 tools/pupper ...`: motion, start, dodge, found, end, pause | a prompt |
 | **T3 "game"** | Laptop, in `/Users/victoriama/Desktop/CS123/pi/sar-pupper` | `sound-navigation/tools/play_game.sh` (starts the player on the Pupper, opens the tunnel and the page) | the tunnel while the game runs |
 | **T4 "watch"** (recommended) | Laptop, in the repo folder | `python3 sound-navigation/tools/pupper --url http://$PUPPER:8078 watch`: state, what Pupper says, sound, terrain, dodge, the console | the live view |
@@ -168,7 +177,7 @@ Otherwise: the router's list of connected devices (look for `pupper6`), or the r
 hostname -I
 ```
 
-Then, in **every** laptop terminal (T1 to T4; a variable does not carry over to a new terminal):
+Then, in **every** laptop terminal (STOP and T1 to T4; a variable does not carry over to a new terminal):
 
 ```bash
 export PUPPER=10.16.140.135
@@ -180,7 +189,7 @@ Log in once by hand to a new address **before** running `play_game.sh`: the firs
 ssh -i ~/.ssh/id_ed25519_pupper -o IdentitiesOnly=yes pi@$PUPPER
 ```
 
-### 2.2 Laptop: make sure the code is on GitHub
+### 2.2 Laptop: check the code on GitHub
 
 Laptop:
 
@@ -192,13 +201,13 @@ cd /Users/victoriama/Desktop/CS123/pi/sar-pupper
 git fetch && git status -sb
 ```
 
-The first line must not say `ahead`. If it says `[ahead 3]` (the state on 30 November), push, if you agree the commits are ready:
+The first line must read `## main...origin/main`, with no `[ahead N]`. The code is on GitHub at `e4f8436` or later; this shows what GitHub has:
 
 ```bash
-git push
+git log --oneline -1 origin/main
 ```
 
-(The laptop repo is in the iCloud Desktop, which has cut files short before. After a push, `git log --oneline -1 origin/main` should show the commit you expect. The robot never reads the iCloud copy: it pulls from GitHub.)
+If the first line does say `[ahead N]`, the laptop has commits GitHub does not: push them (`git push`) only if the team agrees they are ready. (The laptop repo is in the iCloud Desktop, which has cut files short before. The robot never reads the iCloud copy: it pulls from GitHub.)
 
 ### 2.3 Pupper: get the code
 
@@ -225,7 +234,7 @@ cd ~/sar-pupper && git pull --ff-only
 git log --oneline -1
 ```
 
-It should show the commit you pushed (`bec804e` or later). If the pull refuses because a calibration file (`projectile-dodging/config/calib/*.yaml`) was changed on both sides, do not force it: see `projectile-dodging/DEPLOY.md`, reference section 1.
+It should show the same commit as GitHub in 2.2 (`e4f8436` or later). If the pull refuses because a calibration file (`projectile-dodging/config/calib/*.yaml`) was changed on both sides, do not force it: see `projectile-dodging/DEPLOY.md`, reference section 1.
 
 ### 2.4 Pupper: the first pull after the rename (once)
 
@@ -347,7 +356,7 @@ It should list a card named "Wireless Mic Rx" or DJI. `start.sh` checks this fir
 cd ~/sar-pupper/sound-navigation && python3 sound-localization/test_channels.py --device pulse --transmitters 4
 ```
 
-**Homing** happens at every `start.sh`: every leg joint drives to its end stop the moment the stack starts. Hold Pupper off the floor by its body (or on its stand) so no leg touches anything, until the legs stop (about 10 s). `start.sh` prints the homing times afterwards and names an uneven leg pair. To read them again, Pupper:
+**Homing** happens at every `start.sh`: every leg joint drives to its end stop the moment the stack starts. Hold Pupper off the floor by its body (or on its stand) so no leg touches anything, from the line `HOMING:` until `start.sh` prints the homing times (`homing finished in ... s`, then `Look at the legs now`), not for a fixed time: the times come only once the controllers have loaded, which can take a minute or more. `start.sh` names an uneven leg pair there too. To read them again, Pupper:
 
 ```bash
 python3 ~/sar-pupper/projectile-dodging/robot/homing_report.py --log /tmp/sar-demo/robot.log
@@ -401,7 +410,7 @@ python3 ~/sar-pupper/personality/doctor.py
 
 In this order; stop at the first that fails and use section 7.
 
-1. Start the stack (section 3) and stand Pupper up. Check `bash robot/legs.sh status` says `ACTIVE`, and practise the stop: send the typed `bash robot/relax.sh --now` once and watch Pupper settle; stand it up again.
+1. Start the stack (section 3) and stand Pupper up. Check `bash robot/legs.sh status` (T1) says `ACTIVE`, and practise the stop: in STOP, press Return on the typed `bash robot/relax.sh --now` and watch Pupper settle; type it again in STOP; stand Pupper up again (T1).
 2. **Sound**, motion off: the clap test in section 3.3, then the survivor calls "Help!" from behind the cardboard; T4's `sound` line should point at the cardboard.
 3. **Dry run**, motion off: `python3 tools/pupper start`; the survivor calls. T4 shows `SEEK` then `ORIENT` with a turn the right way; nothing walks. Then `python3 tools/pupper end`.
 4. **Walking**, motion on, no throws: the whole walk to the cardboard and the stop in front of it. Measure where it stops. If Pupper's distance in T4 differs from the tape by more than 0.5 m, `reckon.forward_factor` in `sound-navigation/config/demo.yaml` needs changing (commit, push, pull, restart).
@@ -415,7 +424,7 @@ In this order; stop at the first that fails and use section 7.
 
 ### 3.1 The command
 
-Pupper, T1, in `~/sar-pupper/sound-navigation`. **Someone holds Pupper off the floor for homing** (the line `HOMING:` appears just before).
+Pupper, T1, in `~/sar-pupper/sound-navigation`. **Someone holds Pupper off the floor for homing**, from the line `HOMING:` until T1 prints `homing finished in ... s` and `Look at the legs now`.
 
 **Full demo, with dodging** (the take):
 
@@ -431,7 +440,7 @@ bash start.sh
 
 What `start.sh` turns on, from the code: robot stack with `gemini_walk` loaded but not active, sound module, navigation with motion **off**, **terrain agility on**, Mission Control server, Pupper's scripted voice, **Gemini off**, no phrase detector; `--dodge` adds the dodge node (disarmed). `--no-view` leaves out Pupper Dodging View (a web page on port 8077), which only costs processor time here; the dodge node still saves every throw, and the page can be started later with `bash ~/sar-pupper/projectile-dodging/robot/dodging_view.sh`.
 
-Do **not** add `--motion` (navigation could walk as soon as a run starts), `--gemini`, `--keyword`, `--no-terrain` (nothing then stops Pupper at the cardboard) or `--no-mission-control` (`tools/pupper` stops working). `bash start.sh --help` lists all the flags.
+Do **not** add `--motion` (navigation could walk as soon as a run starts), `--gemini`, `--keyword`, `--no-terrain` (nothing then stops Pupper at the cardboard) or `--no-mission-control` (`tools/pupper` stops working). `bash start.sh --help` lists the flags (`--no-view` is listed too from the commit after `e4f8436`; at `e4f8436` it works but is not listed). `stop.sh` takes `--help` only: at `e4f8436`, even `bash stop.sh --help` stops everything (being fixed); never pass it any other option.
 
 The stack runs on its own (`setsid nohup`): if the ssh connection drops, everything keeps running; log in again. Logs: `/tmp/sar-demo/robot.log` (the stack), `/tmp/sar-demo/mission_control.log`.
 
@@ -476,7 +485,7 @@ One look instead (Pupper, T2):
 python3 tools/pupper
 ```
 
-Its last line, `systems`, lists IMU, walking, sound, terrain, dodge, voice; a required part that is down reads `... missing`. With Gemini off, `voice missing` is normal (it counts Gemini apps only) and does not block a start. `walking` is present only while Pupper stands.
+Its last line, `systems`, lists IMU, walking, sound, terrain, dodge, voice; a required part that is down reads `... missing`. `voice` is green when Pupper can speak (its recordings, espeak-ng or a Gemini app). `voice missing` means Pupper will be silent: run `personality/doctor.py` (2.7). It does not block a start. `walking` is present only while Pupper stands.
 
 The walking controller (Pupper; exit code 0 = ACTIVE, 1 = loaded not active, 2 = not loaded, 3 = no controller manager):
 
@@ -510,7 +519,7 @@ Clap once 1 m in front of Pupper, then once 1 m to its left. **`bearing` is in d
 ros2 topic echo /mission/mode
 ```
 
-**Terrain**: with Pupper standing on open floor, the `terrain` line in `tools/pupper` should say `nothing tall in view`. If it reads a tall thing at about 0.17 m, the front microphone housings are in the camera's view (they are ignored under 0.25 m, `gauntlet.min_obstacle_range`).
+**Terrain**: navigation switches terrain off while `IDLE`, so check it during a dry run: motion off, Pupper standing on open floor, after `python3 tools/pupper start` (T2). The `terrain` line in `tools/pupper` should then say `nothing tall in view`; `python3 tools/pupper end` afterwards. If it reads a tall thing at about 0.17 m, the front microphone housings are in the camera's view (they are ignored under 0.25 m, `gauntlet.min_obstacle_range`).
 
 **The dodge node**: the `dodge` line in `tools/pupper` (`not armed` is right before a take), and `bash ~/sar-pupper/projectile-dodging/robot/watch.sh` for the camera rates (section 2.6).
 
@@ -524,11 +533,11 @@ tail -f /tmp/sar-demo/robot.log
 
 ## 4. One take, step by step
 
-People: **Operator** at the laptop (T1, T2, T4), behind the start mark; **Survivor** behind the cardboard; **two Throwers** 3 m out on each side, level with the 4 m mark; **Camera**; a **Spotter** near Pupper during stand-up (hands off). There is no gamepad: the operator's stop is `relax.sh --now` in T1.
+People: **Operator** at the laptop (STOP, T1, T2, T4), behind the start mark; **Survivor** behind the cardboard; **two Throwers** 3 m out on each side, level with the 4 m mark; **Camera**; a **Spotter** near Pupper during stand-up (hands off). There is no gamepad: the operator's stop is `bash robot/relax.sh --now`, typed and unsent in the STOP terminal.
 
-The course (along the line from the start mark): second listen at 2 m; throw strips at 3 m and 5 m; cardboard near face about 5.5 m, survivor about 6 m behind it. Pupper is never told where the survivor is.
+The course (along the line from the start mark): second listen at 2 m; throw strips at 3 m and 5 m; cardboard near face about 5.5 m from the start mark, survivor at about 6 m (about 0.45 m behind the cardboard). Pupper is never told where the survivor is.
 
-1. **Place.** Pupper lying on the start mark, facing any way (a random direction shows the listening). Cardboard standing; the survivor behind it, near its middle, about 0.4 m back. Tape measure removed. Laptop with the operator behind the start mark.
+1. **Place.** Pupper lying on the start mark, facing any way (a random direction shows the listening). Cardboard standing; the survivor behind it, near its middle, about 0.45 m back. Tape measure removed. Laptop with the operator behind the start mark.
 
 2. **Stand up.** Operator, Pupper, T1. **PUPPER STANDS UP.** It refuses if Pupper is tilted more than 20° or moving: set it on the floor and let go.
 
@@ -538,13 +547,13 @@ bash robot/stand_up.sh
 
 It must end with `stand up: OK through ... walking controller gemini_walk: ACTIVE (Pupper is standing)`.
 
-3. **Arm the stop.** Operator, T1: type and leave unsent:
+3. **Arm the stop.** Operator, **STOP** terminal: type and leave unsent. Press Return only to stop Pupper; after using it, type it again. Nothing else is ever typed in STOP.
 
 ```bash
 bash robot/relax.sh --now
 ```
 
-4. **Allow motion.** Operator, T2. It asks "Allow motion? ..." (its wording still mentions a gamepad: ignore that); answer `y`. T4 then shows `MOTION ALLOWED`.
+4. **Allow motion.** Operator, T2. It asks "Allow motion? Pupper will walk when a run starts. Keep the stop typed and ready: bash robot/relax.sh --now (no gamepad). [y/N]"; answer `y`. T4 then shows `MOTION ALLOWED`.
 
 ```bash
 python3 tools/pupper motion on
@@ -567,13 +576,13 @@ python3 tools/pupper start
    - `REFIX` at about 2 m: "Call out again, so I can find you." The survivor calls; Pupper corrects its direction.
    - `ZONE2` (gauntlet): walks on, with the listening stops.
 
-8. **Projectiles (only with `--dodge`).** As Pupper reaches the **3 m strips**, Operator, T2:
+8. **Projectiles (only with `--dodge`).** As Pupper reaches the **3 m strips** (T4's top line reads about `3.00 m along`), Operator, T2:
 
 ```bash
 python3 tools/pupper dodge arm
 ```
 
-   **Throwers throw only once T4's `dodge` line says `ARMED`.** If it says `(cannot arm: ...)` instead, it is not armed: "Allow motion is off", "the run is paused", or "Pupper has not set off yet" (arming waits until Pupper has started stepping). While armed Pupper **stands still** and only dodges. Underhand lobs, one ball in the air at a time, 3 s apart, from at least 2 m. About four balls. Then, Operator, T2:
+   **Throwers throw only once T4's `dodge` line says `ARMED`.** If it says `(cannot arm: ...)`, it is not armed YET. The request is kept, and it arms by itself as soon as the reason clears; while armed, Pupper stands still. If you armed too early, send `python3 tools/pupper dodge disarm` now and arm again at the strips. The reasons: "Allow motion is off", "the run is paused", "Pupper has stopped (hold)", "Pupper has not set off yet" (`PREFLIGHT` or `SEEK`), "Pupper is at the cover: no dodging there (a dodge could push it into the cardboard)". (In simulation, an arm sent in `PREFLIGHT` armed itself later and Pupper stood at the start mark until `dodge disarm`.) `start` clears an arm left from before the run. Armed, Pupper **stands still** and only dodges. Underhand lobs, one ball in the air at a time, 3 s apart, from at least 2 m. About four balls. Then, Operator, T2:
 
 ```bash
 python3 tools/pupper dodge disarm
@@ -581,7 +590,7 @@ python3 tools/pupper dodge disarm
 
    **Survivor: call "Help!" right after**: Pupper listens once, turns to the voice (the dodges pushed it off its line) and walks on. Arm at the 3 m strips, not later: a dodge near the cardboard can push Pupper into it.
 
-9. **The stop at the cardboard** (`ARRIVE`, "at the cover"). Terrain agility sees the cardboard (a tall thing at least 0.8 m wide ahead) and Pupper stops about 0.45 m from it, says "I'm here. I can't see you. Can you hear me?" and repeats it every 10 s; after 30 s it adds "I've stopped. I need my team. Still here." and keeps waiting. It **never** walks on by itself. If it stops for something else tall in its lane, T4 says why ("something tall is in my way"): clear it and send `python3 tools/pupper resume`.
+9. **The stop at the cardboard** (`ARRIVE`, "at the cover"). Terrain agility sees the cardboard (a tall thing at least 0.8 m wide ahead). Straight ahead, Pupper stops about 0.6 m from the camera to the cardboard (`gauntlet.obstacle_stop_range`, checked first); the 0.45 m of `arrive.stop_range` applies only when the cardboard is off to the side. It says "I'm here. I can't see you. Can you hear me?" every 10 s; after 30 s it says once "I've stopped. I need my team. Still here." and then waits silently. It **never** walks on by itself. If it stops for something else tall in its lane, T4 says why ("something tall is in my way"): clear it and send `python3 tools/pupper resume`.
 
 10. **Found.** The survivor answers Pupper (for the film); then Operator, T2:
 
@@ -589,33 +598,9 @@ python3 tools/pupper dodge disarm
 python3 tools/pupper found
 ```
 
-   State `RESCUE` (comfort), `/mission/mode` = `comfort`, dodging disarmed. Pupper stands still and says the comfort lines ("I've got you. You're not alone now. ..."). `found` works from any stage of a run, so never send it early by mistake; if you do, `python3 tools/pupper resume` puts the run back where it was.
+   State `RESCUE` (comfort), `/mission/mode` = `comfort`, dodging disarmed. Pupper stands still and says the comfort lines ("I've got you. You're not alone now. ..."). `found` works from any stage of a run, so never send it early by mistake; if you do, `python3 tools/pupper resume` puts the run back where it was (only before `end`).
 
-11. **To the game.** Let the comfort lines finish. To move Pupper to the laptop, lay it down first (never lift a standing Pupper). Operator, T1 (send it, then type the e-stop line again afterwards):
-
-```bash
-bash robot/relax.sh
-```
-
-   Carry Pupper, lying, to about 1 m in front of the laptop, facing it, with **0.5 m of clear floor on each side** (it sidesteps) and room to jump. The survivor stands in front of the laptop's webcam.
-
-12. **Start the game.** Laptop, T3, in the repo folder:
-
-```bash
-sound-navigation/tools/play_game.sh $PUPPER
-```
-
-   It starts the player on the Pupper (`robot/start_game.sh`), opens the tunnel and opens `http://localhost:8770` (if laptop port 8770 is taken it picks another and says so). On the page: allow the camera, press **Use webcam**, then **Calibrate** (the survivor's hips and shoulders in view); pick the Level. **Pressing Start stands Pupper up and it plays** (its own controller, `sar_walk`, takes the legs). The left runner is the survivor's (webcam, or arrow keys), the right is Pupper's.
-
-13. **End the game.** Press **Stop** on the page: Pupper stands still. Then Ctrl+C in T3 (closes the tunnel; the player keeps running), and Laptop, T3:
-
-```bash
-sound-navigation/tools/play_game.sh $PUPPER --stop
-```
-
-   The player lets go of the legs and Pupper lies down; the laptop's tunnels to it are closed.
-
-14. **End the run.** Operator, T2:
+11. **End the run.** As soon as the comfort lines have finished (about 10 s), Operator, T2:
 
 ```bash
 python3 tools/pupper end
@@ -625,9 +610,33 @@ python3 tools/pupper end
 python3 tools/pupper motion off
 ```
 
-   T4: `IDLE`, `dry run (motion off)`.
+   T4: `IDLE`, `dry run (motion off)`. Navigation sends nothing to the legs in comfort or after `end`, and the game does not need comfort (`play_game.sh` and the player never look at the mission's state), so ending here changes nothing for the game. Pupper is still standing.
 
-**Without the game**: after `found`, Operator, T2, `python3 tools/pupper end`, `python3 tools/pupper motion off`, then T1 `bash robot/relax.sh`.
+12. **To the game.** To move Pupper to the laptop, lay it down first (never lift a standing Pupper). Operator, T1 (not STOP):
+
+```bash
+bash robot/relax.sh
+```
+
+   Wait for `relax: OK ...`. Carry Pupper, lying, to about 1 m in front of the laptop, facing it, with **0.5 m of clear floor on each side** (it sidesteps) and room to jump. The survivor stands in front of the laptop's webcam.
+
+13. **Start the game.** Laptop, T3, in the repo folder:
+
+```bash
+sound-navigation/tools/play_game.sh $PUPPER
+```
+
+   It starts the player on the Pupper (`robot/start_game.sh`), opens the tunnel and opens `http://localhost:8770` (if laptop port 8770 is taken it picks another and says so). It also prints the player's own hint "ready. Laptop: ssh -N -L 8770:..."; ignore that line: `play_game.sh` opens the tunnel itself. On the page: allow the camera, press **Use webcam**, then **Calibrate** (the survivor's hips and shoulders in view); pick the Level. **Pressing Start stands Pupper up and it plays** (its own controller, `sar_walk`, takes the legs). The left runner is the survivor's (webcam, or arrow keys), the right is Pupper's.
+
+14. **End the game.** Press **Stop** on the page: Pupper stands still. Then Ctrl+C in T3 (closes the tunnel; the player keeps running), and Laptop, T3:
+
+```bash
+sound-navigation/tools/play_game.sh $PUPPER --stop
+```
+
+   The player lets go of the legs and Pupper lies down; the laptop's tunnels to it are closed.
+
+**Without the game**: steps 10 and 11 as above, then T1 `bash robot/relax.sh`.
 
 ---
 
@@ -644,7 +653,7 @@ bash robot/relax.sh
 ```
 
 4. Carry Pupper, lying, back to the start mark, facing a new random direction. Stand the cardboard up, collect the balls, remove anything from the line.
-5. Check, Pupper T2: `python3 tools/pupper` shows `IDLE`, `dry run (motion off)`, `dodge ... not armed`.
+5. Check, Pupper T2: `python3 tools/pupper` shows `IDLE`, `dry run (motion off)`, `dodge ... not armed`. Check STOP still shows `bash robot/relax.sh --now` typed and unsent (type it again if it was used).
 6. Start again from section 4, step 2 (stand up).
 
 Restart the stack (`bash stop.sh`, then `bash start.sh --dodge --no-view`, holding Pupper for homing) only after a `git pull`, a config change, a battery change, or a crash.
@@ -659,7 +668,7 @@ Pupper, T1, in `~/sar-pupper/sound-navigation`. It relaxes the legs first (Puppe
 bash stop.sh
 ```
 
-It should end with `sound navigation: all stopped`. On the laptop: Ctrl+C in T3 and T4.
+It should end with `sound navigation: all stopped`. Never pass it an option. Since the commit after `e4f8436` it refuses any option but `--help`, and refuses to run on a Mac; at `e4f8436` itself even `--help` stopped everything. On the laptop: Ctrl+C in T3 and T4; clear the typed line in STOP (Ctrl+U) or close it.
 
 To switch the robot off afterwards, shut the Pi down before removing the battery (Pupper):
 
@@ -673,14 +682,14 @@ sudo poweroff
 
 ### 7.1 Stopping Pupper with no gamepad
 
-Keep `bash robot/relax.sh --now` **typed and unsent in T1** whenever Pupper stands. From fastest-acting to most complete:
+Keep `bash robot/relax.sh --now` **typed and unsent in the STOP terminal** whenever Pupper stands, and type nothing else there (anything typed after it joins the same line, `--nowbash ...`, and `relax.sh` then refuses with "unknown option": nothing relaxes). After using it, type it again. From fastest-acting to most complete:
 
 | Level | Where | Command | Effect |
 |---|---|---|---|
 | Soft stop | Pupper, T2 | `python3 tools/pupper pause` | Navigation stops walking at once and holds Pupper still, standing; dodging is disarmed while paused. `python3 tools/pupper resume` carries on. Does nothing in comfort or during the game |
-| **The e-stop** | Pupper, T1 | `bash robot/relax.sh --now` | Every leg controller off: Pupper drops to the floor. Takes the legs back from the game first. Takes a few seconds to act (ROS start-up on the Pi; **UNVERIFIED**, never timed) |
+| **The e-stop** | Pupper, STOP (press Return) | `bash robot/relax.sh --now` | Every leg controller off: Pupper drops to the floor. Takes the legs back from the game first. Takes a few seconds to act (ROS start-up on the Pi; **UNVERIFIED**, never timed) |
 | Everything | Pupper, T1 | `bash stop.sh` | Relaxes first, then stops the whole stack |
-| ssh dead, HTTP alive | Laptop, T4 (Ctrl+C the watch first) | `python3 sound-navigation/tools/pupper --url http://$PUPPER:8078 --yes relax` | Mission Control runs `robot/relax.sh` (without `--now`) on the Pupper |
+| ssh dead, HTTP alive | Laptop, T4 (Ctrl+C the watch first) | `python3 sound-navigation/tools/pupper --url http://$PUPPER:8078 --yes relax` | Mission Control runs `robot/relax.sh` (without `--now`) on the Pupper. `tools/pupper` waits only 15 s, but this relax can take up to 60 s: if it says "does not answer ... timed out", the relax is still running: check `python3 sound-navigation/tools/pupper --url http://$PUPPER:8078 status` after 20 s before trying anything else |
 | During the game | The page | **Stop** | Pupper stands still; then the e-stop if needed |
 | Nothing answers | The robot | Switch off its power | Last resort (where the switch is on this build: **UNVERIFIED**) |
 
@@ -703,7 +712,7 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 | Symptom | Do |
 |---|---|
 | `git pull` says "would lose untracked files in them: path-navigation" | The first pull after the rename: section 2.4 |
-| `git pull` brings nothing new / `start.sh` not found | The commits are not on GitHub: section 2.2 (Laptop `git push`), then pull again |
+| `git pull` brings nothing new / `start.sh` not found | Check 2.2: GitHub must have `e4f8436` or later. Then pull again (2.3; the first pull after the rename is 2.4) |
 | `start.sh`: "A robot stack is already running" | `bash stop.sh`, then start again |
 | `start.sh`: `NO DJI RECEIVER` | Plug it in (Q mode, transmitters on), check `arecord -l`, then `bash stop.sh` and start again |
 | `start.sh`: `SOUND MODULE PROBLEM`, or `/sound/status` has `"alive": false` | `grep -a -e Selected -e Four-channel -e "Could not" /tmp/sar-demo/robot.log`; replug the receiver; `bash stop.sh`, start again. The node restarts the script by itself if the receiver was still waking up |
@@ -717,14 +726,15 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 | `tools/pupper`: "Mission Control does not answer" | `tail /tmp/sar-demo/mission_control.log`. Restart the stack (`bash stop.sh`, `bash start.sh --dodge --no-view`), or restart the server alone (7.3) |
 | Laptop: T4 cannot reach `http://$PUPPER:8078` but T2 works | A network filter: Laptop, own terminal, `ssh -i ~/.ssh/id_ed25519_pupper -o IdentitiesOnly=yes -N -L 8078:localhost:8078 pi@$PUPPER`, then `python3 sound-navigation/tools/pupper --url http://localhost:8078 watch` |
 | `start` does nothing; console: `preflight failed: missing ...` | The named part is down. `walking`: stand Pupper up first. `terrain`: do not start; restart the stack. `sound`: see above |
-| `dodge arm` sent but T4 shows `(cannot arm: ...)` or `dodge NOT RUNNING` | Motion off, run paused, Pupper not yet stepping, or the stack was started without `--dodge` |
+| `dodge arm` sent but T4 shows `(cannot arm: ...)` | Not armed YET: the request is kept and arms by itself as soon as the reason clears (motion off, run paused, hold, Pupper not set off yet, or at the cover); while armed, Pupper stands still. Armed too early: `python3 tools/pupper dodge disarm`, and arm again at the 3 m strips |
+| T4 shows `dodge NOT RUNNING` | The stack was started without `--dodge` |
 | Dodging slow (camera rates under 15 a second) | `sudo systemctl stop llm-agent`; make sure Dodging View is not running (`--no-view`); close any Mission Control page |
 | A ball knocks Pupper over | T4 shows paused. `bash robot/stand_up.sh --again`, then `python3 tools/pupper resume` |
 | Pupper settles onto the floor mid-run | Paused ("the walking controller is not active"). `bash robot/stand_up.sh`, then `python3 tools/pupper resume` |
 | T4: `HOLD`, "terrain agility has gone quiet" | The camera or terrain node stopped: look at the end of `/tmp/sar-demo/robot.log` (`tail -n 80 /tmp/sar-demo/robot.log`). `python3 tools/pupper end`, restart the stack |
 | T4: `HOLD`, "no progress along the line for 25 s" | Something blocks it or the legs slip: clear it, `python3 tools/pupper resume` |
 | Pupper stopped in front of something that is not the cardboard | Remove it, `python3 tools/pupper resume` (it walks on once the lane is clear) |
-| Pupper walks toward the cardboard and does not stop | **E-stop now** (T1). Then check terrain was on (`grep "terrain agility ready" /tmp/sar-demo/robot.log`) and the cardboard is at least 0.8 m wide, tall and matte |
+| Pupper walks toward the cardboard and does not stop | **E-stop now** (Return in STOP). Then check terrain was on (`grep "terrain agility ready" /tmp/sar-demo/robot.log`) and the cardboard is at least 0.8 m wide, tall and matte |
 | `found` sent by mistake | `python3 tools/pupper resume` |
 | Pupper turns the wrong way at the start | `python3 tools/pupper end`, put it back, `start` again. Repeated: check the sound sign (section 3.3, clap test) |
 | T4 suddenly `IDLE`, `dry run` mid-session | The navigation node restarted by itself (it respawns): motion is off again. `python3 tools/pupper motion on` before the next start |
@@ -744,6 +754,20 @@ Needed only if `tools/pupper` cannot reach it while the rest runs. In an **inter
 pkill -f "[t]ools/mission_control.py"
 ```
 
+Check it has gone. Continue only when this prints nothing:
+
+```bash
+pgrep -fa "[t]ools/mission_control.py"
+```
+
+If it still prints a line, force it, then check again with the `pgrep` line:
+
+```bash
+pkill -9 -f "[t]ools/mission_control.py"
+```
+
+Then start it again:
+
 ```bash
 setsid nohup bash -c "source robot/env.sh; exec python3 -u tools/mission_control.py --robot" > /tmp/sar-demo/mission_control.log 2>&1 < /dev/null &
 ```
@@ -757,16 +781,16 @@ python3 tools/pupper
 ## 8. Precautions and things to beware of
 
 **Safety**
-- **No gamepad, so no joystick e-stop.** The stop is `bash robot/relax.sh --now` in T1, typed and unsent whenever Pupper stands. Practise it once at the start of the session. It is not instant (a few seconds); `python3 tools/pupper pause` in T2 stops the walking faster but leaves Pupper standing.
+- **No gamepad, so no joystick e-stop.** The stop is `bash robot/relax.sh --now` in the STOP terminal, typed and unsent whenever Pupper stands; nothing else is ever typed there, and after using it you type it again. Practise it once at the start of the session. It is not instant (a few seconds); `python3 tools/pupper pause` in T2 stops the walking faster but leaves Pupper standing.
 - **Motion is off when the stack starts** and stays off until `python3 tools/pupper motion on`. Turn it off again at the end of every take. If the navigation node restarts, motion is off again.
 - Pupper stands up only with `stand_up.sh` (or the game's Start). Floor clear, 1.5 m around it, nobody touching it. **Never lift a standing Pupper**: relax it first.
-- During homing (every `start.sh`) the legs drive to their end stops: hold Pupper off the floor, no leg touching anything.
+- During homing (every `start.sh`) the legs drive to their end stops: hold Pupper off the floor, no leg touching anything, from `HOMING:` until T1 prints `homing finished in ... s`.
 - Nobody within 1.5 m of the line during a take; nothing within 1 m of it. Operator and camera behind the start mark or behind the throwers.
 - The game: Pupper sidesteps and jumps. 0.5 m clear each side, nobody between Pupper and the laptop.
-- During the game the laptop's screen shows the page, and the terminals are behind it. Keep T1 reachable (Cmd+Tab, or a corner of the screen), or keep a second ssh session with the e-stop on another device.
+- During the game the laptop's screen shows the page, and the terminals are behind it. Keep the STOP terminal reachable (Cmd+Tab, or a corner of the screen), or keep a second STOP session with the e-stop typed on another device.
 
 **Throwing**
-- Throw **only while T4 shows `ARMED`**. `sent` after `dodge arm` does not mean armed (it waits for motion on and for Pupper to have set off). If in doubt, do not throw.
+- Throw **only while T4 shows `ARMED`**. `sent` after `dodge arm` does not mean armed. If it says `(cannot arm: ...)`, it is not armed YET. The request is kept, and it arms by itself as soon as the reason clears; while armed, Pupper stands still. If you armed too early, send `python3 tools/pupper dodge disarm` now and arm again at the strips. If in doubt, do not throw.
 - From at least 2 m, underhand lobs, one ball in the air at a time, 3 s apart; front and back throws high. Baskets behind the throwers.
 - Arm at the 3 m strips, disarm when the throws end. `found` and `end` disarm for good. `pause` and `motion off` disarm only for as long as they last: `resume` or `motion on` arms it again if `dodge disarm` was never sent.
 - Use `python3 tools/pupper dodge arm`, never `projectile-dodging/robot/watch.sh arm` during the demo: navigation re-sets the dodge node to its own arm state about once a second, so a hand-armed node is disarmed again (or the reverse).
@@ -798,7 +822,7 @@ python3 tools/pupper
 - `tools/pupper motion on` and `tools/pupper stand` ask before acting (answer `y`); from a script or a non-interactive ssh line they refuse unless `--yes` is added.
 
 **Power**
-- Battery above 16.5 V before starting (`start.sh` prints it). A take is 2 to 3 minutes plus the game; keep a charged spare. Changing the battery means `bash stop.sh`, swap, `bash start.sh ...` with homing again.
+- Battery above 16.5 V before starting (`start.sh` prints it). Time budget for one take: opening line about 5 s; about 1.5 min from `start` to the cover (77 s in a clean simulated take, including about 15 s standing for the throws); comfort lines about 10 s; `play_game.sh` up to about 50 s to open the page; then the game. If T4 is still in `SEEK` after 60 s with the survivor calling, `end` and restart the take. Keep a charged spare. Changing the battery means `bash stop.sh`, swap, `bash start.sh ...` with homing again.
 
 ---
 
@@ -806,7 +830,7 @@ python3 tools/pupper
 
 Checked on the laptop on 30 November: every script passes `bash -n`; the `--help` of `start.sh`, `stand_up.sh`, `relax.sh`, `legs.sh`, `play_game.sh`, `tools/pupper` and `mission_control.py`; every `tools/pupper` verb used here (`status`, `watch`, `log`, `motion on|off`, `start`, `start --anyway`, `dodge arm|disarm`, `pause`, `resume`, `found`, `end`, `goto comfort`, `bearing 30`, `--url`, `--yes`) against the Mission Control simulator, including a whole simulated take; the sound-navigation tests (96 passed, 1 skipped). Not checked:
 
-- Anything on the robot: nothing in `bec804e` has run there, and the commits were not on GitHub when this was written.
+- Anything on the robot: nothing in the commits up to `e4f8436` had run there when this was written (they are on GitHub; the Pupper still has to pull them).
 - `ping -c 1 pupper6.local` on the venue network; the robot's screen showing its address.
 - pytest on the Pupper; espeak-ng on the Pupper; whether `llm-agent` starts at boot.
 - How long `relax.sh --now` takes to act.

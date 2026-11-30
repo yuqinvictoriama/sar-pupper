@@ -5,12 +5,253 @@ long it takes, and where the full steps are. Items marked **(you)** need you
 at the robot. Items marked **(code)** are changes still to be made in the
 code; most need a test on the robot afterwards.
 
-Two Claude sessions write this file, each in its own sections:
+Three Claude sessions write this file, each in its own sections:
 
+- **Sound navigation and running the demo (30 Nov)**, from the "Demo path navigation" session.
 - **Projectile dodging: calibration, room, rolling balls, two balls**, from the
   "System limits" session.
 - **Projectile dodging: speed, camera rate, robot response** (items 11–17),
   from the "Issues" session.
+
+---
+
+## Sound navigation and running the demo (30 Nov)
+
+From the "Demo path navigation" session, 30 Nov. This covers the list of demo problems from 29 Nov. Everything
+below is pushed (`e4f8436` and later). **None of it has run on the Pupper yet**: it was not on the network
+(no answer on 10.16.140.135 or 192.168.1.73) while this was done. It is tested in simulation and with the test
+suite only.
+
+### What you need to do, in order (you)
+
+1. **Turn the Pupper on and find its address** (`stripped-run.md` §2.1). Then
+   `ssh -i ~/.ssh/id_ed25519_pupper -o IdentitiesOnly=yes pi@<address>`.
+2. **First pull after the folder rename (about 5 min).** `path-navigation/` is now `sound-navigation/`, and the
+   old name is a link to it. On the Pupper, the old folder has untracked data (`data/`, `models/`), which
+   stops a plain `git pull`. Follow `stripped-run.md` §2.4 (the same as `sound-navigation/DEPLOY.md`, "The first pull after the rename") step by step.
+   It moves the untracked files aside, pulls, and copies them back. Every later pull is a plain
+   `git pull --ff-only`.
+3. **Start the stack the new way:**
+   `bash ~/sar-pupper/sound-navigation/start.sh --dodge` (the full demo). Without `--dodge` you get sound
+   navigation only.
+   - The last lines should say the walking controller is loaded.
+   - Gemini is off. Pupper speaks the recorded lines instead.
+4. **Stand up and relax without a gamepad:** `bash robot/stand_up.sh`, then `bash robot/relax.sh --now`.
+   Time how long `relax.sh --now` takes to act: with no gamepad it is the stop. It has never been timed.
+5. **Rehearse one take with `stripped-run.md` only** (no web page), with motion on, in a clear space:
+   - Check that Pupper steps toward the first "Help!" within about 10 s.
+   - Check that it stops in front of the cardboard on its own.
+   - Then send `found` and start the game with `tools/play_game.sh` from the laptop.
+6. **Check the cover stop at full walking speed** with the real cardboard. Straight ahead it should stop about 0.6 m from
+   the camera (`gauntlet.obstacle_stop_range`). If it comes closer than 0.4 m, raise that value in
+   `config/demo.yaml`.
+7. **Voice:** start.sh copies the 14 recorded lines into `personality/clips/` without overwriting recordings
+   already there.
+   - The recordings were made on a Mac (voice "Samantha"), so a robot that kept Gemini's 29 Nov recordings
+     will mix two voices.
+   - To use one voice, delete `personality/clips/*.wav` on the robot before starting.
+   - Check that `espeak-ng` is installed, as the fallback: `which espeak-ng`.
+8. **Decide on Gemini Live for filming.** My recommendation is to keep it off (see "Gemini Live" below).
+
+### What changed, point by point
+
+**1. Pupper sometimes could not stand up at start-up.** Two causes, found in the code (no robot logs could be
+read):
+- Every controller starts inactive. Stand up only worked through the lab's robot server on port 8000, and
+  that server runs only when Pupper's voice is started. Without it, Stand up failed.
+- `gemini_walk` itself can fail to load while the cameras, terrain, sound and navigation all start at
+  once, because the Pi's four cores are full.
+
+Fixes:
+- `robot/legs.sh` talks to the controller manager directly. It loads `gemini_walk` if the launch missed it
+  and reports its state.
+- `start_demo.sh` loads it after the controllers come up and prints a plain line at the end:
+  "walking controller: loaded, not active (Pupper lying down)", or the problem.
+- `robot/stand_up.sh` and `robot/relax.sh` work with or without the voice server. They check that the
+  controller really switched, and the last line says OK or FAILED.
+- `stand_up.sh` refuses if Pupper is tilted or being moved.
+- `start_demo.sh` also now warns about homing (legs off the floor), the battery, and the `llm-agent`
+  service, as projectile-dodging's start does.
+
+**2. Buttons that did not do the whole job.** Each Mission Control button was traced to what it really does on
+the robot.
+- **Stand up and Relax** now run `robot/stand_up.sh` and `robot/relax.sh`, the same scripts as the terminal.
+- **Arm dodging** now does every step a dodge needs, in order:
+  1. It refuses with a clear message if the dodge node is not running (start with `--dodge`).
+  2. It offers to stand Pupper up and turn on Allow motion, with a confirm.
+  3. It arms.
+  4. It checks that the dodge node really says armed within 6 s.
+
+  When it cannot arm, the button says why (motion off, run paused, at the cover, and so on). It is never
+  armed at the cover: in simulation, a dodge there pushed Pupper into the cardboard.
+- **End** now also disarms dodging. Before, dodging could stay armed after a take.
+- **Found: comfort** replaces the phrase button (point 9).
+- One thing does not change: `projectile-dodging/robot/watch.sh arm` must not be used inside the demo.
+  Navigation re-sets the dodge node's arm state every second, so it would be undone. Use
+  `tools/pupper dodge arm` or the button.
+
+**3. Mission Control or the terminal?** Mission Control is not connected to a terminal.
+- It is a small web server on the Pupper.
+  - Its buttons publish fixed commands on `/nav/command`, call the stand-up, relax and game scripts, or run
+    a fixed list of read-only checks.
+  - It cannot run arbitrary commands, by design.
+- `tools/pupper` is a terminal client of that same server, so the server must be running either way. It
+  starts with the stack.
+
+The options:
+
+| | For | Against |
+|---|---|---|
+| Buttons only | One page shows the state; confirms; nobody types during a take | A button that does one step of a six-step job fails silently; the page can be stale after a `git pull` (restart needed); no way to start or stop the stack |
+| Terminal only | You see exactly what runs and every error; works when the page is not open; covers start, stop and recovery | Typing under pressure; SSH addresses change; no picture of where Pupper is |
+| Both, every button calling the same script as the terminal | One implementation, so they cannot disagree; the terminal is always the fallback | More work (now done for Stand up, Relax and Arm dodging) |
+
+**Recommendation:** run the take from the terminal with `stripped-run.md`, as you asked. Use the terminal for
+starting and stopping either way. Keep the page open on a second screen only to watch, if that helps.
+
+**4. `stripped-run.md`** (repo root) is the whole demo from a terminal:
+- the commands and which machine each runs on;
+- the scripts;
+- the flow of a take, with who does what;
+- between takes, stopping, and emergencies (a symptom → command table);
+- precautions.
+
+One agent wrote it and two others checked it independently, one command by command against the code and one
+by rehearsing a whole take against the simulator. Their fixes are in. The rehearsal also showed that
+`bash stop.sh --help` used to stop everything: `stop.sh` and `stop_demo.sh` now refuse unknown options, and
+refuse to run on a Mac, where they would kill the laptop's own processes.
+
+**5. A `sound-navigation/` folder with its own `start.sh` and `DEPLOY.md`.**
+- Everything for sound navigation was already in one folder, under the name `path-navigation/`, so it was
+  renamed: navigation, the sound module and the partner's `sound-localization/` script, Mission Control,
+  the simulator and the tests.
+- `path-navigation` remains as a link, so old commands still work.
+- New in it:
+  - `start.sh`: robot stack, sound module, navigation (motion off), terrain agility, Mission Control and the
+    recorded voice. Gemini, the phrase detector and the dodge node are off. Flags: `--dodge`, `--gemini`,
+    `--stand`, `--no-voice` and others; `bash start.sh --help` lists them.
+  - `stop.sh` and `DEPLOY.md`.
+  - `robot/stand_up.sh`, `robot/relax.sh`, `robot/legs.sh` and `tools/play_game.sh`.
+
+**6. Step-and-listen: Pupper moves as soon as it has a sense of the direction.**
+- On the first usable "Help!", Pupper turns toward it and walks 0.3 m (`seek.step_m`).
+- It stops and listens for up to 6 s, blends the new direction in, and steps again.
+- It commits to its line once 3 bearings agree within 15°, or after 6 steps. It then walks the line with the
+  listening stops every metre, as before.
+- A single far-off bearing counts as an echo unless it repeats.
+
+Two independent simulation runs (one by the agent that built it, one by a second agent with its own sound
+model) give the same result:
+
+| | Before | After |
+|---|---|---|
+| First forward step after the first call (median) | 28–31 s | 9.5 s |
+| Runs still waiting after 30 s | 184 of 360 | 17 of 360 |
+| Reaches the cover | 69–73% | 84% |
+| At bearing error 5° / 10° / 20° | 91–93% / 73–80% / 43–45% | 95–98% / 89–91% / 65–67% |
+| Walked into the cover | 0 | 0 |
+
+- Every remaining failure is a wrong line from echoes: Pupper stops beside the cover or at the floor end. It
+  never stalls.
+- The second agent also found that a step could be taken while the camera node was dead. That is fixed: a
+  step now holds if terrain agility goes quiet, as the walk already did.
+
+**7. Gemini Live said the victim was found when they had not been.** Causes, from the code:
+- Gemini listens on the same DJI microphones as navigation, so the person standing next to Pupper is the
+  loudest voice it hears. The real survivor behind the cardboard is faint, and the browser's noise
+  suppression makes them fainter still.
+- It sees that person in its camera frames.
+- It keeps the same conversation across takes, so earlier comfort lines and names stay in its memory.
+- The Live model answers every turn it hears; a prompt cannot make it stay quiet.
+
+Fixes made:
+- The prompt now says that until Pupper arrives at the cover it has reached nobody, and that a voice close by
+  is a bystander, never the survivor.
+- On duty, Gemini may only stop or lie down. Before, it could also do "what your team asks for by name".
+
+The real fix is to run without Gemini (point 12).
+
+**8. The gap between a direction shown in Mission Control and Pupper walking that way.**
+
+Fixed:
+- It waited for 2 agreeing bearings, or 12 s after one, even while the page already showed a fix.
+- After turning it doubted again (up to two more turns) before the first step.
+- A turn that did not finish was held after 14 s.
+- The walking-controller check paused the run on a stale list just as Pupper had to move.
+- Directions sent by clicking the compass during the walk were dropped.
+- The phrase detector being missing stopped Start.
+- Walk-arounds put terrain into a hold.
+- Two bugs in the code that homes in on the cover:
+  - it under-turned toward the cover;
+  - the floor-end stop measured walked distance, not distance from the start.
+
+Not changed, by design:
+- With Allow motion off, nothing moves (a dry run).
+- Bearings are not used while Pupper moves or talks, or for 0.6 s after it stops.
+- A restart of navigation turns motion off again.
+
+**9. The phrase detector is gone from the mission.**
+- When Pupper reaches the survivor, end the search with `tools/pupper found` (or Mission Control's
+  **Found: comfort**, or `found` in its console).
+- It works from any stage of a run and clears dodging. `phrase` is kept as another name for it.
+- The detector no longer starts (`--keyword` brings it back, for tests).
+
+**10. Obstacles: stop, never walk around.**
+- Something tall in the lane in front stops Pupper (stage "At the cover"). It never walks around and never
+  backs off. It waits for the operator: `found`, or `resume` if it was not the cover.
+- `resume` walks on only once the lane is clear.
+- Terrain agility is therefore on by default in `start.sh`. Without it nothing would stop Pupper at the
+  cardboard.
+
+**11. Gemini switching languages.**
+- The Live model Pupper uses takes no language setting: it picks the language from what it hears. Noise,
+  accents and its own echo through the DJI microphones set it off.
+- The "respond only in English" rule is now the first line of the prompt.
+- With Gemini off (point 12), Pupper's recorded lines are English only.
+
+**12. Run without Gemini Live? Yes, for filming (recommended).**
+- With Gemini off:
+  - the false "found", the language switches, and speech that does not match the motion all go away;
+  - every line is the same in every take and comes at the right moment;
+  - Stand up still works.
+- What you lose:
+  - the comfort conversation (Pupper's questions to the survivor), free chat, and voice commands;
+  - the three comfort lines ("I've got you. You're not alone now…") remain, as a recording.
+- `start.sh` runs this way by default; `--gemini` brings it back.
+- If you do bring Gemini back, start a fresh session before every take: press the power button, then WAKE
+  PUPPER.
+- A stronger fix needs a change in the lab's Gemini app (`geminiLive.ts`): mute its microphone and camera
+  from the start event until the saved event. That code was not changed: it is the lab's.
+
+**13. Subway surfers from the terminal.**
+- After `found`, run this on the laptop:
+  `sound-navigation/tools/play_game.sh <address>`
+  - It starts the player on the Pupper.
+  - It opens the SSH tunnel.
+  - It opens the game's page in the laptop's browser, where the laptop's webcam sees the human player.
+- Ctrl+C closes the tunnel; `--stop` stops the player.
+- I chose this over turning Mission Control's page into the game: the game's page needs the webcam, which the
+  browser allows only on `localhost`, so the tunnel is needed either way.
+- The player itself has still never run on the real Pupper.
+
+**14. Standing up with no gamepad.** Covered in point 1:
+- `bash robot/stand_up.sh` stands Pupper up;
+- `bash robot/relax.sh --now` relaxes it;
+- `bash start.sh --stand` stands it up at the end of start-up.
+
+With no gamepad there is no hardware e-stop. Keep `bash robot/relax.sh --now` typed and ready in a terminal
+of its own (the STOP terminal in `stripped-run.md`) during every take, and type nothing else there: anything
+typed after it is added to the same line and breaks it.
+
+### Still open
+
+- **(you)** Everything above on the real Pupper: steps 1–6 of the list at the top.
+- **(code)** With a large bearing error (20°) only about two runs in three reach the cover in simulation.
+  Fewer echoes in the room (keep the survivor away from walls and corners) helps more than code.
+- **(code)** The second listen at 2 m can come straight after Pupper commits to its line. Its trigger counts
+  the zig-zag of the steps as distance. Low impact.
+- **(code, optional)** Mute Gemini's microphone and camera during the search in the lab's app (point 12), if
+  Gemini comes back.
 
 ---
 

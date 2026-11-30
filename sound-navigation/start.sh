@@ -15,9 +15,10 @@
 #   bash start.sh --keyword        also the phrase detector (normally the operator ends the search with `found`)
 #   bash start.sh --no-sound       no sound module (send bearings by hand: tools/pupper bearing 30)
 #   bash start.sh --no-game        comfort does not offer the subway-surfers player
+#   bash start.sh --no-view        no Pupper Dodging View (port 8077): saves CPU for the dodge node
 #
 # Before: the DJI Mic 3 receiver plugged into the Pupper in Q mode, the four transmitters on (DEPLOY.md).
-# After:  bash robot/stand_up.sh (or --stand), then tools/pupper motion on, tools/pupper start --anyway.
+# After:  bash robot/stand_up.sh (or --stand), then tools/pupper motion on, tools/pupper start.
 # Stop:   bash stop.sh. Logs: /tmp/sar-demo/. Everything else: DEPLOY.md.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -34,7 +35,7 @@ while [ $# -gt 0 ]; do
     --stand|--motion|--keyword|--no-keyword|--no-sound|--no-game|--no-mission-control|--mission-control|--no-view)
       PASS+=("$1") ;;
     --sound|--game) PASS+=("$1" "${2:-}"); shift ;;
-    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option $1 (bash start.sh --help lists them)"; exit 1 ;;
   esac
   shift

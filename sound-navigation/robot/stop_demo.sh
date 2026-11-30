@@ -1,6 +1,14 @@
 #!/bin/bash
 # Stop everything robot/start_demo.sh started. The motors relax: Pupper settles onto the floor.
 HERE=$(cd "$(dirname "$0")" && pwd)
+case "${1:-}" in
+  "") ;;
+  -h|--help) echo "bash robot/stop_demo.sh: stops everything start_demo.sh started (no options)"; exit 0 ;;
+  *) echo "stop_demo.sh takes no options: nothing stopped"; exit 2 ;;
+esac
+# These scripts stop processes by name: on a laptop they would kill the laptop's own copies (Mission Control's
+# simulator, for one). They belong on the Pupper only.
+if [ "$(uname -s)" = "Darwin" ]; then echo "$(basename "$0") runs on the Pupper, not on this Mac: ssh to the Pupper first"; exit 2; fi
 REPO=$(dirname "$(dirname "$HERE")")
 # 0. The subway-surfers player, if comfort started it: it lets go of the legs if its controller holds them.
 bash "$HERE/stop_game.sh" 2>/dev/null
