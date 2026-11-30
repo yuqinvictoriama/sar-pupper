@@ -196,7 +196,8 @@ class Comfort:
     # Run once by robot/nav_node.py when the comfort state starts: the subway-surfers player
     # (robot/start_game.sh; it moves nothing until Start is pressed on the game's page).
     # Empty: nothing is run; the game's own code can watch /mission/mode instead (it reads "comfort").
-    command: str = "bash robot/start_game.sh"
+    # Empty since 29 Nov evening: Mission Control's "Start subway surfers" button runs robot/start_game.sh in comfort.
+    command: str = ""
     cwd: str = ""                   # folder to run it in (empty: path-navigation/)
 
 

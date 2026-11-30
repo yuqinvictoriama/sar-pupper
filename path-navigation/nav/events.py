@@ -131,7 +131,8 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
         return c("Survivor", "THE PHRASE: \"You found me, Pupper!\" clearly, toward Pupper. Repeat every 3 seconds.", "go")
     if state == "RESCUE":
         return c("Survivor", "Pupper found you: comfort and subway surfers. Put the cardboard down, answer Pupper, "
-                             "then set Pupper in front of the game monitor and play together.", "done")
+                             "then set Pupper in front of the game monitor. Operator: press Start subway surfers, "
+                             "then Start on the game's page, and play together.", "done")
     if state == "PAUSED" and "walking controller" in (reason or ""):
         return c("Operator", "Paused: Pupper is not standing (no walking controller). Press Stand up, then Resume.",
                  "stop")

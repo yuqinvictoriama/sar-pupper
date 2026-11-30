@@ -50,6 +50,9 @@
   #motion input { accent-color: var(--stop); width: 16px; height: 16px; margin: 0; }
   #motion.on { background: var(--stop); border-color: var(--stop); font-weight: 600; }
   #bar #throws.on { background: #63C416; border-color: #63C416; color: #10230A; font-weight: 600; }
+  #bar #gamebtn { background: #F2B705; border-color: #F2B705; color: #2A2100; font-weight: 600; }
+  #bar #gamebtn.on { background: transparent; color: #fff; border-color: #F2B705; }
+  #gamebox { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 12px; font-size: 13px; }
 
   /* ---- the cue: the one thing the people in the room should be doing now */
   #cue { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 12px 22px;
@@ -171,7 +174,8 @@
   <span id="modechip">CONNECTING</span>
   <div id="run" aria-live="polite"></div>
   <label id="motion" title="The dry-run switch. Until this is on, navigation publishes no velocity: Pupper listens and reports but does not walk. Switch it on only with someone holding the gamepad (right-stick press is the e-stop).&#10;Terminal: pupper motion on | off"><input type="checkbox" id="motionbox"> Allow motion</label>
-  <button id="throws" disabled title="The team's signal. Projectiles: throwing starts; Pupper stands still where it is and the dodge node is armed. Projectiles over: throwing has stopped, dodging is disarmed.&#10;Terminal: pupper throws on | off">Projectiles</button>
+  <button id="throws" disabled title="Projectile dodging, on or off (the dodge node's arm, as projectile-dodging's robot/watch.sh arm | disarm).&#10;Arm dodging: the throws start. In a run Pupper stands still where it is and only dodges; outside a run (idle, Allow motion on) it just dodges.&#10;Disarm dodging: the throws are over. In a run Pupper listens once, turns to the voice and walks on.&#10;Terminal: pupper dodge arm | disarm">Arm dodging</button>
+  <button id="gamebtn" hidden title="Subway surfers (Lane Hound): starts the game player on the Pupper (robot/start_game.sh, the demo's safe form of subway-surfers/surfer/start.sh). Only in comfort. Nothing moves until Start is pressed on the game's page.&#10;Terminal: pupper game start | stop">Start subway surfers</button>
   <button id="pause" disabled>Pause</button>
   <button id="end" disabled title="End the run: Pupper stops and the mission goes back to idle.&#10;Terminal: pupper end">End run</button>
   <button id="start" disabled>Start</button>
@@ -224,6 +228,16 @@
         <svg id="radar" viewBox="0 0 150 150" role="img" aria-label="Balls being tracked around Pupper"></svg>
         <dl id="dodgedl"></dl>
         <div class="row"><a id="dvlink" target="_blank" rel="noopener">Pupper Dodging View (saved throws)</a></div>
+      </div>
+    </section>
+
+    <section class="panel" id="gamepanel">
+      <header><h2>Subway surfers</h2><span class="chip" id="gamechip">not running</span></header>
+      <div id="gamebox">
+        <button id="gamestart" disabled title="Starts the game player on the Pupper (robot/start_game.sh). Only in comfort, once the search is over. Nothing moves until Start is pressed on the game's page.&#10;Terminal: pupper game start">Start subway surfers</button>
+        <button id="gamestop" disabled title="Stops the player and lets the legs go (robot/stop_game.sh): Pupper lies down if the game held the legs.&#10;Terminal: pupper game stop">Stop</button>
+        <a id="gamelink" href="http://localhost:8770" target="_blank" rel="noopener">Open the game page</a>
+        <span class="quiet" id="gamehint"></span>
       </div>
     </section>
 
@@ -448,6 +462,23 @@ function drawRadar(s) {
   $("dvlink").href = location.protocol + "//" + location.hostname + ":8077";
 }
 
+/* ---------------------------------------------------------------- subway surfers */
+function renderGame(s, sim) {
+  const g = s.game || { running: false }, comfort = s.nav.state === "RESCUE";
+  $("gamepanel").hidden = sim;
+  const gb = $("gamebtn"); gb.hidden = sim || !(comfort || g.running);
+  gb.textContent = g.running ? "Stop subway surfers" : "Start subway surfers"; gb.className = g.running ? "on" : "";
+  $("gamestart").disabled = sim || !comfort || g.running; $("gamestop").disabled = sim || !g.running;
+  $("gamechip").textContent = !g.running ? "not running" : g.playing ? "PLAYING" : (g.state || "running");
+  $("gamechip").className = "chip" + (g.playing ? " stop" : g.running ? " ok" : "");
+  $("gamehint").textContent = g.running
+    ? "On the monitor's laptop: ssh -N -L 8770:localhost:8770 pi@" + location.hostname + " then open the game page and press Start there."
+    : comfort ? "The search is over: start the game, then press Start on its page." : "Comes on in comfort, once the search is over.";
+}
+async function gameToggle() { if (!snap) return; const on = !(snap.game && snap.game.running);
+  if (on) toast("Starting subway surfers… (up to 30 s)");
+  const ok = await send(on ? "game:start" : "game:stop"); if (ok) toast(on ? "Subway surfers is up: open the game page and press Start" : "Subway surfers stopped"); }
+
 /* ---------------------------------------------------------------- everything else */
 function render(s) {
   const nav = s.nav, mode = s.server.mode, sim = mode === "sim";
@@ -472,8 +503,12 @@ function render(s) {
   const pb = $("pause"); pb.disabled = !(active || stopped || (nav.state === "RESCUE" && nav.resume_state));
   pb.textContent = stopped ? "Resume" : nav.state === "RESCUE" ? "Not the phrase: carry on" : "Pause";
   $("end").disabled = idle;
-  const tb = $("throws"); tb.hidden = nav.team_signal === false; tb.disabled = !(active || stopped || nav.throws);
-  tb.textContent = nav.throws ? "Projectiles over" : "Projectiles"; tb.className = nav.throws ? "on" : "";
+  const tb = $("throws"), armed = !!(s.dodge && s.dodge.armed);
+  tb.hidden = nav.team_signal === false;
+  tb.disabled = !nav.throws && (nav.state === "RESCUE" || !(active || stopped || (idle && nav.motion)));
+  tb.textContent = nav.throws ? (armed ? "Dodging ARMED · Disarm" : "Arming… · Disarm") : "Arm dodging";
+  tb.className = nav.throws ? "on" : "";
+  renderGame(s, sim);
   $("motionbox").checked = nav.motion; $("motion").className = nav.motion ? "on" : ""; $("motion").firstChild.nextSibling && 0;
   $("zonechip").textContent = nav.state === "IDLE" ? "ready" : nav.state + (nav.reason ? ": " + nav.reason : "");
   // stages
@@ -521,6 +556,7 @@ $("start").onclick = async () => { if (!snap) return;
 $("pause").onclick = () => { if (!snap) return; send(ACTIVE.includes(snap.nav.state) ? "pause" : "resume"); };
 $("end").onclick = () => send("end");
 $("throws").onclick = () => { if (snap) send(snap.nav.throws ? "throws_off" : "throws_on"); };
+$("gamebtn").onclick = gameToggle; $("gamestart").onclick = gameToggle; $("gamestop").onclick = gameToggle;
 $("motionbox").onchange = e => { const on = e.target.checked;
   if (on && snap && snap.server.mode === "robot" && !confirm("Allow motion?\n\nPupper will walk when a run is started. Someone must be holding the gamepad: a press on the right stick is the e-stop.")) { e.target.checked = false; return; }
   send(on ? "motion_on" : "motion_off"); };
@@ -551,7 +587,8 @@ const VERBS = [
   ["start", "run the mission from the start mark"], ["start --anyway", "run without what is missing"],
   ["pause", "pause the run (Space)"], ["resume", "carry on (Space)"], ["end", "end the run"],
   ["phrase", "the survivor said “You found me, Pupper!” (stands in for the detector)"],
-  ["throws on", "projectiles coming: Pupper stands still, dodging armed"], ["throws off", "projectiles over: dodging disarmed, Pupper listens once and walks on"],
+  ["dodge arm", "projectiles coming: dodging armed (in a run Pupper stands still)"], ["dodge disarm", "projectiles over: dodging off (in a run Pupper listens once and walks on)"],
+  ["game start", "comfort only: start subway surfers on the Pupper"], ["game stop", "stop subway surfers, legs let go"],
   ["motion on", "allow motion: someone at the e-stop"], ["motion off", "dry run: no velocity"],
   ["goto approach", "start from 0 m: walk to the voice"], ["goto second-call", "start from the second call"],
   ["goto gauntlet", "start from the gauntlet"], ["goto cover", "start at the cover"], ["goto comfort", "skip to the comfort steps"],
@@ -610,6 +647,8 @@ function parse(line) {
   if (v === "start") return { command: ["--anyway", "anyway", "-f"].includes(r[0]) ? "start!" : "start" };
   if (v === "motion" && ["on", "off"].includes(r[0])) return { command: "motion_" + r[0] };
   if ((v === "throws" || v === "projectiles") && ["on", "off", "over"].includes(r[0])) return { command: r[0] === "on" ? "throws_on" : "throws_off" };
+  if ((v === "dodge" || v === "dodging") && ["arm", "on", "disarm", "off"].includes(r[0])) return { command: ["arm", "on"].includes(r[0]) ? "throws_on" : "throws_off" };
+  if (v === "game" && ["start", "stop"].includes(r[0])) return { command: "game:" + r[0] };
   if (v === "goto" && r.length === 1) { const st = STAGE_ALIAS[r[0].toLowerCase()] || r[0].toUpperCase(); return STAGES.some(x => x[0] === st) ? { command: "goto:" + st } : { error: "no stage " + r[0] }; }
   if (v === "bearing" && r.length === 1 && isFinite(Number(r[0]))) return { command: "bearing:" + Number(r[0]) };
   if (v === "stand" || v === "relax") return { command: "robot:" + v };

@@ -116,5 +116,5 @@ echo "      Mission Control:      http://$(hostname).local:8078      (the Start 
 echo "      Pupper Dodging View:  http://$(hostname).local:8077"
 echo "      In a terminal:        $HERE/../tools/pupper watch      (pupper start | pause | end | run log ... ; --help)"
 echo "      Pupper is still lying down and nothing may move it. In Mission Control: Stand up, Allow motion, Start."
-echo "      The game starts by itself when comfort starts (robot/start_game.sh; stop it: robot/stop_game.sh)."
+echo "      Subway surfers: in comfort, Mission Control's Start subway surfers button (robot/start_game.sh; stop: robot/stop_game.sh)."
 echo "      Stop everything:      bash $HERE/stop_demo.sh"

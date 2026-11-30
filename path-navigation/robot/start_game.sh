@@ -1,7 +1,8 @@
 #!/bin/bash
 # Start the subway-surfers player (subway-surfers/surfer/server.py) on the demo's robot stack.
 #
-# Navigation runs this once, by itself, when comfort starts ("You found me, Pupper!"): config comfort.command.
+# Mission Control's "Start subway surfers" button runs this in comfort (and "Stop subway surfers" runs stop_game.sh).
+# Set config comfort.command to "bash robot/start_game.sh" to have navigation run it by itself when comfort starts.
 # By hand, on the Pupper:
 #
 #   bash robot/start_game.sh                    Lane Hound, Pupper's eyes on the streamed game (the default)

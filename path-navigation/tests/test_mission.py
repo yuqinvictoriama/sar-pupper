@@ -764,3 +764,22 @@ def test_a_stage_cannot_be_jumped_to_from_pause_hold_or_rescue():
     assert r.m.state == M.RESCUE
     r.tick(commands=["goto:ZONE1"])
     assert r.m.state == M.RESCUE
+
+
+def test_dodging_can_be_armed_by_hand_outside_a_run_but_never_in_comfort():
+    """Like projectile-dodging's `robot/watch.sh arm`, but through navigation (which keeps the dodge node's
+    arm in step every second, so an arm sent around it would be undone)."""
+    r = Rig()
+    r.tick(0.2)
+    assert r.m.state == M.IDLE and r.out.arm_dodge is False
+    r.tick(0.2, commands=["throws_on"])
+    assert r.out.arm_dodge is True and r.out.cmd is None and r.out.terrain_mode == "off"   # dodging only
+    r.tick(0.2, commands=["throws_off"])
+    assert r.out.arm_dodge is False
+    dry = Rig(motion=False)
+    dry.tick(0.2, commands=["throws_on"])
+    assert dry.out.arm_dodge is False                               # Allow motion off: never armed
+    c = Rig()
+    c.tick(commands=["goto:RESCUE"]); c.tick(0.5)
+    c.tick(0.2, commands=["throws_on"])
+    assert c.m.throws is False and c.out.arm_dodge is False          # the game has the legs in comfort

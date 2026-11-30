@@ -202,3 +202,29 @@ def test_stand_up_and_relax_take_the_legs_back_from_the_game_only_when_it_holds_
         server.shutdown()
     rb.game = "http://127.0.0.1:9"                                   # no game running
     assert rb._release_game() == ""
+
+
+def test_the_subway_surfers_button_starts_the_game_only_in_comfort(monkeypatch):
+    """Mission Control's Start subway surfers runs robot/start_game.sh (fixed, no arguments from the page),
+    and only once the search is over: the player takes the legs when Start is pressed on its page."""
+    ran = []
+
+    class Done:
+        returncode, stdout, stderr = 0, "starting the player\nready: open the game page\n", ""
+
+    monkeypatch.setattr(MC.subprocess, "run", lambda argv, **kw: ran.append((argv, kw.get("cwd"))) or Done())
+    rb = object.__new__(MC.RobotBackend)
+    rb.game = "http://127.0.0.1:9"
+    rb.snap = {"nav": {"state": "ZONE2"}}
+    ok, why = rb.command("game:start")
+    assert not ok and "comfort" in why and ran == []
+    rb.snap = {"nav": {"state": "RESCUE"}}
+    ok, why = rb.command("game:start")
+    assert ok and why.startswith("ready") and ran[-1][0][-1].endswith("robot/start_game.sh")
+    assert ran[-1][1] == str(MC.ROOT)
+    ok, _ = rb.command("game:stop")                                  # stopping is allowed in any state
+    assert ok and ran[-1][0][-1].endswith("robot/stop_game.sh")
+    assert rb._game_status() == {"running": False}                   # nothing answers on its port
+    assert MC.cli_form("game:start") == "pupper game start" and not MC.valid_command("game:start; rm -rf /")
+    sim = MC.SimBackend()
+    assert sim.command("game:start")[0] is False

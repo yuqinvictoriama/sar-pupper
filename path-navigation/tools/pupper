@@ -12,7 +12,9 @@
                                   (or approach, second-call, gauntlet, cover, comfort)
     tools/pupper bearing 30       stand in for the sound module: a cry 30 degrees to the LEFT
     tools/pupper phrase           stand in for the phrase detector ("You found me, Pupper!")
-    tools/pupper throws on|off    the team's signal: projectiles coming (dodging armed) / projectiles over
+    tools/pupper dodge arm|disarm projectile dodging on / off (same as throws on|off). In a run Pupper stands
+                                  still while armed, then listens and walks on; idle (motion on): dodging only
+    tools/pupper game start|stop  robot, comfort only: start / stop subway surfers (robot/start_game.sh)
     tools/pupper stand | relax    robot only: the lab's robot server stands Pupper up / lets the legs go
 
     tools/pupper actions          the checks Mission Control can run here (robot log, audio devices, tests ...)
@@ -152,6 +154,10 @@ def to_command(args: list[str]) -> str | None:
         return "motion_" + rest[0]
     if verb in ("throws", "projectiles") and rest[:1] in (["on"], ["off"], ["over"]):
         return "throws_off" if rest[0] in ("off", "over") else "throws_on"
+    if verb in ("dodge", "dodging") and rest[:1] in (["arm"], ["on"], ["disarm"], ["off"]):
+        return "throws_on" if rest[0] in ("arm", "on") else "throws_off"
+    if verb == "game" and rest[:1] in (["start"], ["stop"]):
+        return "game:" + rest[0]
     if verb == "goto" and len(rest) == 1:
         stage = ALIASES.get(rest[0].lower(), rest[0].upper())
         return "goto:" + stage if stage in STAGES else None

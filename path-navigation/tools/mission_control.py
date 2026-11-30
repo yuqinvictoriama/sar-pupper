@@ -64,7 +64,7 @@ def cli_form(text: str) -> str:
     """A /nav/command string as it is typed in a terminal: `goto:ZONE2` -> `pupper goto ZONE2`."""
     named = {"start!": "start --anyway", "motion_on": "motion on", "motion_off": "motion off",
              "throws_on": "throws on", "throws_off": "throws off",
-             "robot:stand": "stand", "robot:relax": "relax"}
+             "robot:stand": "stand", "robot:relax": "relax", "game:start": "game start", "game:stop": "game stop"}
     if text in named:
         return "pupper " + named[text]
     if text.startswith(("goto:", "bearing:", "nudge:")):
@@ -339,6 +339,8 @@ class SimBackend:
             time.sleep(0.02)
 
     def command(self, text: str) -> tuple[bool, str]:
+        if text.startswith("game:"):
+            return False, "no subway surfers in the simulation: it runs on the Pupper"
         with self.lock:
             if text.startswith("nudge:") or valid_command(text):
                 self.sim.command(text)
@@ -443,7 +445,43 @@ class RobotBackend:
         except Exception as exc:
             return "could not free the legs from the game (%r); " % (exc,)
 
+    def _game_status(self) -> dict:
+        """The subway-surfers player's /status, or {"running": False}. Cached for a second: the page polls fast."""
+        now = time.monotonic()
+        cached = getattr(self, "_game_cache", None)
+        if cached and now - cached[0] < 1.0:
+            return cached[1]
+        try:
+            with urllib.request.urlopen(self.game + "/status", timeout=0.4) as r:
+                st = json.loads(r.read().decode("utf-8", "replace"))
+            out = {"running": True, "state": str(st.get("state", "")), "ready": bool(st.get("ready")),
+                   "playing": str(st.get("state", "")) == "playing", "message": str(st.get("message", ""))[:120]}
+        except Exception:
+            out = {"running": False}
+        self._game_cache = (now, out)
+        return out
+
+    def _game(self, start: bool) -> tuple[bool, str]:
+        """Start (robot/start_game.sh) or stop (robot/stop_game.sh) the subway-surfers player. Fixed scripts, no
+        arguments from the request. Start only in comfort: the player's controller takes the legs when its page's
+        Start is pressed, which must never happen in the middle of a search."""
+        if start:
+            nav = ((self.snap or {}).get("nav") or {}).get("state")
+            if nav != "RESCUE":
+                return False, "subway surfers starts only in comfort (now %s): the search must be over" % (nav or "unknown")
+        script = ROOT / "robot" / ("start_game.sh" if start else "stop_game.sh")
+        try:
+            out = subprocess.run(["bash", str(script)], cwd=str(ROOT), capture_output=True, text=True,
+                                 timeout=60, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return False, "%s took over 60 s; see /tmp/lane-hound/server.log" % script.name
+        self._game_cache = None
+        lines = [x for x in (out.stdout + out.stderr).splitlines() if x.strip()]
+        return out.returncode == 0, (lines[-1] if lines else "done")
+
     def command(self, text: str) -> tuple[bool, str]:
+        if text in ("game:start", "game:stop"):
+            return self._game(text == "game:start")
         if text in ("robot:stand", "robot:relax"):
             game = self._release_game()
             ok, message = self._server("/walking/activate" if text == "robot:stand" else "/walking/deactivate")
@@ -468,6 +506,7 @@ class RobotBackend:
                     "waiting": "No word from the navigation node yet (/nav/telemetry). Is robot/start_demo.sh running?"}
         snap = dict(snap)
         snap["server"] = {"mode": "robot", "connected": age < 1.5, "age": round(age, 1)}
+        snap["game"] = self._game_status()
         return snap
 
 

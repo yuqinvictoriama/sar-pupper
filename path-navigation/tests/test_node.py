@@ -200,7 +200,7 @@ def test_comfort_runs_the_configured_command_once(tmp_path, monkeypatch):
 
 def test_comfort_starts_the_game_from_path_navigation_and_then_leaves_the_legs_to_it(tmp_path, monkeypatch):
     from nav.config import DemoConfig
-    assert DemoConfig().comfort.command == "bash robot/start_game.sh"
+    assert DemoConfig().comfort.command == ""                       # Mission Control's button starts it (29 Nov)
     assert (Path(__file__).resolve().parent.parent / "robot" / "start_game.sh").is_file()
     started = []
 
@@ -214,7 +214,7 @@ def test_comfort_starts_the_game_from_path_navigation_and_then_leaves_the_legs_t
     import nav_node
     monkeypatch.setattr(nav_node.subprocess, "Popen", lambda argv, **kw: started.append((argv, kw.get("cwd"))) or FakeProc())
     monkeypatch.setattr(nav_node, "ROOT", tmp_path)                # stands in for path-navigation/ (logs go there too)
-    r.node.cfg.comfort.command = DemoConfig().comfort.command
+    r.node.cfg.comfort.command = "bash robot/start_game.sh"        # the setting that starts it by itself
     r.run(1.0)
     r.cmd("goto:ZONE2"); r.run(1.0)
     assert r.sent("/nav_cmd_vel"), "navigation walks in zone 2"

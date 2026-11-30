@@ -143,7 +143,9 @@ arrive:
 
 # When the search ends: the comfort state, then the subway-surfers game.
 comfort:
-  command: "bash robot/start_game.sh"   # run once when comfort starts: the subway-surfers player; "" = none
+  # "" since 29 Nov evening: the operator starts subway surfers with Mission Control's button in comfort.
+  # "bash robot/start_game.sh" starts it by itself when comfort starts instead.
+  command: ""                     # run once when comfort starts; "" = none
   cwd: ""                         # folder to run it in ("" = path-navigation/). The game can also watch /mission/mode
 
 # What must be alive before a run starts, and what pauses one.

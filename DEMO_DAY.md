@@ -14,7 +14,7 @@ Written 2026-11-29 for the filming session. This is the one page to follow on th
 | "You found me, Pupper!" detector | Never on the Pupper (synthetic voices on a laptop only) |
 | Terrain agility (walk around, see the cardboard) | Walk-around shipped by the terrain team; finding the cardboard never tried on the robot |
 | Projectiles signal, phrase from any stage, comfort hand-off | New today (commit 27dde7c). Tested in simulation and in Mission Control only |
-| Subway surfers (Ruikuan's `subway-surfers/`) | Starts by itself at comfort. Tested on a laptop with his pretend robot only; his player itself has never run on the real Pupper |
+| Subway surfers (Ruikuan's `subway-surfers/`) | Started in comfort with Mission Control's **Start subway surfers** button (since the evening of 29 Nov; no longer by itself). Tested on a laptop with his pretend robot only; his player itself has never run on the real Pupper |
 | Pupper's voice | 29 Nov: Gemini app on Pupper's screen, connected to the mission feed, a test line sent. The robot's own voice (recorded lines, else espeak-ng) played on its speaker. Never heard during a run |
 
 So **give the bring-up in section 5 an hour before the first take**, and expect to use a fallback for at least one part (section 9). Every fallback still films as the same story.
@@ -28,17 +28,17 @@ So **give the bring-up in section 5 an hour before the first take**, and expect 
 | 1 | Pupper stands on the start mark, listening | Operator presses **Start** in Mission Control |
 | 2 | The survivor, behind the cardboard, calls **"Help!" every 5 seconds**. Pupper hears it and works out the direction | Max's sound script; two bearings that agree make a fix, or one good bearing after 12 s. A rough fix is fine: Pupper corrects it on the way |
 | 3 | Pupper turns to the voice, checks once more nose-on, says "I hear you", and walks towards it | Navigation |
-| 4 | Pupper reaches the 3 m strips; the team signals that projectiles are coming | Operator presses **Projectiles** in Mission Control as Pupper reaches the 3 m strips |
+| 4 | Pupper reaches the 3 m strips; the team signals that projectiles are coming | Operator presses **Arm dodging** in Mission Control as Pupper reaches the 3 m strips |
 | 5 | Pupper **stops where it is** and only dodges, for as long as the throws go on | Navigation holds the legs still (`gauntlet.stand_for_throws`); the dodge node takes them for each dodge, then hands them back. No HOLD however long it stands |
-| 6 | The team signals the end of the projectiles. Pupper stands still to listen once, turns toward the voice, and walks on to the survivor | Operator presses **Projectiles over**. The survivor must call "Help!" right after, since that listen is what re-aims Pupper after the dodges pushed it off its line |
+| 6 | The team signals the end of the projectiles. Pupper stands still to listen once, turns toward the voice, and walks on to the survivor | Operator presses **Disarm** (the same button, which reads **Dodging ARMED · Disarm** while armed). The survivor must call "Help!" right after, since that listen is what re-aims Pupper after the dodges pushed it off its line |
 | 7 | Pupper reaches the cardboard. The survivor says **"You found me, Pupper!"** and Pupper stops whatever it is doing and goes into comfort | The phrase detector (or the operator's button); this works from **any** stage now |
-| 8 | The survivor puts the cardboard down, Pupper comforts them, and they set Pupper in front of the monitor and play subway surfers together | Pupper's voice does the comfort lines; the game starts by itself and plays when Start is pressed on its page (section 6) |
+| 8 | The survivor puts the cardboard down, Pupper comforts them, and they set Pupper in front of the monitor and play subway surfers together | Pupper's voice does the comfort lines; the operator presses **Start subway surfers** in Mission Control, and the game plays when Start is pressed on its page (section 6) |
 
 One thing to know: Pupper stops for up to 6 s every metre to listen and turns toward the voice (since 29 Nov; `relisten` in `path-navigation/config/demo.yaml`), so the survivor keeps calling the whole way. At about **2 m** it also stops for a few seconds to listen once more (the "second call") and corrects its direction. With the survivor calling every 5 s this costs about 5 s and halves the miss at the end. If you want it to walk without that pause, set `refix.enabled: false` in `path-navigation/config/demo.yaml`.
 
 ## 2. Can it dodge and walk to the sound at the same time? (the CPU question)
 
-**It no longer has to (since the evening of 29 Nov).** While projectiles are on, Pupper stands still and navigation only holds the legs; the dodge node, which ranks above it, takes them for the second or so of each dodge. After **Projectiles over** it listens once and walks on. To walk and dodge at the same time instead, as before, set `gauntlet.stand_for_throws: false` in `path-navigation/config/demo.yaml`. Either way navigation needs very little computing.
+**It no longer has to (since the evening of 29 Nov).** While projectiles are on, Pupper stands still and navigation only holds the legs; the dodge node, which ranks above it, takes them for the second or so of each dodge. After **Disarm** it listens once and walks on. To walk and dodge at the same time instead, as before, set `gauntlet.stand_for_throws: false` in `path-navigation/config/demo.yaml`. Either way navigation needs very little computing.
 
 **The risk is the cameras' frame rate, not whether it works.** The dodge node alone already keeps all four of the Pi's cores busy (measured 26 Nov with real throws: 15–21 pictures a second per camera). Everything else running for the full demo has never been measured together:
 
@@ -87,7 +87,7 @@ The layout as measured on the demo floor (29 Nov), along the line from the start
 - Nothing within 1 m of the line; nobody within 1.5 m of it. Operator and film camera stand behind the start mark or behind the throwers.
 - **Floor size, 8 × 7 m:** 0.5 m behind the start and room to 7.2 m along the line, where Pupper stops whatever happens (`arrive.hard_stop`, a limit for the room, not the survivor's place: on a shorter floor, lower it to where the floor ends); 3 m out to each thrower plus 0.5 m for the basket, on each side.
 - **Why the monitor must be 2 m out:** after the second listen, navigation takes any tall thing within 35° of straight ahead (`arrive.cover_cone_deg`) and 0.8 m or wider for the cardboard, and steers at it. The camera sees tall things out to 2.5 m, so a monitor first comes into view at that range. With its nearest edge 2 m from the line it is then 53° off, and still 41° off if Pupper has drifted 0.37 m towards it (the worst in simulation), and only further off as Pupper walks on. At 1.5 m it would come into view only 37° off, and a 0.1 m drift would put it inside the cone. Keep it dark or on a still page with no green during the take: the dodge node looks for the balls' green.
-- **Projectiles from the 3 m strips.** Press **Projectiles** as Pupper reaches the 3 m strips: it stands there for the whole volley (4 balls or so), then press **Projectiles over** and it walks on. Pressed later, Pupper may already be near the cardboard, and a dodge there can push it into the cardboard (seen in simulation).
+- **Projectiles from the 3 m strips.** Press **Arm dodging** as Pupper reaches the 3 m strips: it stands there for the whole volley (4 balls or so), then press **Disarm** and it walks on. Pressed later, Pupper may already be near the cardboard, and a dodge there can push it into the cardboard (seen in simulation).
 - **Nothing on or across the line** up to the cardboard: no tape, cables, rugs or floor seams (terrain agility takes a stripe for an obstacle). Tape strips, about 30 cm, sit 1 m to the side.
 - **At least 2.5 m clear overhead** where they throw: a high lob peaks about 1 m above the hand.
 - **Check at bring-up, never tried on the robot:** walls (a reflection can give a wrong direction; if you can, keep the survivor 1.5 m from any wall and out of corners, and do not run the line along a wall; reasoned, not measured), and side throws from 3 m (dodging was tried from 2 m; if it misses, the throwers step in to 2.5 m).
@@ -96,9 +96,9 @@ The layout as measured on the demo floor (29 Nov), along the line from the start
 
 | Person | Job |
 |---|---|
-| **Operator** | Holds the gamepad (e-stop) the whole time; runs Mission Control: Start, **Projectiles**, **Projectiles over**, and the fallback buttons |
+| **Operator** | Holds the gamepad (e-stop) the whole time; runs Mission Control: Start, **Arm dodging** / **Disarm**, **Start subway surfers**, and the fallback buttons |
 | **Survivor** | Behind the cardboard: "Help!" every 5 s from the start, then "You found me, Pupper!" when Pupper reaches the cardboard. Then puts the cardboard down and plays |
-| **Throwers (2)** | Throw only between the operator's **Projectiles** and **Projectiles over** |
+| **Throwers (2)** | Throw only between the operator's **Arm dodging** and **Disarm** |
 | **Camera** | Films. Stays out of the line and behind the throwers |
 | **Subway-surfers teammate** | Keeps the game's page open on the monitor, presses Stop at the end, watches the game (section 6) |
 
@@ -165,9 +165,11 @@ Ruikuan's code is in `subway-surfers/` (his README explains it). The player is `
 - **Lane Hound** (the default): his own runner, drawn so Pupper can read it.
 - **The real Subway Surfers** (`--game real`): the laptop opens the real game twice with `subway-surfers/real/play.py`. His own README says Pupper does not survive it on colour rules alone (about 2 game seconds); it needs a model trained on a person's play first (`real/README.md`, "Teach Pupper"). Ask him which to film.
 
-### What happens by itself
+### Starting it: Mission Control's button
 
-When comfort starts ("You found me, Pupper!", or the button), navigation runs `robot/start_game.sh` once (`comfort.command` in `path-navigation/config/demo.yaml`; its output goes to `path-navigation/data/runs/comfort-<time>.log`). That script starts his player on the demo's robot stack. It does **not** move Pupper: Pupper stands up for the game and plays only when **Start** is pressed on the game's page.
+Once comfort starts ("You found me, Pupper!", or the button), Mission Control shows a yellow **Start subway surfers** button in the top bar and a **Subway surfers** panel above Systems. Press it: Mission Control runs `robot/start_game.sh` on the Pupper, which starts his player on the demo's robot stack (about 10 s; the panel then says the player is up). It does **not** move Pupper: Pupper stands up for the game and plays only when **Start** is pressed on the game's page. The button then reads **Stop subway surfers** (it runs `robot/stop_game.sh`). It works only in comfort. From a terminal: `path-navigation/tools/pupper game start` and `game stop`.
+
+Since the evening of 29 Nov the game no longer starts by itself at comfort. To have it do so again, set `comfort.command: "bash robot/start_game.sh"` in `path-navigation/config/demo.yaml` (its output then goes to `path-navigation/data/runs/comfort-<time>.log`).
 
 Not his own `surfer/start.sh`: it starts its own robot stack first, and refuses next to the demo's. Never his plain `surfer/stop.sh` during the demo either: it kills every ROS launch on the Pupper, the demo included.
 
@@ -175,7 +177,7 @@ Options when starting the demo (section 7):
 
 - `--game "--game real"`: the real Subway Surfers;
 - `--game "--source camera"`: Pupper reads Lane Hound through its own camera, looking at the monitor (it must then really face the screen);
-- `--no-game`: comfort starts nothing (navigation still publishes `/mission/mode`, below).
+- `--no-game`: the button starts nothing (navigation still publishes `/mission/mode`, below).
 
 ### The monitor and the game's page
 
@@ -185,11 +187,11 @@ The monitor is the laptop's screen (plug it into the laptop). On the laptop, in 
 ssh -N -L 8770:localhost:8770 pi@<pupper-address>
 ```
 
-Then open `http://localhost:8770` on the monitor. The page answers only once comfort has started the player. For the real game, run `python3 subway-surfers/real/play.py` on the laptop instead (Chrome; set-up in `subway-surfers/real/README.md`).
+Then open `http://localhost:8770` on the monitor. The page answers only once **Start subway surfers** has started the player (the panel's link opens it). For the real game, run `python3 subway-surfers/real/play.py` on the laptop instead (Chrome; set-up in `subway-surfers/real/README.md`).
 
 ### The scene
 
-1. The survivor says the phrase; comfort starts. Pupper is standing still, held by the demo's walking controller.
+1. The survivor says the phrase; comfort starts. Pupper is standing still, held by the demo's walking controller. The operator presses **Start subway surfers**.
 2. The **operator drives Pupper with the gamepad** to face the monitor, about 1 m in front of it, with **0.5 m of clear floor on each side** (Pupper sidesteps). The joystick ranks above everything and nothing else drives in comfort. Lifting Pupper while it stands is not safe: if you must carry it, press **Relax** first, carry it, then **Stand up**.
 3. The survivor presses **Start** (or Space) on the game's page. Pupper's player takes the legs (its own controller, `sar_walk`) and both play.
 4. To end it: **Stop** on the page. Pupper stands still.
@@ -216,7 +218,7 @@ Motion off, Pupper standing still:
 path-navigation/tools/pupper goto comfort
 ```
 
-Within about 10 s the game's page opens at `http://localhost:8770` (with the tunnel). Do **not** press Start for this test. Then run `path-navigation/tools/pupper end`, and on the Pupper `bash ~/sar-pupper/path-navigation/robot/stop_game.sh`.
+Then press **Start subway surfers** in Mission Control (or `path-navigation/tools/pupper game start`). Within about 10 s the game's page opens at `http://localhost:8770` (with the tunnel). Do **not** press Start on it for this test. Then press **Stop subway surfers** (or `game stop`) and run `path-navigation/tools/pupper end`.
 
 ### The signal, for anything else
 
@@ -266,7 +268,7 @@ Options for step 4:
 - `--no-terrain`, `--no-keyword`, `--no-dodge`: leave that part out;
 - `--no-sound`: start without Max's script (bearings come from the compass);
 - `--no-kiosk`: no face on Pupper's screen; `--no-voice`: no Gemini;
-- `--no-game`, `--game "<args>"`: no subway surfers at comfort, or its options (section 6).
+- `--no-game`, `--game "<args>"`: no subway surfers (the button starts nothing), or its options (section 6).
 
 **Stop everything** (the motors relax; the game stops too):
 
@@ -284,13 +286,14 @@ Always stop with this before starting again. Never start the demo twice, and nev
 
 | Part | What it shows | What you do there |
 |---|---|---|
-| **Top bar** | ROBOT / SIMULATION; the stage; seconds into the run; metres along and off the line; **legs:** which input drives the legs now (teleop, dodge, terrain, nav, llm or none) | **Allow motion**, **Projectiles**, **Pause**, **End run**, **Start**, **Terminal** |
+| **Top bar** | ROBOT / SIMULATION; the stage; seconds into the run; metres along and off the line; **legs:** which input drives the legs now (teleop, dodge, terrain, nav, llm or none) | **Allow motion**, **Arm dodging** (reads **Dodging ARMED · Disarm** while on), **Start subway surfers** (comfort only), **Pause**, **End run**, **Start**, **Terminal** |
 | **Cue band** (big type) | Who acts next (Everyone, Survivor, Throwers, Operator) and what to do; on the right, what Pupper is saying | Read it; it is written for the people in the room |
 | **Stages row** | Seek, Orient, Confirm, Approach (0–2 m), Second call, Gauntlet, At the cover, Comfort. Tick = done, dark = now | While idle, click a stage to start from there (**Start from …**) |
 | **The course** | Top view: start, throw window, throwers, cardboard, survivor. Solid Pupper = where it is; dashed = where it believes it is; violet = the line to the voice. Below it: what navigation asks for ("would ask for" in a dry run) | Look only |
 | **Sound** | Compass of bearings (nose at the top), the fix, the **phrase** chip, microphone levels | Click the dial to send a direction by hand; **Survivor said "You found me"** stands in for the phrase detector |
 | **Terrain and cover** | What the front camera sees (±80°, to 2.5 m); orange = tall, grey = low; mode | Look only |
-| **Projectiles** | Balls tracked; **ARMED** while the team's signal is on; dodges and hits; **frames per second per camera** | Below about 15 a second, see section 2 |
+| **Subway surfers** (comfort only) | Whether the player is up, standing or playing; a link to its page | **Start subway surfers** / **Stop subway surfers** |
+| **Projectiles** | Balls tracked; **ARMED** while dodging is armed; dodges and hits; **frames per second per camera** | Below about 15 a second, see section 2 |
 | **Systems** | A dot per part; red = needed and missing | **Stand up** / **Relax** (they take the legs back from the game first if it holds them) |
 | **Console** (`/` or **Terminal**) | Every command and event, including refusals | Type commands; run checks: robot log, sound log, audio devices, ROS nodes, busiest processes, temperature, CPU load, code version, **Update code** |
 
@@ -302,10 +305,10 @@ Keys: **Space** pause/resume, **/** or **Ctrl+K** console, **?** the list. Start
 2. **Stand up.** Pupper stands on the start mark, and **Walking controller** in Systems turns green. `start_demo.sh` never stands Pupper up by itself: this click does. (If you forget, **Start** with Allow motion on asks to stand Pupper up first.)
 3. Tick **Allow motion**. Without it, Start runs a **dry run**: the stages advance and the course shows what navigation would ask for, but Pupper does not move.
 4. **Start**. The cue band tells the survivor to call.
-5. When the throwers are ready: **Projectiles** (it turns green and reads **Projectiles over**; the Projectiles panel says ARMED).
-6. Last ball landed: **Projectiles over**.
+5. When the throwers are ready: **Arm dodging** (it turns green and reads **Dodging ARMED · Disarm**; the Projectiles panel says ARMED).
+6. Last ball landed: **Disarm** (the same button).
 7. The survivor says the phrase at the cardboard: the **phrase** chip lights, the stage jumps to **Comfort**. Not heard: **Survivor said "You found me"**. Heard by mistake: **Not the phrase: carry on**.
-8. Comfort: the game starts by itself (section 6).
+8. Comfort: press **Start subway surfers** (section 6).
 9. **End run**, then the between-takes list below.
 
 Pause stops navigation but is not an e-stop. Anything unsafe: right-stick press.
@@ -346,7 +349,7 @@ Do these in order. **Stop at the first that fails** and use section 9. The opera
 | 4 | **Phrase.** Survivor says "You found me, Pupper!" three times from behind the cardboard, with Pupper about 0.5 m in front of it | "PHRASE HEARD" lights each time; nothing else ("Help!", talking) lights it |
 | 5 | **A dry run.** Motion off. Press **Start**; survivor calls | SEEK → ORIENT; under the map, "navigation asks for" shows a turn the right way. Press **End run** |
 | 6 | **Walking.** Tick **Allow motion**, press **Start**, no throws, survivor calls | Pupper turns to the voice, walks, pauses at 2 m, walks on, stops about 0.45 m from the cardboard ("I'm here. I can't see you. Can you hear me?"). Survivor says the phrase: comfort starts |
-| 7 | **Dodging, standing still.** **Start from Gauntlet**: click the Gauntlet stage first, then **Start from Gauntlet**, with Pupper placed 3 m from the cardboard. Press **Projectiles**. One thrower, 3 lobs from 2.5 m | Pupper dodges and carries on along the line. Press **Projectiles over** |
+| 7 | **Dodging, standing still.** **Start from Gauntlet**: click the Gauntlet stage first, then **Start from Gauntlet**, with Pupper placed 3 m from the cardboard. Press **Arm dodging**. One thrower, 3 lobs from 2.5 m | Pupper dodges and carries on along the line. Press **Disarm** |
 | 8 | **The whole take**, everyone in place (section 1) | Do it twice before filming |
 
 Measure on rung 6 where Pupper stops against the tape. If it is short or long by more than 0.5 m, set `reckon.forward_factor` in `config/demo.yaml` to its present value × (real distance ÷ the distance Mission Control believed), then restart the stack (`stop_demo.sh`, then `start_demo.sh`).
@@ -365,7 +368,7 @@ Measure on rung 6 where Pupper stops against the tape. If it is short or long by
 | A ball knocks Pupper over | It pauses. Stand it up (**Stand up**), **Resume** |
 | Pupper settles onto the floor | A safe stop. **Stand up**, then **Resume** |
 | The voice says nothing | With no Gemini app connected, the robot's own voice says the lines (recordings in `personality/clips/`, else espeak-ng). If neither speaks, the lines still appear in Mission Control. Check `python3 ~/sar-pupper/personality/doctor.py` after the take |
-| The game does not start at comfort | Read `path-navigation/data/runs/comfort-*.log` and `/tmp/lane-hound/server.log`. Start it by hand: `bash ~/sar-pupper/path-navigation/robot/start_game.sh` |
+| **Start subway surfers** does not start the game | The console shows the script's last line; read `/tmp/lane-hound/server.log`. Start it by hand: `bash ~/sar-pupper/path-navigation/robot/start_game.sh` |
 | Stand up fails after the game | Run `bash ~/sar-pupper/path-navigation/robot/stop_game.sh` on the Pupper, then Stand up again |
 | Anything looks unsafe | **E-stop. Always** |
 
@@ -389,7 +392,7 @@ If a part is not ready, it can be left out and the take still tells the story:
 - Put the cardboard down slowly, away from Pupper, not onto it.
 
 **Throwers**
-- Only between **Projectiles** and **Projectiles over** (Mission Control's top line goes green and says PROJECTILES).
+- Only between **Arm dodging** and **Disarm** (Mission Control's button goes green and reads **Dodging ARMED · Disarm**).
 - Underhand lobs from your mark, one ball in the air at a time, 3 s apart. Front and back throws high (above head height); side throws shoulder to head height. No flat or hard throws.
 - Never closer than 2 m. Keep the basket behind you.
 
@@ -401,8 +404,10 @@ If a part is not ready, it can be left out and the take still tells the story:
 |---|---|---|
 | Start a take | **Start** | `start` (`start --anyway` if a part is missing) |
 | Allow walking | tick **Allow motion** | `motion on` |
-| Projectiles coming | **Projectiles** | `throws on` |
-| Projectiles over | **Projectiles over** | `throws off` |
+| Projectiles coming | **Arm dodging** | `dodge arm` (or `throws on`) |
+| Projectiles over | **Disarm** | `dodge disarm` (or `throws off`) |
+| Arm dodging with no run (Pupper standing, Allow motion on): it only dodges | **Arm dodging** / **Disarm** | `dodge arm` / `dodge disarm` |
+| Start / stop the game (comfort only) | **Start subway surfers** / **Stop subway surfers** | `game start` / `game stop` |
 | Survivor said the phrase | **Survivor said "You found me"** | `phrase` |
 | Not the phrase | **Not the phrase: carry on** | `resume` |
 | Pause / resume | **Pause** (Space) / **Resume** | `pause` / `resume` |

@@ -219,7 +219,9 @@ class Mission:
             self._keyword("OPERATOR", operator=True)
         elif text in ("throws_on", "throws_off"):
             on = text == "throws_on"
-            if on != self.throws and (self.state in ACTIVE or self.state in (PAUSED, HOLD) or not on):
+            # On in a run, or outside one (idle: dodging alone, like projectile-dodging's `watch.sh arm`). Never
+            # in comfort: the game has the legs there.
+            if on != self.throws and (self.state != RESCUE or not on):
                 self.throws = on
                 self._note("throws_on" if on else "throws_off", s=round(self.reck.s, 1))
                 if not on and self.cfg.gauntlet.stand_for_throws:
@@ -357,6 +359,8 @@ class Mission:
         if not self.motion:
             return False, "report" if self.state in ACTIVE else "off"
         g = self.cfg.gauntlet
+        if g.team_signal and self.throws and self.state in (IDLE, DONE):
+            return bool(g.arm_dodge), "off"         # armed by hand outside a run: dodging only, nothing else moves
         if g.team_signal:
             # armed exactly while the team says projectiles are coming, wherever Pupper is on the way
             arm = bool(g.arm_dodge and self.throws and self.state in (ZONE1, REFIX, ZONE2, ARRIVE))
