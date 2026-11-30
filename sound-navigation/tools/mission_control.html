@@ -174,7 +174,7 @@
   <span class="name">Pupper Mission Control</span>
   <span id="modechip">CONNECTING</span>
   <div id="run" aria-live="polite"></div>
-  <label id="motion" title="The dry-run switch. Until this is on, navigation publishes no velocity: Pupper listens and reports but does not walk. Switch it on only with someone holding the gamepad (right-stick press is the e-stop).&#10;Terminal: pupper motion on | off"><input type="checkbox" id="motionbox"> Allow motion</label>
+  <label id="motion" title="The dry-run switch. Until this is on, navigation publishes no velocity: Pupper listens and reports but does not walk. Switch it on only with Relax (or robot/relax.sh --now) ready as the stop: there is no gamepad.&#10;Terminal: pupper motion on | off"><input type="checkbox" id="motionbox"> Allow motion</label>
   <button id="throws" disabled title="Projectile dodging, on or off (the dodge node's arm, as projectile-dodging's robot/watch.sh arm | disarm).&#10;Arm dodging: the throws start. In a run Pupper stands still where it is and only dodges; outside a run (idle, Allow motion on) it just dodges.&#10;Disarm dodging: the throws are over. In a run Pupper listens once, turns to the voice and walks on.&#10;Terminal: pupper dodge arm | disarm">Arm dodging</button>
   <button id="gamebtn" hidden title="Subway surfers (Lane Hound): starts the game player on the Pupper (robot/start_game.sh, the demo's safe form of subway-surfers/surfer/start.sh). Only in comfort. Nothing moves until Start is pressed on the game's page.&#10;Terminal: pupper game start | stop">Start subway surfers</button>
   <button id="found" disabled title="The survivor is found: ends the run from any stage (Pupper stopped at the cover, or anywhere else) and starts the comfort state. Pressed by mistake? pupper resume goes back.&#10;Terminal: pupper found">Found: comfort</button>
@@ -247,7 +247,7 @@
       <div id="robotbox" hidden style="border-top:1px solid var(--rule)">
         <button id="stand" title="Asks the lab's robot server to put gemini_walk in charge of the legs. PUPPER STANDS UP: floor clear, operator at the e-stop.&#10;Terminal: pupper stand">Stand up</button>
         <button id="relax" title="Lets the legs go: Pupper settles onto the floor.&#10;Terminal: pupper relax">Relax</button>
-        <span class="quiet">Stand up before Start. The gamepad's right-stick press is the e-stop at all times.</span>
+        <span class="quiet">Stand up before Start. No gamepad: Relax (or robot/relax.sh --now) is the stop. If a gamepad is plugged in, its right-stick press is the e-stop.</span>
       </div>
       <div id="simbox" hidden style="border-top:1px solid var(--rule)">
         <span>Speed</span>
@@ -540,6 +540,7 @@ function armWhy(s) {
   if (!nav.motion) return "Allow motion is off";
   if (["PAUSED", "HOLD"].includes(nav.state)) return "the run is paused";
   if (nav.state === "RESCUE") return "comfort: the game has the legs";
+  if (nav.state === "ARRIVE") return "Pupper is at the cover: no dodging there";
   if (["PREFLIGHT", "SEEK"].includes(nav.state)) return "Pupper has not set off yet";
   if (!d.alive) return "the dodge node is not reporting";
   if (d.can_dodge === false) return "dodge node: " + (d.cannot_reason || "cannot dodge");
@@ -601,7 +602,7 @@ $("throws").onclick = async () => { if (!snap) return;
   else toast("Asked to arm, but the dodge node does not say armed: " + (armWhy(snap) || "no reason given: check the Projectiles panel")); };
 $("gamebtn").onclick = gameToggle; $("gamestart").onclick = gameToggle; $("gamestop").onclick = gameToggle;
 $("motionbox").onchange = e => { const on = e.target.checked;
-  if (on && snap && snap.server.mode === "robot" && !confirm("Allow motion?\n\nPupper will walk when a run is started. Someone must be holding the gamepad: a press on the right stick is the e-stop.")) { e.target.checked = false; return; }
+  if (on && snap && snap.server.mode === "robot" && !confirm("Allow motion?\n\nPupper will walk when a run is started. Keep Relax (or robot/relax.sh --now in a terminal) ready: with no gamepad it is the stop.")) { e.target.checked = false; return; }
   send(on ? "motion_on" : "motion_off"); };
 $("stand").onclick = () => { if (confirm("Stand Pupper up?\n\nIt will get to its feet. Floor clear, operator at the e-stop.")) send("robot:stand").then(ok => ok && toast("Asked Pupper to stand")); };
 $("relax").onclick = () => send("robot:relax").then(ok => ok && toast("Legs relaxed"));
@@ -715,7 +716,7 @@ async function execute(line) {
     if (a.confirm && !confirm(a.confirm)) return; post("/api/action", { id: a.id }).then(() => setTimeout(actPoll, 100)); return; }
   if (p.sim) { if (!snap || snap.server.mode !== "sim") { conLocal("err", "sim commands work only in simulation"); return; } post("/api/sim", p.sim); return; }
   const robot = snap && snap.server.mode === "robot";
-  if (robot && p.command === "motion_on" && !confirm("Allow motion?\n\nPupper will walk when a run is started. Someone must be holding the gamepad: a press on the right stick is the e-stop.")) return;
+  if (robot && p.command === "motion_on" && !confirm("Allow motion?\n\nPupper will walk when a run is started. Keep Relax (or robot/relax.sh --now in a terminal) ready: with no gamepad it is the stop.")) return;
   if (robot && p.command === "robot:stand" && !confirm("Stand Pupper up?\n\nIt will get to its feet. Floor clear, operator at the e-stop.")) return;
   send(p.command);
 }

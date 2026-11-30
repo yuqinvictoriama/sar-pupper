@@ -300,7 +300,7 @@ def main(argv=None) -> int:
         snap = client.get("/api/state")
         robot = (snap.get("server") or {}).get("mode") == "robot"
         if robot and cmd == "motion_on" and not ask("Allow motion? Pupper will walk when a run starts. "
-                                                    "Someone must hold the gamepad (right-stick press is the e-stop)."):
+                                                    "Keep the stop typed and ready: bash robot/relax.sh --now (no gamepad)."):
             return 1
         if robot and cmd == "robot:stand" and not ask("Stand Pupper up? Floor clear, operator at the e-stop."):
             return 1

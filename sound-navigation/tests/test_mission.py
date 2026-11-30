@@ -553,7 +553,7 @@ def test_it_stops_at_the_cover_and_waits_for_the_operator():
     assert "cover_seen" in r.events and r.m.state == M.ZONE2
     r.obstacles = [cover(0.55)]
     r.tick(0.2)
-    assert r.m.state == M.ARRIVE and "arrived" in r.events and r.out.arm_dodge is True
+    assert r.m.state == M.ARRIVE and "arrived" in r.events and r.out.arm_dodge is False   # never dodge at the cover
     assert r.m.arrive_why == "the cover is in front of me"
     r.tick(1.0)
     assert r.out.cmd == M.ZERO                      # held still at the cover

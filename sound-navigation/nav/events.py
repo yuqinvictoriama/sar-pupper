@@ -89,7 +89,7 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
         return {"who": who, "text": text, "tone": tone}
 
     if state == "IDLE":
-        return c("Everyone", "Places. Operator holds the gamepad, presses Stand up, then Start when the room is quiet.")
+        return c("Everyone", "Places. Operator: Stand up (robot/stand_up.sh), keep Relax ready as the stop, then Start when the room is quiet.")
     if state == "PREFLIGHT":
         return c("Everyone", "Silence. Survivor: wait for Pupper to finish its opening line.")
     if state == "SEEK":

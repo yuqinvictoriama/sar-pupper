@@ -1,8 +1,10 @@
-# Path navigation: the demo, start to finish
+# Sound navigation: the demo, start to finish
 
-This is the module that runs the demo. Pupper listens for a cry for help, turns to it, walks to it (around anything in its way), asks the survivor to call again, walks through thrown balls, stops in front of the cardboard sheet the survivor hides behind, hears "You found me, Pupper!", stops searching and comforts them. `plan.md` is the why. This file is how to run it, and **"Demo instructions" below is the one place the team's set-up and script live.**
+This is the module that runs the demo (the folder was `path-navigation/`; that name stays as a link). Pupper listens for a cry for help, turns to the first bearing it hears and steps towards it, stopping to listen and re-aim after each short step until the bearings agree, walks to the voice (stopping for anything tall in its way, never walking round it), asks the survivor to call again, stands still to dodge thrown balls, stops in front of the cardboard sheet the survivor hides behind, and waits; the operator says the survivor is found (`found`), and Pupper stops searching and comforts them. `plan.md` is the why. This file is how to run it, [`DEPLOY.md`](DEPLOY.md) is how to deploy, start, stand up and stop it from a terminal, and **"Demo instructions" below is the one place the team's set-up and script live.**
 
-**Status, 2026-11-28.** **The obstacle course is gone from the demo** (decided 2026-11-27): no step-over bar and no slab to scale across. The first 2 m are open floor, and terrain agility only walks around anything in the way and finds the cover. **The search ends on "You found me, Pupper!"** (decided 2026-11-28; it was "You saved me, Pupper!"): Pupper does not need to see the survivor. It stops in front of the cardboard, the survivor says the phrase from behind it, Pupper stops searching and starts the comfort steps, and the survivor puts the cardboard down while Pupper talks with them. The idea of circling the sheet until Pupper sees the survivor is dropped. Built and tested off the robot only: 92 tests (the 24 phrase-detector tests skip without the phrase model), and a simulation of the whole run (see "What is verified and what is not" for how often it ends in front of the cover). **None of it has run on the robot.** The sound-direction module is now your partner's code (`sound-localization/`, his commit ca06155), run unchanged by `robot/sound_node.py`; it has been tested on synthetic four-channel recordings only, never with the DJI receiver on the Pupper. [`SOUND_INTEGRATION.md`](SOUND_INTEGRATION.md) has how it was joined, what was measured and what to fix. "What is verified and what is not" near the end says exactly which claims rest on what.
+**Status, 2026-11-30.** **Step and listen:** Pupper sets off on one usable bearing, walks 0.3 m towards it (`seek.step_m`), stops and listens (up to `seek.listen_s`, 6 s), takes the new bearing in, and steps again, until 3 bearings agree (`sound.min_bearings`) or after 6 steps (`seek.max_steps`); then it commits to its line. **No walk-arounds or back-offs:** something tall in the lane within 0.6 m (`gauntlet.obstacle_stop_range`) stops Pupper (the "At the cover" stage) until the operator says; `resume` walks on only once the lane is clear. **The phrase detector is out of the mission:** the operator ends the search with `found` (Mission Control's **Found: comfort**, `tools/pupper found`). **Gemini Live is off by default** (`start.sh`; `--gemini` brings it back): Pupper speaks its scripted lines. 360 simulated runs (commit bec804e): the first forward movement after a median of 9.5 s instead of 30.6 s, success 84.2 % instead of 68.9 %, none touching the cover.
+
+**Status, 2026-11-28.** **The obstacle course is gone from the demo** (decided 2026-11-27): no step-over bar and no slab to scale across. The first 2 m are open floor, and terrain agility only reports what is in front and finds the cover (since 30 Nov navigation stops for anything tall rather than walking around it). Pupper does not need to see the survivor. It stops in front of the cardboard, the search is ended (since 30 Nov by the operator's `found`; on 28 Nov it was the phrase "You found me, Pupper!"), Pupper stops searching and starts the comfort steps, and the survivor puts the cardboard down while Pupper talks with them. The idea of circling the sheet until Pupper sees the survivor is dropped. Built and tested off the robot only: 92 tests (the 24 phrase-detector tests skip without the phrase model), and a simulation of the whole run (see "What is verified and what is not" for how often it ends in front of the cover). **None of it has run on the robot.** The sound-direction module is now your partner's code (`sound-localization/`, his commit ca06155), run unchanged by `robot/sound_node.py`; it has been tested on synthetic four-channel recordings only, never with the DJI receiver on the Pupper. [`SOUND_INTEGRATION.md`](SOUND_INTEGRATION.md) has how it was joined, what was measured and what to fix. "What is verified and what is not" near the end says exactly which claims rest on what.
 
 ## Start here
 
@@ -21,16 +23,16 @@ sound-navigation/tools/pupper watch
 **On the Pupper (the real run):**
 
 ```bash
-bash ~/sar-pupper/sound-navigation/robot/start_demo.sh
+bash ~/sar-pupper/sound-navigation/start.sh            # add --dodge for the dodge node, --gemini for Gemini Live
 ```
 
-It also starts the sound module (the DJI receiver must be plugged in, in Q mode: "Wiring in the sound module"). Then on the laptop open `http://<pupper>.local:8078`, and in Mission Control: **Stand up**, tick **Allow motion**, press **Start**. Stop everything with `robot/stop_demo.sh`. Read "First time on the robot" before doing this for the first time.
+`start.sh` runs `robot/start_demo.sh` with the demo's flags: the sound module (the DJI receiver must be plugged in, in Q mode: "Wiring in the sound module"), navigation (motion off), terrain agility, Mission Control and Pupper's scripted voice; Gemini off, no phrase detector, no dodge node unless `--dodge`. Then on the laptop open `http://<pupper>.local:8078`, and in Mission Control: **Stand up**, tick **Allow motion**, press **Start**. Stop everything with `bash ~/sar-pupper/sound-navigation/stop.sh`. Without Mission Control, from a terminal only: `DEPLOY.md` and `../stripped-run.md`. Read "First time on the robot" before doing this for the first time.
 
 ---
 
 ## Demo instructions
 
-**For filming (2026-11-29), follow [`../DEMO_DAY.md`](../DEMO_DAY.md).** Where it differs from what follows, it wins: the survivor calls "Help!" every 5 s throughout; dodging is armed by the team's **Projectiles** / **Projectiles over** signal in Mission Control (`gauntlet.team_signal`), not by the 3 m and 5 m markers; "You found me, Pupper!" ends the search from any stage once Pupper has walked 1 m along its line (`arrive.keyword_anywhere`, `arrive.keyword_after_m`); comfort hands over to the subway-surfers game (`comfort.command`, `/mission/mode`).
+**For filming (2026-11-29), follow [`../DEMO_DAY.md`](../DEMO_DAY.md).** Where it differs from what follows, it wins: the survivor calls "Help!" every 5 s throughout; dodging is armed by the team's **Projectiles** / **Projectiles over** signal in Mission Control (`gauntlet.team_signal`; the button is **Arm dodging** / **Disarm**), not by the 3 m and 5 m markers; the operator's `found` (**Found: comfort**) ends the search from any stage; comfort hands over to the subway-surfers game (Mission Control's **Start subway surfers**, `tools/pupper game start`, or `tools/play_game.sh` from the laptop; `/mission/mode`).
 
 Everything the team needs to set up and run the demo. Mission Control shows the same cues live, one at a time, in large type: put the laptop where the survivor's helper and the throwers can see it.
 
@@ -78,19 +80,19 @@ Measured on the demo floor on 2026-11-29: start 0 m, second listen 2 m, throws 3
 
 Rules for the floor:
 
-- **Nothing across the line.** No tape, no cables, no marker in Pupper's path: a stripe on the floor looks like an obstacle to the camera, and Pupper would walk around it. All markers sit 1 m to the side.
+- **Nothing across the line.** No tape, no cables, no marker in Pupper's path: a stripe on the floor looks like an obstacle to the camera, and Pupper would stop for it. All markers sit 1 m to the side.
 - **1 m clear either side of the line** for things, **1.5 m** for people. Thrower spots are 3 m out.
 - **No neon green or yellow-green** near the course, clothes included. The balls are the only green thing.
 - **Same floor and lighting as the calibration.** If the room or the lights change, redo the floor and ball colours.
 
-**Nothing on the first 2 m (since 2026-11-27).** The step-over bar and the slab are no longer part of the demo. If something is in the way anyway (a bag, a chair leg), terrain agility walks around it and Pupper steers back onto its line. Keep round things (bottles, tubes) out of the lane: in simulation Pupper sometimes stalls in front of one.
+**Nothing on the first 2 m (since 2026-11-27).** The step-over bar and the slab are no longer part of the demo. If something tall is in the way anyway (a bag, a chair leg), Pupper stops in front of it (within 0.6 m) and stays stopped; it never walks around anything (since 2026-11-30). Clear it away, then press **Not the cover: walk on** (`tools/pupper resume`): Pupper walks on once its lane is clear.
 
 ### Who does what
 
 | Role | Job |
 |---|---|
-| **Operator** | Holds the gamepad the whole time (right-stick press is the e-stop). Starts the run in Mission Control. Stays quiet |
-| **Survivor** | Hidden behind the cover. Makes the first call, the second call, and says the phrase |
+| **Operator** | Holds the gamepad the whole time (right-stick press is the e-stop). Starts the run in Mission Control, and ends the search with **Found: comfort** once Pupper has stopped at the cover. Stays quiet |
+| **Survivor** | Hidden behind the cover. Makes the first call, the second call, and answers Pupper at the cover |
 | **Thrower L, Thrower R** | Lob balls from their marks, only inside the throw window |
 | **Everyone else** | 1.5 m from the line and silent until Pupper says "I've got you" |
 
@@ -100,28 +102,28 @@ Rules for the floor:
 |---|---|---|---|
 | 1 | Operator presses **Start**. Pupper stands still | "Pupper, on duty. If you need help, call out. I will come to your voice." | Silence. Survivor waits for the line to finish |
 | 2 | Listens | – | **First call.** Survivor calls **"Help! Help me!"** loudly toward Pupper, once every 4 s |
-| 3 | Turns to face the voice, listens once more | "I hear you. Keep calling. I'm coming to you." | Survivor **keeps calling every 5 s, all the way** (Pupper listens at its stops on the way) |
-| 4 | Walks the open floor along the line to the voice, slowly. Every metre it stands still for up to 6 s and listens, and turns toward the voice | – | Survivor keeps calling. **No throws.** Nobody near the line |
+| 3 | On the first usable bearing: turns towards the voice and steps 0.3 m, stops and listens (up to 6 s), re-aims, steps again, until 3 bearings agree (at most 6 steps) | "I hear you. Keep calling. I'm coming to you." | Survivor **keeps calling every 5 s, all the way** (Pupper listens at its stops on the way) |
+| 4 | Walks the open floor along the line to the voice, slowly. Every metre it stands still for up to 6 s and listens, and turns toward the voice. Something tall in the lane: it stops (step 8) | – | Survivor keeps calling. **No throws.** Nobody near the line |
 | 5 | Stops at the 2 m markers | **"Call out again, so I can find you."** | **Second call.** Survivor waits for the sentence to end, then calls **"Help! Help me!"** twice, 2 s apart, then stays quiet. Everyone else silent |
 | 6 | Turns a little toward the voice and walks on, slowly | – | Throwers get ready |
 | 7 | Walks from the 3.0 m markers to the 5.0 m markers, dodging | "Something flew past me. I'm okay. Still coming." after a dodge | **Throw window.** Throwers follow the throwing rules below |
 | 8 | Stops in front of the cover | **"I'm here. I can't see you. Can you hear me?"** | Throwers stop. Silence |
-| 9 | Holds still, listening | – | **The phrase.** Survivor, still behind the cardboard, says **"You found me, Pupper!"** in one go, clearly, at speaking-up volume, toward Pupper. If Pupper does not answer, again every 3 s |
+| 9 | Holds still and waits for the operator (it says "I'm here" again every 10 s; after 30 s it tells the team) | – | Survivor, still behind the cardboard, answers Pupper. **The operator presses Found: comfort** (`tools/pupper found`) |
 | 10 | Stops searching and stands still: the comfort state | "I've got you. You're not alone now. I'm staying right here." Then "You did the hard part…", "Breathe with me…", then its questions | **Survivor puts the cardboard down** (slowly, away from Pupper, not onto it), then answers: name, hurt or not, can walk or not, anyone else. The audience may react now |
 | 11 | Reports to the team | "Team: survivor found, behind cover…" | Operator presses **End run** |
 
-### The two calls and the phrase
+### The two calls and the end of the search
 
 | | When | Survivor says | Until |
 |---|---|---|---|
-| **First call** | After Pupper's opening line ends | "Help! Help me!" every 4 s | Pupper starts walking |
+| **First call** | After Pupper's opening line ends | "Help! Help me!" every 4 s | Pupper walks its line (after its short steps) |
 | **Second call**, about 2 m in | After Pupper says "Call out again, so I can find you." | "Help! Help me!" **twice, 2 s apart** | Done after two |
-| **The phrase** | After Pupper says "I'm here. I can't see you. Can you hear me?" | "You found me, Pupper!" every 3 s | Pupper says "I've got you" |
+| **The end of the search** | After Pupper says "I'm here. I can't see you. Can you hear me?" | Answers Pupper; the operator presses **Found: comfort** | Pupper says "I've got you" |
 
 - **Wait for Pupper to stop talking before calling.** While it speaks it cannot listen; it waits about a second after its own line before it trusts what it hears. Mission Control's banner turns green when it is the survivor's turn.
 - **Why the second call:** the sound module is taken to be good to about ±5°. One fix at the start would put Pupper up to 0.5 m to one side of the survivor after 6 m; a second fix with about 4 m to go brings that to about 0.3 m, inside a 1.2 m cover. If Pupper hears nothing within 6 s it carries on along its first line.
-- **Nobody says "You found me, Pupper" at any other time**, or anything close to it ("found me", "you found…, Pupper"), rehearsal chatter included. Pupper ignores the phrase until it is 4 m along the line, but do not test that on demo day. The old phrase, "You saved me, Pupper!", no longer does anything.
-- **Pupper never has to see the survivor.** The phrase alone ends the search. The cardboard stays up until Pupper has started comforting them.
+- **No phrase ends the search** (since 2026-11-30). "You found me, Pupper!" (and the older "You saved me, Pupper!") no longer does anything: the phrase detector is not part of the mission.
+- **Pupper never has to see the survivor.** The operator's `found` alone ends the search, from any stage. The cardboard stays up until Pupper has started comforting them.
 - **Between calls the survivor is silent.** So is everyone else: to the microphones, any voice is a direction.
 - **One bearing per call, and a pause makes the next one.** The sound module locates a sound once, as it starts, and then waits for quiet before it will locate another. "Help! Help me!" is one call; keep at least a second of silence between calls. A shout that is too quiet gives nothing at all (it must reach the module's threshold, `dji.threshold`; tune it in the room, see `SOUND_INTEGRATION.md`).
 
@@ -141,9 +143,9 @@ Rules for the floor:
 - [ ] Course measured from the start mark; tape measure removed; first 2 m clear; no balls left in the lane.
 - [ ] Colours calibrated in this room and this light (floor, ball).
 - [ ] DJI receiver plugged in and in Q mode; four transmitters on, at their corners (TX1 front-left … TX4 back-right). Sound panel's **Module** row names the receiver, not "not listening".
-- [ ] Mission Control open; under **Systems** every name is green (IMU, walking controller, sound module, phrase detector, terrain agility, dodge node, voice).
+- [ ] Mission Control open; under **Systems** every name is green (IMU, walking controller, sound module, terrain agility, dodge node, voice).
 - [ ] **Direction check:** one call from the cover with Pupper on the start mark. The ray on Mission Control's compass points at the cover. (Left and right swapped? See "Wiring in the sound module".)
-- [ ] **Phrase check:** the survivor, behind the cover, says the phrase three times with Pupper at the stop point. "PHRASE HEARD" lights three times.
+- [ ] **Found check:** motion off, **Start**, then **Found: comfort**: the stage jumps to Comfort. **End run**.
 - [ ] Pupper on the start mark, **standing**; **Allow motion** ticked; everyone in place; quiet.
 
 ### If something goes wrong
@@ -154,11 +156,11 @@ Rules for the floor:
 | The sound module is not giving bearings | Operator clicks the direction of the cover on Mission Control's compass. That bearing is used as the fix. Afterwards: the Sound panel's **Module** row says why (receiver not found, not in Q mode, or calls flagged) |
 | Pupper turns the wrong way | Operator presses **End run**, puts Pupper back, starts again |
 | Pupper settles onto the floor | That is a safe abort. Mission Control says "Pupper has stopped". Stand it up (**Stand up**), then **Resume** |
-| Pupper stops beside something in its way, steps back, tries again | That is its own retry. If it stops for good, nudge it clear with the joystick; it carries on when you let go |
+| Pupper stops in front of something that is not the cover | It stays stopped: it never walks around anything or backs off. Clear it away, then **Not the cover: walk on** (`tools/pupper resume`); it walks on once its lane is clear |
+| Pupper stops at the cover and waits | It is waiting for the operator: **Found: comfort** |
 | A ball knocks Pupper over | It pauses. Set it on its feet, **Resume** |
 | Pupper stops for the second call and hears nothing | It carries on along its first line after 6 s. Nothing to do |
-| No answer to the phrase after three tries | Operator presses **Survivor said the phrase**. Pupper is already stopped at the cover |
-| Pupper stops early, as if it heard the phrase | Operator presses **Not the phrase: carry on** |
+| **Found: comfort** pressed by mistake | `tools/pupper resume` (or `resume` at the console) goes back to where it was |
 | Anything else needs a hand on the robot | Touch the joystick: the run pauses, and carries on about a second after you let go |
 | Anything looks unsafe | **E-stop. Always** |
 
@@ -167,10 +169,9 @@ If a part is not ready on the day, each of these is still a working demo:
 | Not ready | Do this instead |
 |---|---|
 | Sound bearing | Pupper turns to a bearing the operator clicks on the compass (first and second call) |
-| Terrain agility | `robot/start_demo.sh --no-terrain` on open floor; Pupper then cannot see the cover and is not told where it is, so it walks on until the survivor says the phrase (or the end of the floor, `arrive.hard_stop`); operator ready on the e-stop |
-| Phrase detector | `--no-keyword`; the operator presses **Survivor said the phrase** |
-| Dodging | `--no-dodge`; the throwers stand down |
-| Gemini | `--no-voice`; Pupper's lines appear in Mission Control, and the personality's own voice says the call-outs if it has recordings |
+| Terrain agility | No fallback for the demo. With `--no-terrain` (tests only) navigation holds the run on the approach ("terrain agility has gone quiet") once motion is on, and nothing would stop Pupper at the cover |
+| Dodging | `start.sh` without `--dodge`; the throwers stand down |
+| Gemini | Nothing to do: off by default since 2026-11-30 (`start.sh`; `--gemini` brings it back). Pupper's scripted voice says the call-outs (recordings, else espeak-ng); `--no-voice`: the lines appear in Mission Control only |
 | One stage only | Click that stage in Mission Control, then **Start from …**: place Pupper there first, facing along the line |
 
 ---
@@ -181,22 +182,23 @@ One page, port 8078. It is the same page on the robot and in simulation.
 
 | Part | What it shows |
 |---|---|
-| **Top bar** | The mission's state, the run time, distance along the line and off it, who has the legs (the mux), **Allow motion**, **Pause/Resume**, **End run**, **Start** |
+| **Top bar** | The mission's state, the run time, distance along the line and off it, who has the legs (the mux), **Allow motion**, **Arm dodging**, **Found: comfort** (the survivor is found: ends the run from any stage), **Pause/Resume** (reads **Not the cover: walk on** when Pupper has stopped for something), **End run**, **Start** |
 | **Cue banner** | The one thing the people in the room should be doing now, and Pupper's last line. Green = your turn, red = stop or keep clear |
 | **Stages** | The eight stages, with the current one marked. Click one while idle to start the run from there |
 | **The course** | Top view: the open first 2 m, markers, throw window, the cover, survivor, throwers; Pupper where it believes it is; the line to the voice (violet); bearings as rays while it listens; balls in flight (simulation) |
-| **Sound** | A compass with every bearing heard (solid = used, dashed = ignored because Pupper was talking or moving), the fix with the ±5° margin, and the phrase detector's microphone levels. **Click the dial to send a bearing by hand.** **Survivor said the phrase** stands in for the detector |
+| **Sound** | A compass with every bearing heard (solid = used, dashed = ignored because Pupper was talking or moving), the fix with the ±5° margin, and while Pupper steps, **Going**: the direction, the step (of `seek.max_steps`) and how many bearings agree. **Click the dial to send a bearing by hand** (it becomes the line at once) |
 | **Terrain and cover** | What the front camera sees (obstacles by bearing and range, ±80°, to 2.5 m), terrain agility's state and mode, the nearest tall thing and its width, and the cover once it is seen (looked for from the second listen on: tall, 0.8 m wide or more) |
 | **Projectiles** | Balls being tracked around Pupper, the dodge node's state, armed or not, dodges so far, camera frame rates, and a link to Pupper Dodging View (port 8077) |
-| **Systems** | What is alive. Robot: **Stand up**, **Relax**. Simulation: speed, a new room, the bearing error, and switches for the second call, the throws and the phrase |
+| **Systems** | What is alive. Robot: **Stand up**, **Relax** (they run `robot/stand_up.sh` and `robot/relax.sh`). Simulation: speed, a new room, the bearing error, and switches for the second call, the throws and the operator answering (Found at the cover, Resume elsewhere) |
 | **Console** | One log, the same lines as `tools/pupper watch` in a terminal: every command in its terminal form (marked *page* or *terminal*, whichever sent it), every mission event and state change with the run time, each line Pupper said, and the output of the checks. Filters: everything, the run, commands, checks. **A prompt** takes the same words as `tools/pupper` (`start`, `pause`, `goto gauntlet`, `bearing 30`, `run log`, `help`), with suggestions as you type, Tab to complete and ↑/↓ for history. **Checks** run with one click (below) |
 
 What the buttons can and cannot do:
 
 - Mission Control only writes `/nav/command` and reads `/nav/telemetry`. It cannot arm the dodge node or move a leg itself; `robot/nav_node.py` does that, and it obeys the e-stop, the joystick and its own motion switch.
 - **Allow motion is off when the stack starts.** Until it is on, navigation publishes no velocity, terrain agility only reports, and the dodge node stays unarmed: a full dry run with real sound.
-- **Start anyway** (amber) appears when something under Systems is missing. It runs without it; the compass and the phrase button stand in for the sound module and the detector. The IMU is the one thing it will not start without.
-- **Stand up** asks the lab's robot server (`/walking/activate`) to put `gemini_walk` in charge of the legs. Pupper gets to its feet: floor clear, operator at the e-stop.
+- **Start anyway** (amber) appears when something under Systems is missing. It runs without it; the compass stands in for the sound module. The IMU is the one thing it will not start without.
+- **Stand up** runs `robot/stand_up.sh`: it asks the lab's robot server (`/walking/activate`) to put `gemini_walk` in charge of the legs when the server answers, and switches it on through the controller manager (`robot/legs.sh`) when it does not (voice off). Pupper gets to its feet: floor clear, operator at the e-stop. **Relax** runs `robot/relax.sh` the same way.
+- **Arm dodging** (since 2026-11-30) first stands Pupper up and turns on **Allow motion** if needed, after a confirm, then arms and checks that the dodge node says armed. When it cannot arm it reads **Not armed:** and the reason (for example, Pupper has not set off yet).
 - On the robot the page is open to anyone on the same network, and a click there can make Pupper walk once motion is allowed. Keep it to the team's laptop.
 
 Keys: **Space** pauses or resumes; **/** or **Ctrl+K** goes to the console's prompt; **`** makes the console taller; **?** lists the keys and every command. There is deliberately no key for Start, Allow motion or Stand up. Every button's tooltip names its terminal command.
@@ -213,8 +215,11 @@ The same buttons and the same console, from any terminal on the Pupper or on the
 | `tools/pupper start` · `start --anyway` · `pause` · `resume` · `end` | The run |
 | `tools/pupper motion on` · `motion off` | The dry-run switch. On the robot `motion on` asks first (someone at the e-stop) |
 | `tools/pupper goto gauntlet` | Start from a stage (`approach`, `second-call`, `gauntlet`, `cover`, or the state's name) |
-| `tools/pupper bearing 30` · `phrase` | Stand in for the sound module (degrees, **left positive**) and the phrase detector |
-| `tools/pupper stand` · `relax` | Robot only: the lab's robot server stands Pupper up or lets the legs go (`stand` asks first) |
+| `tools/pupper bearing 30` | Stand in for the sound module (degrees, **left positive**) |
+| `tools/pupper found` | The survivor is found: ends the run from any stage, comfort starts (Mission Control's **Found: comfort**; `phrase` is the old name, still accepted) |
+| `tools/pupper dodge arm` · `dodge disarm` | Projectile dodging on / off (the same as `throws on` / `throws off`) |
+| `tools/pupper game start` · `game stop` | Robot, comfort only: start / stop subway surfers (`robot/start_game.sh`) |
+| `tools/pupper stand` · `relax` | Robot only: Pupper stands up or lets the legs go (`robot/stand_up.sh`, `robot/relax.sh`; `stand` asks first) |
 | `tools/pupper actions` · `run log` · `run stop` | List the checks, run one (its output prints here and in the page), stop it |
 | `tools/pupper sim speed 5` · `sim reset` · `sim moe 8` | Simulation only |
 
@@ -236,26 +241,29 @@ From the laptop: `tools/pupper --url http://<pupper>.local:8078 watch`, or `expo
 ## How it works
 
 ```
-IDLE → PREFLIGHT → SEEK → ORIENT → CONFIRM → ZONE1 → REFIX → ZONE2 → ARRIVE → RESCUE → DONE
-                    ↑________|  (fix rejected)
+IDLE → PREFLIGHT → SEEK → ORIENT ⇄ CONFIRM → ZONE1 → REFIX → ZONE2 → ARRIVE → RESCUE → DONE
+                          (step)   (listen)
 any active state ⇄ PAUSED (joystick, e-stop, fall, operator)        any active state → HOLD (needs a person)
+any state of a run → RESCUE (the operator's "found")               ARRIVE → back to where it was ("resume")
 ```
 
 | State | What Pupper does | Leaves when | Dodge | Terrain |
 |---|---|---|---|---|
 | PREFLIGHT | Says the opening line | The line has finished | off | off |
-| SEEK | Stands still, publishes zeros (holding the legs), listens | 2 bearings agree within 15° (30 s window), or one good bearing and nothing else for 12 s | off | off |
-| ORIENT | Turns on the spot to the fix, shortest way | Within 5° for 0.5 s | off | off |
-| CONFIRM | Listens again, nose-on, and blends the two looks. Never goes back to SEEK | A bearing within 10° (go); one far off a fix of two or more is doubted (wait); two that agree, or one after a one-bearing fix, turn it to the newer look (at most twice); 6 s: go with the first | off | off |
-| ZONE1 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor). Every 1.0 m a listening stop (`relisten`): one bearing within 25° of the line turns it, two that agree turn it from up to 120° off, at most 45° a stop | Past 2.0 m | off | report |
-| REFIX | Stops, asks for the second call, redraws the line from where it stands | A bearing within 20° of where the survivor should be, or 6 s | off | report |
-| ZONE2 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor), steering at the cover once it is seen | The phrase, the cover within 0.45 m (wherever it is seen), or the end of the floor (7.2 m, a room limit) | **armed** | report |
-| ARRIVE | Stands in front of the cover; says "I'm here" every 10 s; after 30 s tells the team | The phrase, or the operator's button | armed | report |
-| RESCUE (shown as "Comfort") | The search is over. Stands still; the voice does the comfort steps while the survivor puts the cardboard down | Operator ends the run | off | off |
+| SEEK | Stands still, publishes zeros (holding the legs), listens. Nothing for 20 s: "I can't hear anyone yet"; 60 s: turns a quarter and listens again | The first usable bearing (to ORIENT), or a bearing clicked on the compass (the line at once, ZONE1) | off | off |
+| ORIENT (shown as "Step") | Turns towards what it believes and walks one step of 0.3 m (`seek.step_m`). Something tall in the lane: stops (ARRIVE) | The step is walked, or it times out (to CONFIRM) | team's signal | report |
+| CONFIRM (shown as "Listen") | Stands still and listens, up to 6 s (`seek.listen_s`). A bearing within 35° of the estimate (`seek.accept_deg`) moves it (a running mean, the newest weighing at least `seek.blend`, 0.25); one further off is an echo unless it repeats | 3 bearings agree within 15° (`sound.min_bearings`, `sound.spread_deg`) or 6 steps taken (`seek.max_steps`): the line is set (ZONE1). Otherwise another step (ORIENT) | team's signal | report |
+| ZONE1 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor). Every 1.0 m a listening stop (`relisten`): one bearing within 25° of the line turns it, two that agree turn it from up to 120° off, at most 45° a stop. Something tall in the lane within 0.6 m: stops (ARRIVE). Terrain agility quiet with motion on: HOLD | Past 2.0 m | team's signal | report |
+| REFIX | Stops, asks for the second call, redraws the line from where it stands | A bearing within 20° of where the survivor should be, or 6 s | team's signal | report |
+| ZONE2 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor), steering at the cover once it is seen | The cover within 0.45 m (wherever it is seen), something tall in the lane within 0.6 m, or the end of the floor (7.2 m from the start mark, a room limit): ARRIVE. The operator's `found`: RESCUE | team's signal | report |
+| ARRIVE (shown as "At the cover") | Stands in front of the cover (or whatever stopped it) and stays stopped: never walks around anything, never backs off. Says "I'm here" every 10 s; after 30 s tells the team | The operator's `found` (RESCUE), or `resume` (**Not the cover: walk on**): back to the walking state, which walks on only once the lane is clear | team's signal | report |
+| RESCUE (shown as "Comfort") | The search is over. Stands still; the voice does the comfort steps while the survivor puts the cardboard down | Operator ends the run (`resume` goes back if `found` was pressed by mistake) | off | off |
 
-- **It decides zones and the line, never a dodge or a footstep.** Projectile dodging and terrain agility sit above it in the velocity mux (`robot/demo_mux.yaml`: joystick, dodge, terrain, navigation, Gemini) and interrupt it as designed.
+"Team's signal": with `gauntlet.team_signal` (the demo's setting) the dodge node is armed only between the operator's **Arm dodging** and **Disarm**, and while it is armed Pupper stands still (`gauntlet.stand_for_throws`); after **Disarm** it listens once and walks on.
+
+- **It decides zones and the line, never a dodge or a footstep.** Projectile dodging and terrain agility sit above it in the velocity mux (`robot/demo_mux.yaml`: joystick, dodge, terrain, navigation, Gemini) and interrupt it as designed. Terrain agility only reports in the demo; it never steers.
 - **Where Pupper is** comes from the commands the mux actually sent to the legs and the IMU's yaw (`nav/reckon.py`): there is no odometry.
-- **It walks a line, not a heading** (`nav/steer.py`): after a walk-around or a dodge it steers back onto the line.
+- **It walks a line, not a heading** (`nav/steer.py`): after a dodge it steers back onto the line.
 - **Bearings count only while Pupper stands still and is not talking**, and a fix is the largest group that agree, so one echo does not move it.
 - **Every run is logged** to `data/runs/<date-time>.jsonl` (state, distance, offset, yaw, every bearing, every event). After a bad run that file tells a bad bearing from a bad distance estimate.
 
@@ -274,8 +282,8 @@ The bridge adds two checks to each bearing, made on his numbers. One microphone 
 
 Check it, in this order, motion off:
 
-1. **The receiver.** `arecord -l` lists it; `python3 sound-localization/test_channels.py --device pulse --transmitters 4` peaks on four different channels for TX1 … TX4 (through PipeWire, so it works while Gemini and the demo hold the receiver; on 29 Nov channel 3 was silent: TX3 off or not linked).
-2. **The stack.** `robot/start_demo.sh`; Mission Control's Sound panel shows **Module**: the receiver's name. `/tmp/sar-demo/robot.log` has "Selected [n] pulse with 32 input channel(s)" (the receiver through PipeWire, shared with Gemini; the raw receiver says 4).
+1. **The receiver.** `arecord -l` lists it; `python3 sound-localization/test_channels.py --device pulse --transmitters 4` peaks on four different channels for TX1 … TX4 (through PipeWire, so it works while the demo, and Gemini if started with `--gemini`, hold the receiver; on 29 Nov channel 3 was silent: TX3 off or not linked).
+2. **The stack.** `bash start.sh`; Mission Control's Sound panel shows **Module**: the receiver's name. `/tmp/sar-demo/robot.log` has "Selected [n] pulse with 32 input channel(s)" (the receiver through PipeWire, which can share it with Gemini; the raw receiver says 4).
 3. `python3 tools/fake_sound.py 30` (stack running): the compass shows rays 30° to the left and Pupper reports it would turn left. (It publishes in the configured convention, so it checks navigation, not the module.)
 4. **One clap** at 1 m straight ahead, then one from Pupper's left. In the log, straight ahead prints delays near `CH2 0, CH3 +32.7, CH4 +32.7` samples and a bearing near 0; left prints near `CH2 +16.8, CH3 0, CH4 +16.8` and a bearing near −90 (his convention), and the compass ray points **left**. A constant offset in one channel's delays at every angle is the radio link, not the room: see `SOUND_INTEGRATION.md`.
 5. One call from the cover with Pupper on the start mark, facing away. The ray points at the cover.
@@ -289,13 +297,13 @@ Nothing here has moved the robot. Do these in order, with the operator at the e-
 | Rung | Do | Want |
 |---|---|---|
 | 1 | Terrain agility's own ladder (`terrain-agility/deploy.md`) and the dodge node's (`projectile-dodging/DEPLOY.md`) | Both done on their own first |
-| 2 | `robot/start_demo.sh` (no `--motion`). Open Mission Control | Every node reports in `/tmp/sar-demo/robot.log`; Systems all green except, perhaps, the sound module |
-| 3 | Sound checks 1–3 above, motion off. Then **Start** with motion off | Bearings on the compass; state goes SEEK → ORIENT and stays there (dry run); "would ask for" shows a turn the right way |
-| 4 | Open floor, no obstacles, `--no-terrain --no-dodge`. Stand up, **Allow motion**, **Start**, call from 3 m | Turns to the caller, walks the line. Measure where it stops against the tape; set `reckon.forward_factor` = its present value × tape ÷ what it believed |
-| 5 | The same over 6 m with a board as the cover (terrain on, in the gauntlet it only reports) | Stops about 0.3 m short of the cover; "to the cover" counts down |
-| 6 | Phrase check with the real survivor behind the real cover (`keyphrase/README.md`, step 3) | 9 or 10 of 10 heard, nothing else sets it off |
-| 7 | Zone 1 only, with a bag in the lane at 1 m: **End run** at the second call | Walks around the bag, back onto the line, stops for the call |
-| 8 | Gauntlet only: click **Gauntlet**, **Start from Gauntlet**, dodge node unarmed first (`dodge.yaml`), then armed, then with throws | Carries on along the line after each dodge |
+| 2 | `bash start.sh --dodge` (no `--motion`). Open Mission Control | Every node reports in `/tmp/sar-demo/robot.log`; Systems all green except, perhaps, the sound module |
+| 3 | Sound checks 1–3 above, motion off. Then **Start** with motion off | Bearings on the compass; state goes SEEK → ORIENT ("Step") (dry run); "would ask for" shows a turn the right way |
+| 4 | Open floor, no obstacles, `bash start.sh` (terrain on: without it navigation holds on the approach; no dodge). Stand up, **Allow motion**, **Start**, call from 3 m | Turns to the caller, steps and listens until 3 bearings agree, walks the line. Measure where it stops against the tape; set `reckon.forward_factor` = its present value × tape ÷ what it believed |
+| 5 | The same over 6 m with a board as the cover (terrain on, it only reports) | Stops about 0.3 m short of the cover; "to the cover" counts down. **Found: comfort** ends the run |
+| 6 | **Found** and **resume**: during a run press **Found: comfort**, then `tools/pupper resume` | Comfort starts; `resume` goes back to where it was |
+| 7 | Zone 1 only, with a bag in the lane at 1 m | Stops about 0.6 m before the bag and waits (At the cover). Take the bag away, press **Not the cover: walk on**: it walks on along the line |
+| 8 | Gauntlet only: click **Gauntlet**, **Start from Gauntlet**, dodge node unarmed first (`dodge.yaml`), then armed, then with throws | Stands and dodges while armed; after **Disarm** listens once and carries on along the line |
 | 9 | The whole run without throws, then with. Then the script with everyone in place | Three complete runs in a row before demo day |
 
 **The walking speed.** Pupper walks much slower than it is told to. Measured once on your floor on 2026-11-26 (terrain agility's `tools/walk_forward.py`): **0.80 m in 5 s from standing with 0.30 m/s commanded, about 0.53 of the commanded speed**. So `reckon.forward_factor` is 0.53, and both walking speeds (`walk.cruise`, `walk.gauntlet`) are 0.30 m/s commanded, the one speed that has a measurement; on the floor that is about 0.16 m/s. With the factor left at 1.0 Pupper would believe it had walked twice as far as it had and stop about half-way down the course. That one figure includes getting going from a standstill and is forwards only, so:
@@ -310,21 +318,24 @@ Also measure on the demo floor: the IMU's yaw drift over three minutes standing 
 
 ```
 sound-navigation/
-  README.md, plan.md
+  README.md, plan.md, DEPLOY.md (deploy, start, stand up, stop from a terminal)
+  start.sh, stop.sh          start / stop sound navigation on the Pupper (start.sh runs robot/start_demo.sh)
   mission-control.command   double-click (Mac): Mission Control in simulation
   nav/         the mission, plain Python, no ROS
                config (every number), heading (angles, fixes), reckon (where Pupper is), steer (the line),
                events (the lines and the team's cues), mission (the state machine), board (what every other
                component last said, and the snapshot Mission Control draws)
   robot/       nav_node.py, sound_node.py + dji_bearing.py (the partner's script on ROS), sound_adapter.py,
-               keyword_node.py, demo.launch.py, demo_mux.yaml, start_demo.sh, stop_demo.sh, env.sh
+               keyword_node.py (the phrase detector; off by default, no longer read by navigation), demo.launch.py,
+               demo_mux.yaml, start_demo.sh, stop_demo.sh, env.sh, stand_up.sh, relax.sh, legs.sh (the legs from a
+               terminal), start_game.sh, stop_game.sh
   sound-localization/   the partner's DJI four-microphone scripts, unchanged (his README)
   SOUND_INTEGRATION.md  how they were joined to navigation, what was measured, what to fix
   sim/         course_sim.py: the whole run in 2D
   tools/       mission_control.py + .html, pupper (the terminal client), fake_sound.py, sound_replay.py, nav_cmd.sh,
-               soak_sim.py; keyword_test.py, make_keywords.py,
+               soak_sim.py, play_game.sh (subway surfers from the laptop); keyword_test.py, make_keywords.py,
                get_keyword_model.sh (the phrase detector's)
-  keyphrase/   the phrase detector (its own README)
+  keyphrase/   the phrase detector (its own README; not part of the mission since 2026-11-30)
   config/      demo.yaml (every number here), keyword.yaml, keywords.txt
   tests/       test_mission.py, test_node.py, test_sim.py, test_keyphrase.py, test_sound_integration.py,
                test_mission_control.py
@@ -338,7 +349,7 @@ Tests, on a laptop: `python3 -m pytest sound-navigation/tests -q` (needs pytest,
 
 **Verified off the robot**
 
-- 92 tests (the 24 phrase-detector tests skip without the phrase model): angles and fixes, the position estimate, line following, every state and transition of the mission with hand-made inputs, the node on a stand-in for ROS (dry run publishes no velocity and marks its events `dry_run`; the dodge node is armed only in the gauntlet), the sound adapter's conventions, the partner's script end to end on synthetic calls, Mission Control's server, console, checks and `tools/pupper`.
+- 92 tests on 2026-11-28 (the 24 phrase-detector tests skip without the phrase model; `tests/test_mission.py` was rewritten for step and listen, the stop for anything tall and `found` on 2026-11-30): angles and fixes, the position estimate, line following, every state and transition of the mission with hand-made inputs, the node on a stand-in for ROS (dry run publishes no velocity and marks its events `dry_run`; the dodge node is armed only in the gauntlet), the sound adapter's conventions, the partner's script end to end on synthetic calls, Mission Control's server, console, checks and `tools/pupper`.
 - The whole run in simulation, 200 different rooms per row (random starting direction; the partner's sound module as it behaves on synthetic calls: one bearing per call, about 8 % echoes, and a share of calls giving nothing usable; the legs at 0.53 of commanded speed as measured and a further 8 % short that the mission does not know about; IMU drift 1.5° a minute; throws every 3 s). Seed 1, 2026-11-27:
 
 | Sound module's margin of error | Calls with no usable bearing | Survivor calls again at 2 m | Ended in front of the cover | Sideways miss at the cover, median (worst) | First fix, median (slowest) |
@@ -359,19 +370,19 @@ Tests, on a laptop: `python3 -m pytest sound-navigation/tests -q` (needs pytest,
 **Not verified: needs the robot**
 
 - Everything in `robot/`: `nav_node.py` has only run against a stand-in for ROS; `demo.launch.py` and `start_demo.sh` have only been syntax-checked. In particular the launch file loads the dodging launch and swaps its mux file, which no test covers.
-- Real sound: the DJI receiver on the Pupper (it was not plugged in on 2026-11-27: `arecord -l` listed no capture device), whether the four radio channels keep their timing, accuracy at 6 m beside a board in an echoing room, the threshold for a real shout, and which process gets the receiver when the phrase detector also needs it (`SOUND_INTEGRATION.md`, "Beware").
-- The phrase detector on real microphones (it has only heard synthetic voices). "You found me, Pupper!" was measured on 40 synthetic voices on 2026-11-28, as well heard as the old phrase, with one new false trigger ("You found my puppy."): `keyphrase/README.md`.
+- Real sound: the DJI receiver on the Pupper (it was not plugged in on 2026-11-27: `arecord -l` listed no capture device), whether the four radio channels keep their timing, accuracy at 6 m beside a board in an echoing room, the threshold for a real shout, and sharing the receiver with Gemini when it is started with `--gemini` (`SOUND_INTEGRATION.md`, "Beware").
+- Step and listen on the real legs: whether 0.3 m steps (`seek.step_m`) are walked as planned, and how many steps it takes before 3 bearings agree.
 - Walking: the speed factor beyond its one measurement (0.80 m in 5 s), the sideways factor, whether the legs turn on the spot at the commanded rates, yaw drift over a run.
 - The Pi's CPU with every node running at once. The dodging work measured the Pi at about 80 % busy with the dodge stack alone on 2026-11-26, and the voice's server at about a third of a core while idle; if the load goes higher, camera frame rates drop and dodging gets worse. Navigation is light by design (plain Python at 20 Hz, no images; telemetry is built 5 times a second and only while Mission Control is open), but what it adds on the Pi has not been measured. Watch the frame rates under Projectiles in Mission Control, and close the page if they sag.
 - The simulation's stand-ins are simple. Its dodge rate and throw count say nothing about the real dodge node. Its sound is one bearing per call (as the partner's script gives), the true direction plus noise, with 40 % of calls giving nothing usable (as measured on synthetic quiet-room recordings), not a model of a room.
 
 **Known limits**
 
-- **The stuck walk-around is fixed at its source.** The simulation here found terrain agility stopping beside the tall obstacle ("blocked on both sides") in 2–10 % of walk-arounds; the terrain work fixed its steering the same day. Navigation keeps its own safety net: if terrain agility holds twice it steps back 0.45 m and lets it look again (up to twice) before asking for the operator.
-- **Nothing for crossing is left in navigation** (removed 2026-11-28, with the step-over node). It no longer listens to `/terrain/crossing_status`, has no `course.obstacles`, and asks terrain agility only for `avoid` or `report`; the crossing code is in git history before that date. Stage jumps (`goto:`) are taken only while idle.
+- **No walk-arounds or back-offs** (since 2026-11-30). Navigation asks terrain agility only to report, and stops for anything tall in its lane until the operator says (`found`, or `resume` once the lane is clear). (The simulation here once found terrain agility's walk-around stopping beside a tall obstacle; the terrain work fixed that, and the walk-around is no longer used by the demo.)
+- **Nothing for crossing is left in navigation** (removed 2026-11-28, with the step-over node). It no longer listens to `/terrain/crossing_status`, has no `course.obstacles`, and asks terrain agility only for `report` (or `off`); the crossing code is in git history before that date. Stage jumps (`goto:`) are taken only while idle.
 - **The camera on the robot is not yet calibrated** (terrain agility found it about 165 mm up and looking 11° up, not 250 mm and level). Until `terrain-agility/deploy.md` step 4.3 is done, no distance terrain agility measures on the robot is right, and where Pupper stops in front of the cover rests on that distance.
-- **Distance is an estimate.** It rests on one 5-second measurement of the walking speed; expect 10–20 % error until that is re-measured over 4 m. That is why distance alone never ends the run: the phrase and the cover do.
-- **A second `saved` event in one mission is not spoken** (the event that starts the comfort steps keeps its old name, `saved`, so the voice and Gemini listener need no change) by the voice (after a false stop and **Not the phrase: carry on**, the real phrase still stops Pupper, and Gemini hears the phrase itself).
+- **Distance is an estimate.** It rests on one 5-second measurement of the walking speed; expect 10–20 % error until that is re-measured over 4 m. That is why distance alone never stops Pupper short of the floor's end: the cover does, and the operator's `found` ends the run.
+- **A second `saved` event in one mission is not spoken** by the voice (the event that starts the comfort steps keeps its old name, `saved`, so the voice and Gemini listener need no change). So after **Found: comfort** pressed by mistake and `resume`, the second `found` still starts comfort, silently.
 - The free-space feed from terrain's scan to the dodge node (so a dodge never backs into something) is not built.
 
 ## What changed in the other components
@@ -379,7 +390,7 @@ Tests, on a laptop: `python3 -m pytest sound-navigation/tests -q` (needs pytest,
 | Component | Change | State |
 |---|---|---|
 | Terrain agility | `/terrain/mode` (avoid, report, off; `full` is still read as avoid); `/terrain/state` and `/terrain/obstacles` as navigation reads them; `tests/test_modes.py` | Committed (61fe385); crossing removed 2026-11-28 |
-| Terrain agility (its own work, the same day) | Obstacles told apart by shape, and the steering fix for the stuck walk-around that this module's simulation reported. Since 2026-11-28 it has only the walk-around and the obstacle report (modes avoid and report) | See `terrain-agility/README.md` |
+| Terrain agility (its own work, the same day) | Obstacles told apart by shape, and the steering fix for the stuck walk-around that this module's simulation reported. Since 2026-11-28 it has only the walk-around and the obstacle report (modes avoid and report); since 2026-11-30 navigation uses only the report | See `terrain-agility/README.md` |
 | Projectile dodging | None. Navigation calls its `/dodge/arm` service and reads `/dodge/state` and `/dodge/event` | – |
 | Personality | None by this module. Its `callouts.py` is the source of Pupper's lines, and its `event_bridge.py` listens to `/nav/event` | Done in the personality work |
 | Visual survivor ID, emotion detection | Archived (`archive/survivor-id`). No emotion-detection code was found anywhere in the repository | Committed (d0a574e) |

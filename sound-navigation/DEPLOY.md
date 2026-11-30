@@ -28,7 +28,7 @@ The address changes with the network (10.16.140.135 on 29 November). On the Pupp
 | Mission Control on port 8078 (`tools/pupper` talks to it) | on | `--no-mission-control` |
 | Pupper's scripted voice: the robot server on port 8000, the mission feed, the event bridge; call-outs from clips or espeak-ng | on | `--no-voice` (silent) |
 | Gemini Live on Pupper's screen (the kiosk) | **off** | `--gemini` |
-| Terrain agility (stops for, and walks round, what is in front) | off | `--terrain` |
+| Terrain agility: Pupper **stops** for anything tall in front, the cardboard included. Without it nothing stops Pupper at the cardboard | **on** | `--no-terrain` (tests only) |
 | Dodge node (needs the USB cameras) and Pupper Dodging View | off | `--dodge` |
 | Phrase detector ("You found me, Pupper!") | off: the operator ends the search with `found` | `--keyword` |
 | Stand up at the end | off | `--stand` |
@@ -109,7 +109,7 @@ Common variants:
 
 ```bash
 bash start.sh --stand                     # and stand up at the end
-bash start.sh --terrain --dodge           # the obstacle stop and dodging too
+bash start.sh --dodge                     # dodging too (the full demo)
 bash start.sh --gemini                    # Gemini Live on Pupper's screen
 bash start.sh --no-voice                  # completely silent
 ```
@@ -150,7 +150,7 @@ Clap once 1 m in front of Pupper, then once 1 m to its left. Each clap gives a m
 ```bash
 cd ~/sar-pupper/sound-navigation
 tools/pupper --url http://localhost:8078 watch        # live view; leave it running in its own terminal
-tools/pupper --url http://localhost:8078 start --anyway
+tools/pupper --url http://localhost:8078 start           # start --anyway if a part is off on purpose
 ```
 
 From the laptop use `--url http://<pupper-address>:8078`, or `export PUPPER_URL=http://<pupper-address>:8078` once.
@@ -160,14 +160,14 @@ From the laptop use `--url http://<pupper-address>:8078`, or `export PUPPER_URL=
 | `tools/pupper` | One look: state, cue, Pupper's last line, sound, what is missing |
 | `tools/pupper watch` · `log` | Live view · the console only |
 | `tools/pupper motion on` · `motion off` | Allow navigation to walk (asks first; someone beside Pupper) · the dry run |
-| `tools/pupper start` · `start --anyway` | Start the search. Plain `start` refuses while a part listed in `safety.require` is missing (today terrain and dodge are on that list, and `start.sh` leaves them off unless `--terrain --dodge`), so use `start --anyway`; it never starts without the IMU |
+| `tools/pupper start` · `start --anyway` | Start the search. Plain `start` refuses while a part listed in `safety.require` (IMU, walking controller, sound, terrain) is missing; `start --anyway` starts without the missing ones, but never without the IMU. The dodge node is optional |
 | `tools/pupper pause` · `resume` · `end` | Pause, carry on, end the run |
-| `tools/pupper found` | **The survivor is found:** the search ends and Pupper goes to comfort. Being added now; until it lands, `tools/pupper phrase` does the same |
+| `tools/pupper found` | **The survivor is found:** the search ends and Pupper goes to comfort. `tools/pupper phrase` is the same command |
 | `tools/pupper bearing 30` | Stand in for the sound module: a cry 30° to the **left** (navigation's convention) |
 | `tools/pupper stand` · `relax` | Mission Control's buttons (through the robot server on port 8000) |
 | `tools/pupper --help` | Everything else |
 
-A search, motion on: `bash robot/stand_up.sh`, `tools/pupper motion on`, `tools/pupper start --anyway`, the survivor calls "Help!", Pupper turns and walks; when it reaches them, `tools/pupper found`. Then `tools/pupper end`, `bash robot/relax.sh`.
+A search, motion on: `bash robot/stand_up.sh`, `tools/pupper motion on`, `tools/pupper start`, the survivor calls "Help!", Pupper turns and walks; when it reaches them, `tools/pupper found`. Then `tools/pupper end`, `bash robot/relax.sh`.
 
 ## Subway surfers from the laptop
 

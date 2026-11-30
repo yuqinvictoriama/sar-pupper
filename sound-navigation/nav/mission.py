@@ -379,8 +379,9 @@ class Mission:
             return bool(g.arm_dodge), "off"         # armed by hand outside a run: dodging only, nothing else moves
         if g.team_signal:
             # armed exactly while the team says projectiles are coming, wherever Pupper is on the way
-            return bool(g.arm_dodge and self.throws and self.state in (ORIENT, CONFIRM, ZONE1, REFIX, ZONE2, ARRIVE)), report
-        return bool(g.arm_dodge) and self.state in (ZONE2, ARRIVE), report
+            # Never at the cover (ARRIVE): a dodge there can push Pupper into the cardboard (simulation, 30 Nov).
+            return bool(g.arm_dodge and self.throws and self.state in (ORIENT, CONFIRM, ZONE1, REFIX, ZONE2)), report
+        return bool(g.arm_dodge) and self.state == ZONE2, report
 
     def arm_blocked(self) -> str:
         """Why dodging is not armed although the team said projectiles ("" when it is, or nobody asked)."""
@@ -392,6 +393,8 @@ class Mission:
             return "the run is paused" if self.state == PAUSED else "Pupper has stopped (hold)"
         if self.state in (PREFLIGHT, SEEK):
             return "Pupper has not set off yet"
+        if self.state == ARRIVE:
+            return "Pupper is at the cover: no dodging there (a dodge could push it into the cardboard)"
         return ""
 
     # ------------------------------------------------------------------ listening
@@ -479,6 +482,9 @@ class Mission:
     def _step(self, inp: Inputs):
         """ORIENT: turn toward the estimate (on the spot if it is well off) and walk one short step."""
         self._listen(inp)                           # only to log what arrives; nothing is used while moving
+        if self.motion and not inp.terrain.get("alive", False):
+            self._hold("terrain agility has gone quiet")   # never step blind (as in zone 1): it would not see the cover
+            return None
         if self._operator_line(inp):
             return None
         stop = self._lane(inp)
