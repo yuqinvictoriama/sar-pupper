@@ -10,7 +10,8 @@
 #
 # The survivor-approach and person-follower inputs of the earlier files are not here:
 # neither is launched in the demo. A source that sends nothing for timeout_ms is dropped,
-# and ANY message, even zeros, takes an input: a node with nothing to do publishes nothing.
+# and ANY message, even zeros, takes an input: a node with nothing to do publishes nothing. Navigation is the
+# exception during a run: it publishes zeros while it listens, so Gemini (below it) cannot walk Pupper off.
 cmd_vel_mux:
   ros__parameters:
     deadband: 0.05

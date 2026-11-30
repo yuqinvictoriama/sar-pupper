@@ -142,6 +142,7 @@ class Arrive:
     # line from its own sound fix and finds the cover by seeing it, at whatever distance it turns up.
     # True: "You found me, Pupper!" ends the search from any stage of a run. False: only at the cover.
     keyword_anywhere: bool = True
+    keyword_after_m: float = 1.0    # m walked along the line before the phrase counts (not at the cover: always)
     cover_min_width: float = 0.8    # m: a tall thing ahead at least this wide is the cover; narrower ones are obstacles
     cover_cone_deg: float = 35.0
     stop_range: float = 0.45        # m from the lens to the cover at which to stop

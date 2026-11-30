@@ -124,10 +124,10 @@ def test_node_with_motion_turns_walks_and_arms_the_dodge_on_the_teams_signal(tmp
     r.run(1.5)
     r.cmd("start")
     r.run(8.0)
-    braking = r.sent("/nav_cmd_vel")                                # half a second of zeros on entering a listening state...
-    assert len(braking) <= 12 and all(m.linear.x == 0 and m.angular.z == 0 for m in braking)
+    held = list(r.sent("/nav_cmd_vel"))                             # zeros while it listens: they hold the mux
+    assert len(held) > 100 and all(m.linear.x == 0 and m.angular.z == 0 for m in held)
     r.run(1.0)
-    assert len(r.sent("/nav_cmd_vel")) == len(braking)              # ...then nothing at all on the mux input
+    assert len(r.sent("/nav_cmd_vel")) > len(held) + 15             # ...the whole time, so Gemini cannot walk it
     for _ in range(3):
         r.bus.publish("/sound/bearing", fake_ros.String(data='{"bearing": 0}'))
         r.run(0.6)
