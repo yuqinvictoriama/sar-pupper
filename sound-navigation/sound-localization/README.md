@@ -1,6 +1,6 @@
 # DJI sound localization experiment
 
-This folder holds the standalone Mac/Pi experiments for the DJI Mic 3 four-transmitter receiver. It does not start or move Pupper and does not estimate source distance.
+This folder holds the standalone Mac/Pi experiments for the DJI Mic 3 four-transmitter receiver. None of these scripts starts or moves Pupper. `localize_angle.py` estimates direction only; `localize_position.py` is a separate range experiment and is not connected to the robot integration.
 
 ## Files
 
@@ -9,6 +9,7 @@ This folder holds the standalone Mac/Pi experiments for the DJI Mic 3 four-trans
 | `test_channels.py` | Prompt near each transmitter, record separate channels, compare channel RMS, and save a multichannel WAV |
 | `audio_utils.py` | Shared input-device selection, GCC-PHAT delay estimation, and WAV writing helpers |
 | `localize_angle.py` | Live four-channel TDOA direction estimate for the current rectangle |
+| `localize_position.py` | Separate experimental 3D TDOA position and range estimate from wavefront curvature |
 | `localize_stereo.py` | Preserved live two-channel TDOA experiment |
 
 ## Install
@@ -51,6 +52,16 @@ python3 path-navigation/sound-localization/localize_angle.py --threshold 0.01
 The printed robot bearing uses **0° forward, positive to the right, ±180° backward, and −90° to the left**. This is a direction-only experiment: it assumes a direct path and a source roughly in the microphone plane. Reflections, source height, channel mapping, and wireless timing can affect the result.
 
 For the original two-microphone live test, run `python3 path-navigation/sound-localization/localize_stereo.py --spacing-mm 120`. It reports the first-heard channel, path-length difference, and broadside angle.
+
+## Experimental range estimate
+
+To try spherical-wave range estimation without changing the angle script or ROS integration, run:
+
+```bash
+python3 path-navigation/sound-localization/localize_position.py --threshold 0.01
+```
+
+This solves the exact distance-difference equations for a source above the microphone plane and reports its estimated 3D range, bearing, geometry condition number, and TDOA residual. It uses wavefront curvature; source loudness is not treated as a range cue. A small array has very little curvature information at long range, so the script labels poorly conditioned estimates **LOW CONFIDENCE**. The estimate is not wired into Pupper navigation.
 
 ## Later Pupper ROS integration
 
