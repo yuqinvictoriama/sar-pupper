@@ -384,7 +384,7 @@ If a part is not ready, it can be left out and the take still tells the story:
 
 **Survivor**
 - "Help!" once every 5 seconds, loud and clear, from the moment Pupper says "If you need help, call out" until it reaches you. Wait for Pupper to finish talking before calling: while it speaks it cannot listen.
-- Say **"You found me, Pupper!"** in one go, toward Pupper, **only when Pupper is at the cardboard**. It ends the search from anywhere, so saying it early stops Pupper early. If Pupper does not react, say it again every 3 seconds.
+- Say **"You found me, Pupper!"** in one go, toward Pupper, **only when Pupper is at the cardboard**. It ends the search from anywhere once Pupper has walked 1 m, so saying it early stops Pupper early (before that it is ignored: a shouted "Help me!" can sound like it). If Pupper does not react, say it again every 3 seconds.
 - Never say "found me" or anything like it ("You found my puppy") at any other time, rehearsals included.
 - Put the cardboard down slowly, away from Pupper, not onto it.
 

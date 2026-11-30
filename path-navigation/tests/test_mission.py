@@ -245,6 +245,33 @@ def test_the_sound_modules_right_is_pupper_s_right():
     assert r.out.cmd[0] > 0                                         # and walks forward, toward it
 
 
+def test_listening_states_hold_the_legs_still():
+    """Zeros, not silence: silence handed the legs to Gemini's /llm_cmd_vel while the survivor called (29 Nov)."""
+    r = Rig()
+    r.to_seek()
+    assert r.out.cmd == M.ZERO and r.out.terrain_mode == "off" and r.out.arm_dodge is False
+    r.tick(5.0)
+    assert r.out.cmd == M.ZERO
+    dry = Rig(motion=False)
+    dry.to_seek()
+    assert dry.out.cmd is None                      # a dry run still publishes nothing at all
+
+
+def test_it_turns_to_the_voice_even_if_gemini_tried_to_walk_it_somewhere():
+    """29 Nov on the robot: "I hear you, I'm coming", and it never turned. With nothing from navigation
+    on the mux, Gemini's motion tools had the legs; moving, no bearing counted, and no fix ever came."""
+    r = Rig()
+    r.to_seek()
+    r.mux, r.sent = "/llm_cmd_vel", (-0.2, 0.0, 0.3)        # Gemini walks it backwards
+    r.tick(0.1)
+    assert r.out.cmd == M.ZERO                      # navigation is publishing, and it outranks /llm_cmd_vel...
+    r.mux = "/nav_cmd_vel"; r.tick(0.1)             # ...so the mux gives it the legs and they stop
+    assert r.sent == M.ZERO
+    r.tick(1.0)
+    r.cry(-60.0)
+    assert r.m.state == M.ORIENT and "fix" in r.events
+
+
 def test_bearings_do_not_count_while_pupper_is_talking_or_moving():
     r = Rig()
     r.tick(commands=["start"])
@@ -540,10 +567,31 @@ def test_without_the_signal_dodging_stays_off_all_the_way():
     assert "throws_off" not in r.events
 
 
-def test_the_phrase_ends_the_search_from_any_stage():
-    for stage in ("SEEK", "ZONE1", "REFIX", "ZONE2"):
+def test_the_phrase_is_ignored_until_pupper_has_walked_a_metre():
+    """29 Nov on the robot: it said it had found the survivor before it had moved. A shouted "Help me!"
+    can sound like "...found me, Pupper!" to the detector."""
+    for stage in ("SEEK", "ORIENT", "CONFIRM", "ZONE1"):
         r = Rig()
         r.tick(commands=["goto:" + stage]); r.tick(0.5)
+        r.tick(keyword="YOU_FOUND_ME_PUPPER")
+        assert r.m.state != M.RESCUE and "saved" not in r.events and "keyword_ignored" in r.events, stage
+    r = Rig()
+    r.to_zone1()
+    r.m.reck.set_s(0.8); r.tick(keyword="YOU_FOUND_ME_PUPPER")
+    assert r.m.state == M.ZONE1
+    r.m.reck.set_s(1.1); r.tick(keyword="YOU_FOUND_ME_PUPPER")
+    assert r.m.state == M.RESCUE
+    r = Rig()
+    r.to_seek()
+    r.tick(commands=["phrase"])                     # the operator's button counts anywhere
+    assert r.m.state == M.RESCUE
+
+
+def test_the_phrase_ends_the_search_from_any_stage_once_walking():
+    for stage in ("ZONE1", "REFIX", "ZONE2"):
+        r = Rig()
+        r.tick(commands=["goto:" + stage]); r.tick(0.5)
+        r.m.reck.set_s(max(r.m.reck.s, 1.5))
         r.tick(0.2, commands=["throws_on"])
         r.tick(keyword="YOU_FOUND_ME_PUPPER")
         assert r.m.state == M.RESCUE and "saved" in r.events, stage

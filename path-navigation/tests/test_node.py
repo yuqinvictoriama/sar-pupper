@@ -124,10 +124,10 @@ def test_node_with_motion_turns_walks_and_arms_the_dodge_on_the_teams_signal(tmp
     r.run(1.5)
     r.cmd("start")
     r.run(8.0)
-    held = list(r.sent("/nav_cmd_vel"))                             # zeros while it listens (safety.hold_still),
-    assert held and all(m.linear.x == 0 and m.angular.z == 0 for m in held)
-    r.run(1.0)                                                      # so Gemini's /llm_cmd_vel cannot move it
-    assert len(r.sent("/nav_cmd_vel")) > len(held) and all(m.linear.x == 0 for m in r.sent("/nav_cmd_vel"))
+    held = list(r.sent("/nav_cmd_vel"))                             # zeros while it listens: they hold the mux
+    assert len(held) > 100 and all(m.linear.x == 0 and m.angular.z == 0 for m in held)
+    r.run(1.0)
+    assert len(r.sent("/nav_cmd_vel")) > len(held) + 15             # ...the whole time, so Gemini cannot walk it
     for _ in range(3):
         r.bus.publish("/sound/bearing", fake_ros.String(data='{"bearing": 0}'))
         r.run(0.6)

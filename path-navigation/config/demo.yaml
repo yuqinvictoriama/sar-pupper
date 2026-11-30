@@ -51,7 +51,7 @@ dji:
   fit_low: 0.5                    # fit magnitude is cos(elevation); below this the delays are wrong (his warning: 0.15)
   fit_high: 1.25                  # his script's own limit
   caution_confidence: 0.3         # confidence of a bearing whose fit is outside fit_low..fit_high
-  max_residual_samples: 3.0       # |CH4 - (CH2 + CH3)| above this: one pair locked onto a wrong peak, confidence 0
+  max_residual_samples: 6.0       # |CH4 - (CH2 + CH3)| above this: one pair locked onto a wrong peak, confidence 0
   restart_s: 3.0                  # his script exits if the receiver is unplugged: start it again after this
 
 # Turning to the cry, and the second look once Pupper faces it.
@@ -127,6 +127,10 @@ gauntlet:
 # Stopping at the cover and waiting for the phrase.
 arrive:
   keyword_anywhere: true          # "You found me, Pupper!" ends the search from any stage (false: only at the cover)
+  # ...but only once Pupper is walking its line and has gone this far along it. A shouted "Help me!" can sound
+  # like "found me" to the detector; before 29 Nov that ended the search before Pupper had moved. The operator's
+  # Survivor said "You found me" button and the phrase at the cover always count.
+  keyword_after_m: 1.0
   cover_min_width: 0.8            # m: a tall thing ahead this wide or wider is the cover, at any distance
   cover_cone_deg: 35.0
   stop_range: 0.45                # m from the lens to the cover at which to stop
@@ -147,7 +151,7 @@ safety:
   tilt_deg: 25.0                  # more than this: fallen or being carried, pause
   joystick_release_s: 1.0         # carry on this long after the joystick lets go
   require: [imu, walking, sound, keyword, terrain, dodge]
-  hold_still: true                # zeros while a run listens, so Gemini's motion tools (/llm_cmd_vel) cannot move Pupper
+  hold_still: true                # zeros during a run when there is nothing else to send, so Gemini (/llm_cmd_vel) cannot move Pupper
 
 # ROS names. /sound/bearing and /sound/status come from robot/sound_node.py, which runs the partner's
 # localize_angle.py and passes its bearing on unchanged: degrees, 0 = nose, positive to the RIGHT.

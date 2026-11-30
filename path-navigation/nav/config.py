@@ -70,7 +70,7 @@ class Dji:
     fit_low: float = 0.5            # fit magnitude is cos(elevation); his script warns below 0.15, the course never goes below 0.8
     fit_high: float = 1.25          # his script's own limit
     caution_confidence: float = 0.3  # confidence of a bearing whose fit is outside fit_low..fit_high
-    max_residual_samples: float = 3.0  # |CH4 - (CH2 + CH3)| above this: a pair is wrong, confidence 0
+    max_residual_samples: float = 6.0  # |CH4 - (CH2 + CH3)| above this: a pair is wrong, confidence 0 (tuned on the Pupper, 29 Nov)
     restart_s: float = 3.0          # if his script exits (receiver unplugged), start it again after this
 
 
@@ -175,6 +175,7 @@ class Arrive:
     # line from its own sound fix and finds the cover by seeing it, at whatever distance it turns up.
     # True: "You found me, Pupper!" ends the search from any stage of a run. False: only at the cover.
     keyword_anywhere: bool = True
+    keyword_after_m: float = 1.0    # m walked along the line before the phrase counts (not at the cover: always)
     cover_min_width: float = 0.8    # m: a tall thing ahead at least this wide is the cover; narrower ones are obstacles
     cover_cone_deg: float = 35.0
     stop_range: float = 0.45        # m from the lens to the cover at which to stop
@@ -201,8 +202,8 @@ class Safety:
     tilt_deg: float = 25.0          # more than this: fallen or being carried, pause
     joystick_release_s: float = 1.0  # carry on this long after the joystick lets go
     require: list = field(default_factory=lambda: ["imu", "walking", "sound", "keyword", "terrain", "dodge"])
-    # True: while a run listens (seek, confirm, second listen, at the cover) navigation sends zeros instead of
-    # nothing, so the input below it (/llm_cmd_vel: Gemini's motion tools) cannot walk Pupper off mid-run.
+    # True: during a run, whenever navigation has nothing else to send it sends zeros instead of nothing, so
+    # the input below it (/llm_cmd_vel: Gemini's motion tools) cannot walk Pupper off mid-run. Not in comfort.
     hold_still: bool = True
 
 

@@ -30,7 +30,7 @@ It also starts the sound module (the DJI receiver must be plugged in, in Q mode:
 
 ## Demo instructions
 
-**For filming (2026-11-29), follow [`../DEMO_DAY.md`](../DEMO_DAY.md).** Where it differs from what follows, it wins: the survivor calls "Help!" every 5 s throughout; dodging is armed by the team's **Projectiles** / **Projectiles over** signal in Mission Control (`gauntlet.team_signal`), not by the 3 m and 5 m markers; "You found me, Pupper!" ends the search from any stage (`arrive.keyword_anywhere`); comfort hands over to the subway-surfers game (`comfort.command`, `/mission/mode`).
+**For filming (2026-11-29), follow [`../DEMO_DAY.md`](../DEMO_DAY.md).** Where it differs from what follows, it wins: the survivor calls "Help!" every 5 s throughout; dodging is armed by the team's **Projectiles** / **Projectiles over** signal in Mission Control (`gauntlet.team_signal`), not by the 3 m and 5 m markers; "You found me, Pupper!" ends the search from any stage once Pupper has walked 1 m along its line (`arrive.keyword_anywhere`, `arrive.keyword_after_m`); comfort hands over to the subway-surfers game (`comfort.command`, `/mission/mode`).
 
 Everything the team needs to set up and run the demo. Mission Control shows the same cues live, one at a time, in large type: put the laptop where the survivor's helper and the throwers can see it.
 
@@ -244,7 +244,7 @@ any active state ⇄ PAUSED (joystick, e-stop, fall, operator)        any active
 | State | What Pupper does | Leaves when | Dodge | Terrain |
 |---|---|---|---|---|
 | PREFLIGHT | Says the opening line | The line has finished | off | off |
-| SEEK | Stands still (zeros, so Gemini cannot move it), listens | 2 bearings agree within 15° (30 s window), or one good bearing and nothing else for 12 s | off | off |
+| SEEK | Stands still, publishes zeros (holding the legs), listens | 2 bearings agree within 15° (30 s window), or one good bearing and nothing else for 12 s | off | off |
 | ORIENT | Turns on the spot to the fix, shortest way | Within 5° for 0.5 s | off | off |
 | CONFIRM | Listens again, nose-on, and blends the two looks. Never goes back to SEEK | A bearing within 10° (go); one far off a fix of two or more is doubted (wait); two that agree, or one after a one-bearing fix, turn it to the newer look (at most twice); 6 s: go with the first | off | off |
 | ZONE1 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor). Every 1.0 m a listening stop (`relisten`): one bearing within 25° of the line turns it, two that agree turn it from up to 120° off, at most 45° a stop | Past 2.0 m | off | report |
