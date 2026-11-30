@@ -191,9 +191,9 @@ def test_prompt() -> None:
           and "nobody has been found" in callouts.CALLOUTS["start"].prompt_line())
     check("during the search it says only the call-outs, not its own answer to a cry",
           "say only the call-out lines" in duty and "cries for help" in duty)
-    check("on duty it calls no motion tool but stop, or what the team names",
-          all(w in duty for w in ("call no motion tool", "stand_up", "lie_down", "trick", "Only stop", "by name"))
-          and "on duty or off. Lying down" not in p and "unless your team asks for one" not in p)
+    check("on duty it calls no motion tool but stop and lying down, or what the team names",
+          all(w in duty for w in ("call no motion tool", "stand_up", "trick", "even if asked to come", "Only stop, lying down", "by name"))
+          and "unless your team asks for one" not in p)
     quoted = [q for q in re.findall(r'"([^"]*)"', p) if re.search(r"found you|survivor found", q, flags=re.I)]
     allowed = reach[:reach.find("I'm staying with them")] + next((l for l in never.splitlines() if "After the saved event" in l), "")
     check("it never claims a find before the saved event",
