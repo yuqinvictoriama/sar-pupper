@@ -2,7 +2,7 @@
 
 Written 2026-11-23, reworked 2026-11-26 for the sound mission. This is who Pupper is during a search and rescue mission: what it says, how it says it, and how its words get from a mission event to the speaker. It runs on Gemini Live, as the lab does, and since 2026-11-26 it has a voice of its own for when Gemini is not there.
 
-**What has been checked, and where.** On a laptop: the desk checks (`test_personality.py`, 106 checks, all pass with the lab's packages installed), and one end-to-end run with a real HTTP server, a real WebSocket client standing in for the web app, and the real `run.py say` and `doctor.py` commands. **Not checked:** anything on the robot, and anything with a live Gemini session. No event has yet been heard through Gemini, `start.sh` has only been parsed (`bash -n`), the doctor's sound checks have only read sample text, and `run.py clips` has never called the real speech model.
+**What has been checked, and where.** On a laptop: the desk checks (`test_personality.py`, 109 checks, all pass with the lab's packages installed), and one end-to-end run with a real HTTP server, a real WebSocket client standing in for the web app, and the real `run.py say` and `doctor.py` commands. **Not checked:** anything on the robot, and anything with a live Gemini session. No event has yet been heard through Gemini, `start.sh` has only been parsed (`bash -n`), the doctor's sound checks have only read sample text, and `run.py clips` has never called the real speech model.
 
 ## Why Pupper did not talk (found 2026-11-26)
 
@@ -131,7 +131,7 @@ python3 personality/run.py clips            # all 15, as Charon, into personalit
 python3 personality/run.py clips heard      # just one
 ```
 
-Listen to them, then commit the folder so the robot gets them. The `saved` recording is the first three comfort lines; the questions need Gemini. This is also the only way to get a line word-perfect: Gemini usually keeps to a quoted line but can rephrase. **`run.py clips` has not been run against the real speech model**; its request follows the `google-genai` package and a desk check runs it against a stand-in.
+Listen to them, then commit the folder so the robot gets them. The `saved` recording is the first three comfort lines; the questions need Gemini. This is also the only way to get a line word-perfect: Gemini usually keeps to a quoted line but can rephrase. **First real run, 2026-11-29, on the Pupper (reported by another session; the clips were not copied off and are not in the repo):** 13 of 14 recorded. `dodge_searching.wav` was left at 0 bytes, probably when the SSH session dropped mid-request, and an empty file used to count as a recording, so that line played as silence instead of falling back to espeak-ng. Fixed: a clip counts only if it is a WAV with sound in it (`playable()` in `voice.py`), a recording is written to `<name>.wav.part` and renamed into place only when whole, and the doctor names any broken file. Also from that run: the free-tier key allowed 3 speech requests a minute and 10 a day, so record a few lines at a time (`run.py clips heard saved`), and `test.wav` ("Voice check. Pupper here.") came out at only 1.0 s, so listen to it before trusting it.
 
 ## Files
 

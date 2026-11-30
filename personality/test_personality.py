@@ -361,6 +361,39 @@ def test_voice() -> None:
         v = voice.LocalVoice(clips, which=have(), popen=Proc)
         check("with nothing to play or speak with, it says it has no voice", v.say("heard", "x") == "" and v.describe().startswith("none"))
 
+        (clips / "empty.wav").write_bytes(b"")
+        voice.write_wav(clips / "header.wav", b"")
+        (clips / "junk.wav").write_bytes(b"not a wav file at all, but longer than a header" * 2)
+        v = voice.LocalVoice(clips, which=have("pw-play", "espeak-ng"), popen=Proc)
+        said = [(v.say(n, "Line %s." % n), started[-1].cmd[0]) for n in ("empty", "header", "junk")]
+        check("an empty, header-only or broken recording is skipped, and espeak-ng says the line",
+              said == [("espeak-ng", "espeak-ng")] * 3, str(said))
+        check("the doctor's list counts only recordings that play, and names the broken ones",
+              [w.name for w in v.recordings()] == ["heard.wav"] and [w.name for w in v.broken()] == ["empty.wav", "header.wav", "junk.wav"]
+              and v.describe().startswith("1 recordings"), v.describe())
+        for name in ("empty", "header", "junk"):
+            (clips / (name + ".wav")).unlink()
+
+        real_open = voice.wave.open
+
+        def cut_off(path, mode="rb"):
+            w = real_open(path, mode)
+            if "w" in mode:
+                w.writeframes = lambda pcm: (_ for _ in ()).throw(OSError("connection dropped"))
+            return w
+        voice.wave.open = cut_off
+        try:
+            voice.write_wav(clips / "heard.wav", b"\x05\x00" * 10)
+            cut = False
+        except OSError:
+            cut = True
+        finally:
+            voice.wave.open = real_open
+        with wave.open(str(clips / "heard.wav")) as w:
+            kept = w.getnframes()
+        check("a recording cut off while writing leaves the old one in place, and no stray file",
+              cut and kept == 2400 and sorted(p.name for p in clips.iterdir()) == ["heard.wav"], f"{sorted(p.name for p in clips.iterdir())}")
+
         def broken(cmd, **kw):
             raise OSError("no such program")
         v = voice.LocalVoice(clips, which=have("aplay"), popen=broken)

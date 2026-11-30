@@ -27,6 +27,22 @@ SPEAKERS = ("espeak-ng", "espeak")
 TTS_MODEL = "gemini-2.5-flash-preview-tts"           # one of the web app's two (web/constants.ts)
 
 
+def playable(wav: Path) -> bool:
+    """True if this is a WAV with some sound in it.
+
+    An empty or cut-off file must not count as a recording: it would play as silence, and the
+    espeak-ng fallback would never get its turn. (A run of `run.py clips` cut short by a dropped
+    SSH session once left a 0-byte dodge_searching.wav on the Pupper.)
+    """
+    try:
+        if wav.stat().st_size <= 44:   # 44 bytes is the WAV header alone
+            return False
+        with wave.open(str(wav), "rb") as w:
+            return w.getnframes() > 0
+    except (OSError, EOFError, wave.Error):
+        return False
+
+
 def audio_env() -> dict:
     """The environment a player needs to find the user's sound server.
 
@@ -54,7 +70,7 @@ class LocalVoice:
     def command(self, clip: str, words: str) -> tuple[list[str], str] | None:
         """(the command that says it, how) or None if this robot cannot say it."""
         wav, player = self.clips / (clip + ".wav"), self.player()
-        if player and wav.is_file():
+        if player and playable(wav):
             return [player, str(wav)], "recording %s" % wav.name
         speaker = self.speaker()
         if speaker and words:
@@ -89,9 +105,16 @@ class LocalVoice:
                 pass
         self.proc = None
 
+    def recordings(self) -> list[Path]:
+        return [w for w in sorted(self.clips.glob("*.wav")) if playable(w)] if self.clips.is_dir() else []
+
+    def broken(self) -> list[Path]:
+        """WAV files here that cannot be played (empty or cut off), so are skipped."""
+        return [w for w in sorted(self.clips.glob("*.wav")) if not playable(w)] if self.clips.is_dir() else []
+
     def describe(self) -> str:
         """One line for the doctor and GET /mission/recent."""
-        n = len(list(self.clips.glob("*.wav"))) if self.clips.is_dir() else 0
+        n = len(self.recordings())
         player, speaker = self.player(), self.speaker()
         if n and player:
             return "%d recordings, played with %s%s" % (n, player, "; %s for the rest" % speaker if speaker else "")
@@ -104,13 +127,23 @@ class LocalVoice:
 
 # ------------------------------------------------------------------ making the recordings
 def write_wav(path: Path, pcm: bytes, rate: int = 24000) -> None:
-    """16-bit mono PCM, which is what Gemini's speech models return."""
+    """16-bit mono PCM, which is what Gemini's speech models return.
+
+    Written to a temporary file first and renamed into place only once it is whole, so a run
+    that is cut off never leaves a half-written recording where a good one (or none) was.
+    """
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(path), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(rate)
-        w.writeframes(pcm)
+    part = path.with_name(path.name + ".part")
+    try:
+        with wave.open(str(part), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(pcm)
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def rate_of(mime: str | None, default: int = 24000) -> int:

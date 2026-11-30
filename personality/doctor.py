@@ -34,7 +34,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import callouts  # noqa: E402
-from voice import LocalVoice  # noqa: E402
+from voice import LocalVoice, playable  # noqa: E402
 
 SERVER = "http://127.0.0.1:8000"
 KEY_FILE = Path(os.environ.get("GEMINI_KEY_FILE") or Path.home() / ".config" / "gemini-pupper" / "api_key")
@@ -262,8 +262,12 @@ def check_local_voice() -> None:
                "sudo apt install espeak-ng, or on a laptop: python3 personality/run.py clips, then copy personality/clips")
         return
     report("ok", text)
-    missing = [n for n in callouts.clips() if not (voice.clips / (n + ".wav")).is_file()]
-    if missing and voice.clips.is_dir() and any(voice.clips.glob("*.wav")):
+    broken = voice.broken()
+    if broken:
+        report("PROBLEM", "empty or cut-off recordings, skipped (espeak-ng says those lines): " + ", ".join(w.name for w in broken),
+               "delete them, then on a laptop: python3 personality/run.py clips " + " ".join(w.stem for w in broken))
+    missing = [n for n in callouts.clips() if not playable(voice.clips / (n + ".wav"))]
+    if missing and voice.recordings():
         report("note", "no recording for: " + ", ".join(missing), "python3 personality/run.py clips " + " ".join(missing))
 
 
