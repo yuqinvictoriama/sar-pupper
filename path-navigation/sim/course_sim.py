@@ -80,6 +80,8 @@ class SimOptions:
     dodge_react_s: float = 0.55             # the dodge node moves this long before the ball would land
     phrase_p: float = 0.8                   # chance the detector hears each saying of the phrase
     survivor_calls: bool = True
+    # The team's cue since 2026-11-29: keep calling every 5 s while Pupper walks (it listens at its stops)
+    keeps_calling: bool = True
     second_call: bool = True
     says_phrase: bool = True
 
@@ -225,8 +227,9 @@ class CourseSim:
     def _survivor(self) -> None:
         st = self.mission.state
         if self.next_first_call is not None and self.t >= self.next_first_call:
-            if st in (ZONE1, "REFIX", ZONE2, "ARRIVE", RESCUE, IDLE, "DONE"):
-                self.next_first_call = None          # Pupper is walking: stop calling
+            walking = st in (ZONE1, "REFIX", ZONE2)
+            if st in ("ARRIVE", RESCUE, IDLE, "DONE") or walking and not self.opt.keeps_calling:
+                self.next_first_call = None          # at the cover (or told to stop): stop calling
             elif self.t >= self.voice_until + 0.3:
                 self._cry()
                 self.next_first_call = self.t + self.opt.call_every_s

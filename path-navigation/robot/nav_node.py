@@ -21,7 +21,7 @@ In
                                    "phrase" stands in for the phrase detector; "bearing:" for the sound module)
 
 Out
-  /nav_cmd_vel      Twist into the velocity mux. Nothing at all while it listens or waits
+  /nav_cmd_vel      Twist into the velocity mux. Zeros while a run listens (safety.hold_still), nothing when idle
   /nav/event        JSON {"event": name, ...}. personality/event_bridge.py passes the spoken ones to Pupper's voice
   /nav/state        JSON, 5 Hz: state, distance along the line, offset, what it is waiting for
   /nav/telemetry    JSON, 5 Hz, only while something subscribes: everything Mission Control draws

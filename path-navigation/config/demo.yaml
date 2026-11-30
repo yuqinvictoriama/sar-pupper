@@ -22,9 +22,12 @@ course:
 # The sound-direction module (the partner's): how its bearings are turned into one fix.
 sound:
   moe_deg: 5.0                    # its margin of error, as given: about +-5 degrees
-  min_bearings: 3                 # bearings that must agree before a fix is believed
-  spread_deg: 8.0                 # they agree if they are within this of their median
-  window_s: 20.0                  # bearings older than this are forgotten (one bearing per call: SOUND_INTEGRATION.md)
+  # Loosened 2026-11-29 (3 within 8 degrees: no take in the room got one). Pupper sets off on a rougher fix
+  # and corrects it on the way (relisten, below).
+  min_bearings: 2                 # bearings that must agree before a fix is believed
+  spread_deg: 15.0                # they agree if they are within this of their median
+  window_s: 30.0                  # bearings older than this are forgotten (one bearing per call: SOUND_INTEGRATION.md)
+  go_on_one_s: 12.0               # one good bearing and nothing agrees with it this long after: go with it (0 = never)
   min_confidence: 0.5             # bearings reported with less confidence are logged, not used (see dji)
   still_s: 0.6                    # Pupper must have stood still this long for a bearing to count
   no_sound_after_s: 20.0          # say "I can't hear anyone yet"
@@ -60,11 +63,11 @@ orient:
   settle_s: 0.5
   timeout_s: 14.0
   confirm_ok_deg: 10.0            # second listen within this of straight ahead: correct the line and go
-  confirm_redo_deg: 25.0          # beyond this: the first fix was wrong, listen again from scratch
+  confirm_redo_deg: 25.0          # beyond this the looks disagree (logged). It turns to the newer look; never back to seek
   confirm_timeout_s: 6.0          # nothing heard: go with the first fix
   confirm_min_bearings: 1
   confirm_blend: 0.5              # weight of the first fix when the two agree (0 = trust only the second listen)
-  max_reorients: 2
+  max_reorients: 2                # turns to a newer look before it walks with the newest
 
 # Walking the line.
 walk:
@@ -79,9 +82,10 @@ walk:
   turn_in_place_deg: 35.0         # heading error beyond which it stops walking and turns
   min_forward: 0.1                # m/s while walking and turning at once
   brake_s: 0.5                    # s of zero commands when stopping, before going silent
-  back_off_tries: 2               # times it may step back when terrain agility cannot find a way round
+  back_off_tries: 0               # 0: never walks backwards (29 Nov: the back-offs walked it away from the voice). Stuck = HOLD
   back_off_m: 0.45
   back_off_speed: 0.15            # m/s, backwards
+  zone1_terrain: report           # report: walk straight at the voice; stop for a tall thing in the lane, then go round. avoid: terrain steers all the time
 
 # Distance along the line, from the commands the legs were sent. CALIBRATE the factors on the demo floor.
 reckon:
@@ -99,6 +103,18 @@ refix:
   accept_deg: 20.0                # a bearing further than this from where the survivor should be is an echo
   timeout_s: 6.0
 
+# Listening stops on the way: Pupper turns toward the voice as it walks. Every every_m it stands for stop_s,
+# says nothing, and listens; a voice within accept_deg of the line turns the line toward it (at most
+# max_change_deg a stop). Not during a walk-around, a dodge or the team's throws, nor once the cover is seen.
+relisten:
+  enabled: true
+  every_m: 1.0                    # m along the line between stops (about 6 s of walking)
+  stop_s: 6.0                     # s at most (the survivor calls every 5 s); ends at the first good bearing
+  accept_deg: 25.0                # within this of the line, one bearing turns it (echoes are mostly 30-90 off)
+  far_deg: 120.0                  # up to this, two that agree do (the line may be wrong); beyond: an echo
+  max_change_deg: 45.0            # the line turns by at most this at one stop
+  keep: 0.3                       # weight of the old line against what was heard (0 = turn fully to the voice)
+
 # The last 4 m: dodging.
 gauntlet:
   arm_dodge: true
@@ -106,6 +122,7 @@ gauntlet:
   obstacle_stop_range: 0.6        # m: something tall this close in the lane, before the cover is expected
   obstacle_wait_s: 3.0            # stand this long; if it is still there, walk around it
   lane_half: 0.2
+  min_obstacle_range: 0.25        # m: tall things nearer than this to the lens are part of Pupper in view, ignored
 
 # Stopping at the cover and waiting for the phrase.
 arrive:
@@ -130,6 +147,7 @@ safety:
   tilt_deg: 25.0                  # more than this: fallen or being carried, pause
   joystick_release_s: 1.0         # carry on this long after the joystick lets go
   require: [imu, walking, sound, keyword, terrain, dodge]
+  hold_still: true                # zeros while a run listens, so Gemini's motion tools (/llm_cmd_vel) cannot move Pupper
 
 # ROS names. /sound/bearing and /sound/status come from robot/sound_node.py, which runs the partner's
 # localize_angle.py and passes its bearing on unchanged: degrees, 0 = nose, positive to the RIGHT.

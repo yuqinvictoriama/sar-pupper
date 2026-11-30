@@ -100,8 +100,8 @@ Rules for the floor:
 |---|---|---|---|
 | 1 | Operator presses **Start**. Pupper stands still | "Pupper, on duty. If you need help, call out. I will come to your voice." | Silence. Survivor waits for the line to finish |
 | 2 | Listens | – | **First call.** Survivor calls **"Help! Help me!"** loudly toward Pupper, once every 4 s |
-| 3 | Turns to face the voice, listens once more | "I hear you. Keep calling. I'm coming to you." | Survivor **keeps calling every 4 s until Pupper starts walking**, then stops |
-| 4 | Walks the open floor along the line to the voice, slowly (about 15 s), around anything in the way | – | Silence. **No throws.** Nobody near the line |
+| 3 | Turns to face the voice, listens once more | "I hear you. Keep calling. I'm coming to you." | Survivor **keeps calling every 5 s, all the way** (Pupper listens at its stops on the way) |
+| 4 | Walks the open floor along the line to the voice, slowly. Every metre it stands still for up to 6 s and listens, and turns toward the voice | – | Survivor keeps calling. **No throws.** Nobody near the line |
 | 5 | Stops at the 2 m markers | **"Call out again, so I can find you."** | **Second call.** Survivor waits for the sentence to end, then calls **"Help! Help me!"** twice, 2 s apart, then stays quiet. Everyone else silent |
 | 6 | Turns a little toward the voice and walks on, slowly | – | Throwers get ready |
 | 7 | Walks from the 3.0 m markers to the 5.0 m markers, dodging | "Something flew past me. I'm okay. Still coming." after a dodge | **Throw window.** Throwers follow the throwing rules below |
@@ -244,10 +244,10 @@ any active state ⇄ PAUSED (joystick, e-stop, fall, operator)        any active
 | State | What Pupper does | Leaves when | Dodge | Terrain |
 |---|---|---|---|---|
 | PREFLIGHT | Says the opening line | The line has finished | off | off |
-| SEEK | Stands still, publishes nothing, listens | 3 bearings agree within 8° | off | off |
+| SEEK | Stands still (zeros, so Gemini cannot move it), listens | 2 bearings agree within 15° (30 s window), or one good bearing and nothing else for 12 s | off | off |
 | ORIENT | Turns on the spot to the fix, shortest way | Within 5° for 0.5 s | off | off |
-| CONFIRM | Listens again, nose-on, and blends the two looks | A bearing within 10° (go), over 25° off (back to SEEK), or 6 s (go with the first) | off | off |
-| ZONE1 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor); terrain agility walks it around anything in the way | Past 2.0 m | off | avoid |
+| CONFIRM | Listens again, nose-on, and blends the two looks. Never goes back to SEEK | A bearing within 10° (go); one far off a fix of two or more is doubted (wait); two that agree, or one after a one-bearing fix, turn it to the newer look (at most twice); 6 s: go with the first | off | off |
+| ZONE1 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor). Every 1.0 m a listening stop (`relisten`): one bearing within 25° of the line turns it, two that agree turn it from up to 120° off, at most 45° a stop | Past 2.0 m | off | report |
 | REFIX | Stops, asks for the second call, redraws the line from where it stands | A bearing within 20° of where the survivor should be, or 6 s | off | report |
 | ZONE2 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor), steering at the cover once it is seen | The phrase, the cover within 0.45 m (wherever it is seen), or the end of the floor (7.2 m, a room limit) | **armed** | report |
 | ARRIVE | Stands in front of the cover; says "I'm here" every 10 s; after 30 s tells the team | The phrase, or the operator's button | armed | report |

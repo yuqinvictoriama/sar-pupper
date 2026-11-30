@@ -26,7 +26,7 @@ So **give the bring-up in section 5 an hour before the first take**, and expect 
 | # | What happens | What makes it happen |
 |---|---|---|
 | 1 | Pupper stands on the start mark, listening | Operator presses **Start** in Mission Control |
-| 2 | The survivor, behind the cardboard, calls **"Help!" every 5 seconds**. Pupper hears it and works out the direction | Max's sound script; three bearings that agree make a fix (typically 15–30 s) |
+| 2 | The survivor, behind the cardboard, calls **"Help!" every 5 seconds**. Pupper hears it and works out the direction | Max's sound script; two bearings that agree make a fix, or one good bearing after 12 s. A rough fix is fine: Pupper corrects it on the way |
 | 3 | Pupper turns to the voice, checks once more nose-on, says "I hear you", and walks towards it | Navigation |
 | 4 | The team signals that projectiles are coming | Operator presses **Projectiles** in Mission Control |
 | 5 | Pupper keeps walking along the direction it already has, and dodges each ball | Navigation walks the remembered line; the dodge node takes the legs for each dodge, then hands them back. It does not triangulate again while dodging |
@@ -34,7 +34,7 @@ So **give the bring-up in section 5 an hour before the first take**, and expect 
 | 7 | Pupper reaches the cardboard. The survivor says **"You found me, Pupper!"** and Pupper stops whatever it is doing and goes into comfort | The phrase detector (or the operator's button); this works from **any** stage now |
 | 8 | The survivor puts the cardboard down, Pupper comforts them, and they set Pupper in front of the monitor and play subway surfers together | Pupper's voice does the comfort lines; the game starts by itself and plays when Start is pressed on its page (section 6) |
 
-One thing to know: at about **2 m** Pupper stops for a few seconds to listen once more (the "second call") and corrects its direction. With the survivor calling every 5 s this costs about 5 s and halves the miss at the end. If you want it to walk without that pause, set `refix.enabled: false` in `path-navigation/config/demo.yaml`.
+One thing to know: Pupper stops for up to 6 s every metre to listen and turns toward the voice (since 29 Nov; `relisten` in `path-navigation/config/demo.yaml`), so the survivor keeps calling the whole way. At about **2 m** it also stops for a few seconds to listen once more (the "second call") and corrects its direction. With the survivor calling every 5 s this costs about 5 s and halves the miss at the end. If you want it to walk without that pause, set `refix.enabled: false` in `path-navigation/config/demo.yaml`.
 
 ## 2. Can it dodge and walk to the sound at the same time? (the CPU question)
 

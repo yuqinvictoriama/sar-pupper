@@ -209,10 +209,40 @@ def test_start_is_refused_until_everything_is_alive_and_can_be_forced():
     assert no_imu.m.state == M.IDLE
 
 
-def test_listening_states_publish_nothing_at_all():
+def test_listening_states_hold_the_legs_so_gemini_cannot_walk_pupper_off():
     r = Rig()
     r.to_seek()
-    assert r.out.cmd is None and r.out.terrain_mode == "off" and r.out.arm_dodge is False
+    assert r.out.cmd == M.ZERO and r.out.terrain_mode == "off" and r.out.arm_dodge is False
+    quiet = Rig(cfg=apply(DemoConfig(), {"safety": {"hold_still": False}}))
+    quiet.to_seek()
+    assert quiet.out.cmd is None                    # as before 29 Nov: nothing at all on the mux input
+
+
+def test_the_sound_modules_right_is_pupper_s_right():
+    """A cry the partner's module puts 60 degrees to the RIGHT (demo.yaml: positive right) turns Pupper
+    right, and the line it walks points right of where it started, never behind it."""
+    from robot.sound_adapter import SoundAdapter
+    import json
+    adapter = SoundAdapter(DemoConfig().topics)
+    left_rad = adapter.from_text(json.dumps({"bearing": 60.0}))[0]
+    assert abs(math.degrees(left_rad) + 60.0) < 1e-6               # navigation: positive LEFT
+    r = Rig()
+    start = r.yaw
+    r.to_seek()
+    for _ in range(2):
+        r.tick(bearings=[(left_rad, 1.0)]); r.tick(0.5)
+    assert r.m.state == M.ORIENT
+    r.tick(0.2)
+    assert r.out.cmd[2] < 0                                         # turning right (ROS: positive is left)
+    for _ in range(300):                                            # turns, then "I hear you" finishes
+        r.tick()
+        if r.m.state == M.CONFIRM and r.m.status()["listening"]:
+            break
+    assert r.m.state == M.CONFIRM and abs(diff(r.yaw, start - D(60))) < D(6)
+    r.cry(0.0, n=1)                                                 # nose-on now
+    assert r.m.state == M.ZONE1 and abs(diff(r.m.reck.line.heading, start - D(60))) < D(6)
+    r.tick(1.0)
+    assert r.out.cmd[0] > 0                                         # and walks forward, toward it
 
 
 def test_bearings_do_not_count_while_pupper_is_talking_or_moving():
@@ -230,26 +260,28 @@ def test_bearings_do_not_count_while_pupper_is_talking_or_moving():
 def test_seek_orient_confirm_then_walk():
     r = Rig()
     r.to_seek()
-    r.cry(120.0)
+    r.cry(120.0, n=2)                               # two bearings that agree make a fix (29 Nov: was three)
     assert r.m.state == M.ORIENT and "heard" in r.events and "fix" in r.events
     r.tick(0.5)
     assert r.out.cmd[2] > 0                         # the voice is to the left: turn left
     r.tick(9.0)
     assert r.m.state == M.CONFIRM and abs(diff(r.yaw, D(120))) < D(6)
-    assert r.out.cmd is None
+    assert r.out.cmd == M.ZERO                      # held still while it listens
     second = r.yaw + D(4.0)
     r.cry(4.0, n=1)                                 # nose-on it reads 4 degrees left of where Pupper stopped
     assert r.m.state == M.ZONE1 and "line_set" in r.events
     # two looks at the same voice, blended half and half
     assert abs(diff(r.m.reck.line.heading, (D(120) + second) / 2)) < D(0.2)
-    assert r.out.terrain_mode == "avoid" and r.out.arm_dodge is False      # no course to cross: walk round anything
+    assert r.out.terrain_mode == "report" and r.out.arm_dodge is False     # open floor: straight at the voice
 
 
 def test_orient_takes_the_short_way_round():
     r = Rig()
     r.yaw = D(170)
     r.to_seek()
-    r.cry(30.0)                                     # the voice is at 200 = -160 degrees
+    for _ in range(2):                              # the voice is at 200 = -160 degrees
+        r.tick(bearings=[(D(30), 1.0)])
+    assert r.m.state == M.ORIENT
     r.tick(0.3)
     assert r.out.cmd[2] > 0
 
@@ -262,13 +294,104 @@ def test_confirm_goes_with_the_first_fix_if_nothing_more_is_heard():
     assert r.m.state == M.ZONE1
 
 
-def test_confirm_sends_it_back_to_seek_if_the_first_fix_was_wrong():
+def ticks_until_confirm_listens(r):
+    for _ in range(300):
+        r.tick()
+        if r.m.state == M.CONFIRM and r.m.status()["listening"]:
+            return
+    raise AssertionError(r.m.state)
+
+
+def test_confirm_never_sends_it_back_to_seek():
+    """29 Nov: one stray second look sent Pupper back to the start, round and round. Now a single
+    bearing far from a fix of two or more is doubted: Pupper waits, then walks on the first fix."""
     r = Rig()
     r.to_seek()
-    r.cry(0.0)
-    r.tick(6.0)
+    r.cry(0.0, n=2)
+    ticks_until_confirm_listens(r)
+    heading = r.m.target
+    states = set()
     r.cry(70.0, n=1)
-    assert r.m.state == M.SEEK and "fix_rejected" in r.events
+    assert r.m.state == M.CONFIRM and "fix_doubted" in r.events
+    for _ in range(140):
+        r.tick(); states.add(r.m.state)
+    assert M.SEEK not in states and r.m.state == M.ZONE1 and "line_set" in r.events
+    assert abs(diff(r.m.reck.line.heading, heading)) < D(1)        # the first fix, two bearings strong
+
+
+def test_two_new_bearings_that_agree_turn_it_to_the_newer_look():
+    r = Rig()
+    r.to_seek()
+    r.cry(0.0, n=2)
+    ticks_until_confirm_listens(r)
+    start = r.yaw
+    r.cry(60.0, n=2)
+    assert r.m.state == M.ORIENT and "fix_rejected" in r.events and "fix_doubted" in r.events
+    assert abs(diff(r.m.target, start + D(60))) < D(1)
+
+
+def test_one_good_bearing_is_enough_to_set_off_after_a_while():
+    r = Rig()
+    r.to_seek()
+    r.tick(bearings=[(D(-40), 1.0)])
+    r.tick(5.0)
+    assert r.m.state == M.SEEK                      # waiting for a second call to agree
+    r.tick(8.0)
+    assert r.m.state == M.ORIENT and "heard" in r.events
+    assert abs(diff(r.m.target, D(-40))) < D(1)
+    # a first fix on one bearing is no stronger than the next look: Pupper turns to that
+    ticks_until_confirm_listens(r)
+    r.cry(50.0, n=1)
+    assert r.m.state == M.ORIENT and "fix_doubted" not in r.events
+
+
+def test_listening_stops_on_the_way_turn_the_line_toward_the_voice():
+    r = Rig(cfg=apply(DemoConfig(), {"relisten": {"every_m": 0.5}}))
+    r.to_zone1()
+    line0 = r.m.reck.line.heading
+    r.m.reck.set_s(0.55); r.tick(0.1)
+    assert "relisten" in r.events and r.out.cmd == M.ZERO          # stands, says nothing, listens
+    r.tick(1.0)
+    r.cry(20.0, n=1)                                                # the voice is 20 degrees left of the line
+    assert "line_redrawn" in r.events                               # one good bearing ends the stop
+    r.tick(0.5)
+    assert r.out.cmd[0] > 0                                         # walks on, forward
+    change = math.degrees(diff(r.m.reck.line.heading, line0))
+    assert 12.0 < change < 16.0                                     # 0.7 of the way (keep 0.3)
+    r.m.reck.set_s(1.1); r.tick(0.1); r.tick(6.5)
+    assert r.events.count("relisten") == 2 and "relisten_quiet" in r.events   # heard nothing: line kept
+    r.tick(0.2, commands=["throws_on"])
+    r.m.reck.set_s(1.65); r.tick(1.0)
+    assert r.events.count("relisten") == 2                          # never while the team throws
+
+
+def test_far_off_at_a_stop_takes_two_that_agree_and_a_big_turn_is_capped():
+    r = Rig(cfg=apply(DemoConfig(), {"relisten": {"every_m": 0.3}}))
+    r.to_zone1()                                                    # a line three bearings strong
+    line0 = r.m.reck.line.heading
+    r.m.reck.set_s(1.05); r.tick(1.5)
+    r.cry(80.0, n=1); r.tick(6.0)
+    assert "relisten_rejected" in r.events and abs(diff(r.m.reck.line.heading, line0)) < 1e-6
+    r.m.reck.set_s(1.4); r.tick(1.5)
+    r.cry(80.0, n=1)                                                # agrees with the one from the last stop
+    assert "line_redrawn" in r.events
+    assert abs(math.degrees(diff(r.m.reck.line.heading, line0)) - 45.0) < 0.5    # 0.7 x 80 = 56, capped at 45
+
+
+def test_a_line_set_on_one_bearing_gives_way_to_the_next_one_heard():
+    r = Rig(cfg=apply(DemoConfig(), {"relisten": {"every_m": 0.3}}))
+    r.to_seek()
+    r.tick(bearings=[(D(0), 1.0)]); r.tick(13.0)                   # one bearing, nothing more: sets off on it
+    for _ in range(400):
+        r.tick()
+        if r.m.state == M.ZONE1:
+            break
+    assert r.m.state == M.ZONE1 and r.m.line_support == 1
+    line0 = r.m.reck.line.heading
+    r.m.reck.set_s(0.35); r.tick(1.5)
+    r.cry(30.0, n=1)                                                # a strong line would call this an echo
+    assert "line_redrawn" in r.events
+    assert abs(math.degrees(diff(r.m.reck.line.heading, line0)) - 21.0) < 0.5
 
 
 def test_dry_run_reports_but_never_moves_or_switches_a_reflex_on():
@@ -280,8 +403,25 @@ def test_dry_run_reports_but_never_moves_or_switches_a_reflex_on():
     assert r.out.arm_dodge is False and r.out.terrain_mode == "report"
 
 
-def test_zone1_keeps_asking_while_terrain_walks_around_and_says_so():
+def test_zone1_walks_straight_at_the_voice_and_stops_only_for_a_tall_thing_in_the_lane():
     r = Rig()
+    r.to_zone1()
+    r.tick(0.5)
+    assert r.out.terrain_mode == "report" and r.out.cmd[0] > 0.2
+    r.terrain.update(state="REPORT")
+    r.obstacles = [cover(0.17, width=0.1)]          # part of Pupper in the camera's view: ignored
+    r.tick(0.5)
+    assert r.out.cmd[0] > 0.2 and "blocked" not in r.events
+    r.obstacles = [cover(0.5, width=0.3)]           # a real thing in the lane: stand, look again
+    r.tick(0.5)
+    assert r.out.cmd == M.ZERO and "blocked" in r.events
+    r.tick(3.0)
+    assert r.out.terrain_mode == "avoid" and "going_around" in r.events       # then terrain goes round it
+    assert all(v >= 0 for v in r.out.cmd[:1])
+
+
+def test_zone1_with_terrain_avoid_keeps_asking_while_terrain_walks_around_and_says_so():
+    r = Rig(cfg=apply(DemoConfig(), {"walk": {"zone1_terrain": "avoid"}}))
     r.to_zone1()
     r.tick(0.5)
     assert r.out.cmd[0] > 0.2 and r.out.terrain_mode == "avoid"
@@ -308,7 +448,7 @@ def test_second_listen_waits_for_the_walk_around_then_redraws_the_line():
     assert r.m.state == M.REFIX and "refix" in r.events and r.out.terrain_mode == "report"
     r.sent = None
     r.tick(5.0)
-    assert r.out.cmd is None
+    assert r.out.cmd == M.ZERO
     stood, s_there = r.yaw, r.m.reck.s
     r.cry(-6.0, n=2)
     assert r.m.state == M.ZONE2 and "line_redrawn" in r.events
@@ -365,7 +505,7 @@ def test_it_stops_at_the_cover_and_waits_for_the_phrase():
     r.tick(0.2)
     assert r.m.state == M.ARRIVE and "arrived" in r.events and r.out.arm_dodge is True
     r.tick(1.0)
-    assert r.out.cmd is None                        # braked, then silent
+    assert r.out.cmd == M.ZERO                      # held still at the cover
     r.tick(11.0)
     assert r.events.count("arrived") == 2           # says it again while waiting
     r.tick(25.0)
@@ -377,7 +517,7 @@ def test_it_stops_at_the_cover_and_waits_for_the_phrase():
 def test_the_team_arms_and_disarms_dodging_wherever_pupper_is():
     r = Rig()
     r.to_zone1()
-    assert r.out.arm_dodge is False and r.out.terrain_mode == "avoid"
+    assert r.out.arm_dodge is False and r.out.terrain_mode == "report"
     r.tick(0.2, commands=["throws_on"])
     assert r.out.arm_dodge is True and r.out.terrain_mode == "report" and "throws_on" in r.events
     assert r.m.status()["throws"] is True and r.m.status()["cue"]["who"] == "Throwers"
@@ -425,7 +565,7 @@ def test_the_end_of_the_floor_and_a_quiet_camera():
     r.to_zone2()
     r.m.reck.set_s(7.25); r.tick(0.1)
     assert r.m.state == M.ARRIVE and "floor" in r.m.arrive_why      # a room limit, not the survivor's place
-    r2 = Rig()
+    r2 = Rig(cfg=apply(DemoConfig(), {"relisten": {"enabled": False}}))
     r2.to_zone2()
     r2.terrain["scan_fresh"] = False                # blind: it cannot see the cover, and no distance stands in
     r2.m.reck.set_s(6.05); r2.tick(0.5)
@@ -482,8 +622,21 @@ def test_joystick_pauses_and_lets_go_estop_needs_resume():
     assert r.m.state == M.ZONE2
 
 
-def test_terrain_stuck_twice_backs_off_then_holds():
-    r = Rig()
+def test_stuck_it_never_walks_backwards_it_holds():
+    """29 Nov: terrain agility said "blocked on both sides" as the approach began, and the two
+    back-offs walked Pupper away from the voice. The demo never reverses now."""
+    r = Rig(cfg=apply(DemoConfig(), {"walk": {"zone1_terrain": "avoid"}}))
+    r.to_zone1()
+    for _ in range(2):
+        r.terrain.update(state="HOLD", reason="blocked on both sides"); r.tick(0.2)
+        assert r.out.cmd is None or r.out.cmd[0] >= 0
+        r.terrain.update(state="CRUISE"); r.tick(0.2)
+        assert r.out.cmd is None or r.out.cmd[0] >= 0
+    assert "backing_off" not in r.events and r.m.state == M.HOLD
+
+
+def test_with_back_offs_switched_on_terrain_stuck_twice_backs_off_then_holds():
+    r = Rig(cfg=apply(DemoConfig(), {"walk": {"zone1_terrain": "avoid", "back_off_tries": 2}}))
     r.to_zone1()
     for _ in range(2):
         r.terrain.update(state="HOLD", reason="blocked on both sides"); r.tick(0.2)

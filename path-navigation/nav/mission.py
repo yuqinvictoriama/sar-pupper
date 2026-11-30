@@ -36,6 +36,9 @@ IDLE, PREFLIGHT, SEEK, ORIENT, CONFIRM, ZONE1, REFIX, ZONE2, ARRIVE, RESCUE, DON
 RUN_ORDER = [SEEK, ORIENT, CONFIRM, ZONE1, REFIX, ZONE2, ARRIVE, RESCUE]
 ACTIVE = {PREFLIGHT, SEEK, ORIENT, CONFIRM, ZONE1, REFIX, ZONE2, ARRIVE}
 LISTENING = {SEEK, CONFIRM, REFIX}
+# While a run listens, navigation holds the legs with zeros (safety.hold_still): /llm_cmd_vel is below it in
+# the mux, so Gemini's motion tools cannot walk Pupper off mid-run. Not RESCUE: the game takes the legs there.
+HOLDS_STILL = {PREFLIGHT, SEEK, ORIENT, CONFIRM, REFIX, ARRIVE}
 TERRAIN_IDLE = {"", "CRUISE", "REPORT", "DISABLED", "OFF"}
 JOYSTICK = ("/teleop_cmd_vel", "/joystick_cmd_vel")
 ZERO = (0.0, 0.0, 0.0)
@@ -99,6 +102,12 @@ class Mission:
         self.no_sound_said = -1e9
         self.seek_turn = None
         self.operator_bearing = None
+        self.doubted = False                    # confirm heard one bearing far from the first fix
+        # listening stops on the way (relisten)
+        self.relisten_mark = 0.0                # s along the line at the last stop (or where walking began)
+        self.relisten_until = None              # standing to listen until then
+        self.relisten_from = 0.0                # when this stop began
+        self.line_support = 0                   # bearings behind the line being walked (1: a weak line)
         # zone 1
         self.terrain_prev = ""
         self.terrain_idle_since = None
@@ -141,6 +150,7 @@ class Mission:
         if state in LISTENING:
             self.collector.clear()
             self.operator_bearing = None
+            self.doubted = False
 
     def _say(self, name: str, **details) -> None:
         self._events.append((name, details))
@@ -232,6 +242,8 @@ class Mission:
         if state not in (SEEK,):
             self.reck.set_line(inp.yaw, at)
             self.target = inp.yaw
+        self.relisten_mark = at
+        self.line_support = 2                   # placed by hand, facing along the line: trusted like a fix
         self._note("jumped", state=state, s=at)
         self._go(state)
         if state == REFIX:
@@ -314,6 +326,8 @@ class Mission:
         cmd = handler(inp) if handler else None
         if cmd is None and inp.t < self.brake_until and self.state != IDLE:
             cmd = ZERO                          # brake, then go silent
+        if cmd is None and cfg.safety.hold_still and self.state in HOLDS_STILL:
+            cmd = ZERO                          # hold the legs: nothing below navigation (Gemini) may move it now
         if self.state == DONE and inp.t - self.t_state > 2.0:
             self._go(IDLE)
 
@@ -332,7 +346,7 @@ class Mission:
             # armed exactly while the team says projectiles are coming, wherever Pupper is on the way
             arm = bool(g.arm_dodge and self.throws and self.state in (ZONE1, REFIX, ZONE2, ARRIVE))
             if self.state == ZONE1:
-                return arm, "report" if arm else "avoid"
+                return arm, "report" if arm else self._zone1_terrain()
             if self.state == REFIX:
                 return arm, "report"
             if self.state == ZONE2:
@@ -341,7 +355,7 @@ class Mission:
                 return arm, "report"
             return False, "off"
         if self.state == ZONE1:
-            return False, "avoid"                   # anything in the way is walked around
+            return False, self._zone1_terrain()
         if self.state == REFIX:
             return False, "report"
         if self.state == ZONE2:
@@ -349,6 +363,11 @@ class Mission:
         if self.state == ARRIVE:
             return bool(g.arm_dodge), "report"
         return False, "off"
+
+    def _zone1_terrain(self) -> str:
+        """Terrain agility's mode on the first stretch: steering all the time ("avoid"), or only to get
+        round a tall thing that stopped Pupper in the lane (zone1_terrain "report")."""
+        return "avoid" if self.cfg.walk.zone1_terrain == "avoid" or self.blocked_avoiding else "report"
 
     # ------------------------------------------------------------------ listening
     def _listen(self, inp: Inputs) -> bool:
@@ -393,6 +412,11 @@ class Mission:
             return turn_command(err, self.cfg.orient)
         listening = self._listen(inp)
         fix = self._operator_fix(inp) or self.collector.fix(inp.t)
+        if fix is None and cfg.go_on_one_s > 0 and self.collector.count(inp.t) >= 1 \
+                and inp.t - self.collector.first_time() >= cfg.go_on_one_s:
+            # one good bearing and nothing to agree with it: set off on it, and correct it on the way.
+            # Of several that disagree, the biggest group, and among equals the newest.
+            fix = self.collector.best(inp.t, prior=self.collector.items[-1][1])
         if fix is not None:
             self.first_fix, self.target = fix, fix.heading
             self._note("fix", bearing=round(math.degrees(diff(fix.heading, inp.yaw))), count=min(fix.count, 9),
@@ -428,12 +452,15 @@ class Mission:
             return None
         return turn_command(err, cfg)
 
-    def _walk_from_here(self, heading: float) -> None:
+    def _walk_from_here(self, heading: float, support: int = 1) -> None:
         self.reck.x = self.reck.y = 0.0             # the start mark: turning on the spot went nowhere
         self.reck.line = None
         self.reck.first_heading = None
         self.reck.set_line(heading, 0.0)
         self.target = heading
+        self.relisten_mark, self.relisten_until = 0.0, None
+        self.line_support = support
+        self.collector.clear()
         self._note("line_set", heading=round(math.degrees(diff(heading, self.reck.yaw)), 1))
         self._go(ZONE1)
 
@@ -452,21 +479,32 @@ class Mission:
                 # Pupper happened to face. Blend them (confirm_blend = weight of the first).
                 w = 0.0 if fix.count >= 99 else cfg.confirm_blend
                 heading = circular_mean([self.target] * int(round(w * 10)) + [fix.heading] * int(round((1 - w) * 10)))
-                self._walk_from_here(heading)
-            elif abs(off) > math.radians(cfg.confirm_redo_deg) or self.reorients >= cfg.max_reorients:
-                if self.reorients >= cfg.max_reorients:
-                    self._walk_from_here(fix.heading)
-                else:
-                    self._note("fix_rejected", off=round(math.degrees(off)))
-                    self.reorients += 1
-                    self._go(SEEK)
+                self._walk_from_here(heading, (self.first_fix.count if self.first_fix else 1) + fix.count)
+            elif abs(off) > math.radians(cfg.confirm_redo_deg) and fix.count < 2 and self.first_fix is not None \
+                    and 2 <= self.first_fix.count < 99:
+                # One bearing far from a first fix that had two or more behind it: as likely an echo as the
+                # voice. Keep listening; a second that agrees with it turns Pupper, and if none comes it walks
+                # with the first fix and the listening stops correct the line on the way. (A first fix taken on
+                # one bearing, sound.go_on_one_s, is no stronger than this one: Pupper turns to the newer.)
+                if not self.doubted:
+                    self.doubted = True
+                    self._note("fix_doubted", off=round(math.degrees(off)))
+                fix = None                              # undecided: wait for more, or for the timeout below
+            elif self.reorients >= cfg.max_reorients:
+                self._walk_from_here(fix.heading, fix.count)    # out of turns: the newest look, and correct on the way
             else:
+                # Not the same direction. Turn to the newer look and listen again there. Never back to the
+                # start (before 2026-11-29 it went back to seek, and in the room it rarely got a fix again).
+                if abs(off) > math.radians(cfg.confirm_redo_deg):
+                    self._note("fix_rejected", off=round(math.degrees(off)), count=fix.count)
                 self.reorients += 1
                 self.target = fix.heading
                 self._go(ORIENT)
-            return None
+            if fix is not None:
+                return None
         if self.listen_from is not None and inp.t - self.listen_from > cfg.confirm_timeout_s:
-            self._walk_from_here(self.target)       # nothing more heard: go with the first fix
+            # nothing more (or only one stray) heard: go with the first fix
+            self._walk_from_here(self.target, self.first_fix.count if self.first_fix else 1)
         return None
 
     def _terrain_watch(self, inp: Inputs) -> str:
@@ -552,8 +590,61 @@ class Mission:
         if not idle:
             # terrain agility has the legs. Keep asking to walk straight on: it treats the
             # driver's command as "where the robot was going" and lets go if the driver stops.
+            self.relisten_until = None
             return (cfg.walk.cruise, 0.0, 0.0)
+        if cfg.walk.zone1_terrain != "avoid":
+            lane = self._lane_block(inp, ts, cfg.walk.cruise)
+            if lane is not None:
+                self.relisten_until = None
+                return lane
+        stop = self._relisten(inp, may_start=idle_for >= 0.5 and self.reck.s < c.refix_at - 0.3)
+        if stop is not None:
+            return stop
         return line_command(self.reck.d, self.reck.heading_error, cfg.walk.cruise, cfg.walk)
+
+    def _relisten(self, inp: Inputs, may_start: bool):
+        """A listening stop on the way. ZERO while standing to listen, else None (walk on)."""
+        cfg = self.cfg.relisten
+        if self.relisten_until is not None:
+            self._listen(inp)
+            new = any(t >= self.relisten_from for t, _ in self.collector.items)   # heard at this stop
+            best = self.collector.best(inp.t, prior=self.reck.line.heading)
+            off = diff(best.heading, self.reck.line.heading) if best is not None else 0.0
+            # Near the line one bearing will do. Further off (the line itself may be wrong) it takes two
+            # that agree, heard at this stop or the ones before it (the collector keeps them for sound.window_s).
+            # A line with one bearing behind it (sound.go_on_one_s) is as likely wrong as the new one.
+            near = abs(off) <= math.radians(cfg.far_deg if self.line_support < 2 else cfg.accept_deg)
+            enough = new and best is not None and (near or best.count >= 2)
+            if inp.t < self.relisten_until and not enough:
+                return ZERO
+            self.relisten_until = None
+            self.relisten_mark = self.reck.s
+            if not new:
+                self._note("relisten_quiet", s=round(self.reck.s, 2))
+                return None
+            if not near and (abs(off) > math.radians(cfg.far_deg) or best.count < 2):
+                self._note("relisten_rejected", off=round(math.degrees(off)), count=best.count, s=round(self.reck.s, 2))
+                return None
+            limit = math.radians(cfg.max_change_deg)
+            change = max(-limit, min(limit, (1.0 - cfg.keep) * off))
+            old = self.reck.line.heading
+            self.reck.set_line(wrap(old + change))
+            self.target = self.reck.line.heading
+            # a voice that agrees with the line backs it up; one that moved a weak line far replaces it
+            agrees = abs(off) <= math.radians(cfg.accept_deg)
+            self.line_support = self.line_support + best.count if agrees else best.count
+            self.collector.clear()
+            self._note("line_redrawn", change=round(math.degrees(change), 1), heard=round(math.degrees(off), 1),
+                       count=best.count, at="relisten", s=round(self.reck.s, 2))
+            return None
+        if not (cfg.enabled and may_start) or self.reck.line is None or self.throws or self.cover_seen \
+                or self.blocked_avoiding or self.quiet or self.reck.s - self.relisten_mark < cfg.every_m:
+            return None
+        self.relisten_until = inp.t + cfg.stop_s
+        self.relisten_from = inp.t
+        self.listen_from = None
+        self._note("relisten", s=round(self.reck.s, 2))
+        return ZERO
 
     def _refix(self, inp: Inputs):
         cfg = self.cfg.refix
@@ -573,16 +664,24 @@ class Mission:
                     fix, decided = best, True
         if decided:
             off = diff(fix.heading, expected)
-            if abs(off) <= math.radians(cfg.accept_deg) or fix.count >= 99:
+            # an echo limit for a line with real support; a line set on one bearing takes the voice up to relisten.far_deg
+            limit = cfg.accept_deg if self.line_support >= 2 else self.cfg.relisten.far_deg
+            if abs(off) <= math.radians(limit) or fix.count >= 99:
                 old = self.reck.line.heading
                 self.reck.set_line(fix.heading)
+                agrees = abs(off) <= math.radians(cfg.accept_deg)
+                self.line_support = self.line_support + min(fix.count, 9) if agrees else min(fix.count, 9)
                 self._note("line_redrawn", change=round(math.degrees(diff(fix.heading, old)), 1),
                            off_line=round(self.reck.d, 2))
             else:
                 self._note("refix_rejected", off=round(math.degrees(off)))
+            self.relisten_mark = self.reck.s
+            self.collector.clear()
             self._go(ZONE2)
         elif inp.t - self.listen_from > cfg.timeout_s:
             self._note("refix_timeout")
+            self.relisten_mark = self.reck.s
+            self.collector.clear()
             self._go(ZONE2)
         return None
 
@@ -596,6 +695,8 @@ class Mission:
             if right > cone_deg or left < -cone_deg:
                 continue
             rng = float(ob.get("nearest", 9.9))
+            if rng < self.cfg.gauntlet.min_obstacle_range:
+                continue                            # part of Pupper in the camera's view
             if best is None or rng < best[0]:
                 best = (rng, math.radians(0.5 * (left + right)), float(ob.get("width", 0.0)),
                         float(ob.get("bearing_deg", 0.0)))
@@ -640,34 +741,47 @@ class Mission:
                 limit = math.radians(cfg.arrive.home_max_deg)
                 bias = max(-limit, min(limit, centre))
         else:
-            # something tall in the lane where nothing should be: stop, look again, then go round it
-            hit = self._tall_ahead(inp, 25.0)
-            in_lane = False
-            if hit is not None and hit[0] <= cfg.gauntlet.obstacle_stop_range:
-                in_lane = abs(hit[0] * math.sin(math.radians(hit[3]))) <= cfg.gauntlet.lane_half + 0.15
             backing = self._back_off(inp)
             if backing is not False:
                 return backing
-            if self.blocked_avoiding:
-                if ts in TERRAIN_IDLE and not in_lane and self.terrain_prev in TERRAIN_IDLE and \
-                        inp.t - self.blocked_since > cfg.gauntlet.obstacle_wait_s + 1.5:
-                    self.blocked_avoiding, self.blocked_since = False, None
-                return (cfg.walk.gauntlet, 0.0, 0.0) if ts not in TERRAIN_IDLE else \
-                    line_command(self.reck.d, self.reck.heading_error, cfg.walk.gauntlet, cfg.walk)
-            if in_lane:
-                if self.blocked_since is None:
-                    self.blocked_since = inp.t
-                    self._note("blocked", range=round(hit[0], 2), s=round(s, 2))
-                if inp.t - self.blocked_since > cfg.gauntlet.obstacle_wait_s:
-                    self.blocked_avoiding = True
-                    self._say("going_around")
-                return ZERO
-            self.blocked_since = None
+            lane = self._lane_block(inp, ts, cfg.walk.gauntlet)
+            if lane is not None:
+                return lane
 
         if self.mux_dodging(inp):
             # the dodge has the legs; keep the wish alive so the mux hands straight back
+            self.relisten_until = None
             return line_command(self.reck.d, self.reck.heading_error, cfg.walk.gauntlet, cfg.walk)
+        idle_for = inp.t - self.terrain_idle_since if self.terrain_idle_since is not None else 0.0
+        stop = self._relisten(inp, may_start=ts in TERRAIN_IDLE and idle_for >= 0.5 and not self.blocked_since)
+        if stop is not None:
+            return stop
         return line_command(self.reck.d, self.reck.heading_error, cfg.walk.gauntlet, cfg.walk, bias=bias)
+
+    def _lane_block(self, inp: Inputs, ts: str, speed: float):
+        """Something tall in the lane where nothing should be: stop, look again, then let terrain agility
+        go round it. The command while that goes on, else None (walk on)."""
+        g = self.cfg.gauntlet
+        hit = self._tall_ahead(inp, 25.0)
+        in_lane = False
+        if hit is not None and hit[0] <= g.obstacle_stop_range:
+            in_lane = abs(hit[0] * math.sin(math.radians(hit[3]))) <= g.lane_half + 0.15
+        if self.blocked_avoiding:
+            if ts in TERRAIN_IDLE and not in_lane and self.terrain_prev in TERRAIN_IDLE and \
+                    inp.t - self.blocked_since > g.obstacle_wait_s + 1.5:
+                self.blocked_avoiding, self.blocked_since = False, None
+            return (speed, 0.0, 0.0) if ts not in TERRAIN_IDLE else \
+                line_command(self.reck.d, self.reck.heading_error, speed, self.cfg.walk)
+        if in_lane:
+            if self.blocked_since is None:
+                self.blocked_since = inp.t
+                self._note("blocked", range=round(hit[0], 2), s=round(self.reck.s, 2))
+            if inp.t - self.blocked_since > g.obstacle_wait_s:
+                self.blocked_avoiding = True
+                self._say("going_around")
+            return ZERO
+        self.blocked_since = None
+        return None
 
     @staticmethod
     def mux_dodging(inp: Inputs) -> bool:
@@ -709,7 +823,9 @@ class Mission:
             "s": round(r.s, 3), "d": round(r.d, 3), "heading_error_deg": round(math.degrees(r.heading_error), 1),
             "pose": [round(x, 3), round(y, 3), round(yaw, 4)], "line": r.course_line(),
             "has_line": r.line is not None, "walked_m": round(r.distance, 2),
-            "listening": self.state in LISTENING and not self.quiet and self.listen_from is not None,
+            "listening": (self.state in LISTENING or self.relisten_until is not None) and not self.quiet
+                         and self.listen_from is not None,
+            "relisten": self.relisten_until is not None,
             "quiet": self.quiet, "quiet_for_s": round(max(0.0, self.quiet_until - self.t), 1),
             "bearings": [{"age": round(self.t - t, 1), "deg": round(math.degrees(diff(h, r.yaw)), 1), "used": u}
                          for t, h, u in self.heard],

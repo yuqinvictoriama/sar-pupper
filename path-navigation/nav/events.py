@@ -58,7 +58,7 @@ SILENT = {
     "preflight_failed", "fix", "fix_rejected", "line_set", "line_redrawn", "refix_rejected", "refix_timeout",
     "walked_around", "cover_seen", "keyword_ignored", "paused", "resumed",
     "blocked", "jumped", "motion", "stand_down", "turning_to_listen", "dodged", "no_answer", "backing_off",
-    "throws_on", "throws_off",
+    "throws_on", "throws_off", "relisten", "relisten_quiet", "relisten_rejected", "fix_doubted",
 }
 
 # The phrase the survivor says. Pupper must never say it: no line above may contain these words.

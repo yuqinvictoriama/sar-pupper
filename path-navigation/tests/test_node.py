@@ -124,17 +124,17 @@ def test_node_with_motion_turns_walks_and_arms_the_dodge_on_the_teams_signal(tmp
     r.run(1.5)
     r.cmd("start")
     r.run(8.0)
-    braking = r.sent("/nav_cmd_vel")                                # half a second of zeros on entering a listening state...
-    assert len(braking) <= 12 and all(m.linear.x == 0 and m.angular.z == 0 for m in braking)
-    r.run(1.0)
-    assert len(r.sent("/nav_cmd_vel")) == len(braking)              # ...then nothing at all on the mux input
+    held = list(r.sent("/nav_cmd_vel"))                             # zeros while it listens (safety.hold_still),
+    assert held and all(m.linear.x == 0 and m.angular.z == 0 for m in held)
+    r.run(1.0)                                                      # so Gemini's /llm_cmd_vel cannot move it
+    assert len(r.sent("/nav_cmd_vel")) > len(held) and all(m.linear.x == 0 for m in r.sent("/nav_cmd_vel"))
     for _ in range(3):
         r.bus.publish("/sound/bearing", fake_ros.String(data='{"bearing": 0}'))
         r.run(0.6)
     r.run(12.0)                                                     # faces it already; confirm times out; walks
     state = json.loads(r.sent("/nav/state")[-1].data)
     assert state["state"] == "ZONE1" and r.sent("/nav_cmd_vel")[-1].linear.x > 0.2
-    assert r.sent("/terrain/mode")[-1].data == "avoid" and r.armed() is False
+    assert r.sent("/terrain/mode")[-1].data == "report" and r.armed() is False
     assert not any(e.get("dry_run") for e in r.events())
     r.cmd("end"); r.run(3.0)
     r.cmd("goto:ZONE2"); r.run(2.0)
