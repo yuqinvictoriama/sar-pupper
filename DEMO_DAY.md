@@ -10,11 +10,12 @@ Written 2026-11-29 for the filming session. This is the one page to follow on th
 |---|---|
 | Dodging | Run and armed with real throws (26–28 Nov); colour and rear-lens checks done 28 Nov |
 | Walking along a line, turning to a bearing | Never. The walking speed was measured once (0.80 m in 5 s) |
-| Sound direction (Max's DJI script) | Never on the Pupper with the receiver plugged in |
+| Sound direction (Max's DJI script) | 29 Nov: receiver plugged in, script running alongside Gemini (shared through PipeWire), bearings arriving. **Channel 3 was silent** (TX3 off or not linked), so every bearing was rejected; never tried with calls from known directions |
 | "You found me, Pupper!" detector | Never on the Pupper (synthetic voices on a laptop only) |
 | Terrain agility (walk around, see the cardboard) | Walk-around shipped by the terrain team; finding the cardboard never tried on the robot |
 | Projectiles signal, phrase from any stage, comfort hand-off | New today (commit 27dde7c). Tested in simulation and in Mission Control only |
-| Subway surfers (Ruikuan's `subway-surfers/`) | Starts by itself at comfort (new, this commit). Tested on a laptop with his pretend robot only; his player itself has never run on the real Pupper |
+| Subway surfers (Ruikuan's `subway-surfers/`) | Starts by itself at comfort. Tested on a laptop with his pretend robot only; his player itself has never run on the real Pupper |
+| Pupper's voice | 29 Nov: Gemini app on Pupper's screen, connected to the mission feed, a test line sent. The robot's own voice (recorded lines, else espeak-ng) played on its speaker. Never heard during a run |
 
 So **give the bring-up in section 5 an hour before the first take**, and expect to use a fallback for at least one part (section 9). Every fallback still films as the same story.
 
@@ -52,7 +53,7 @@ One thing to know: at about **2 m** Pupper stops for a few seconds to listen onc
 What to watch: Mission Control's **Projectiles** panel shows each camera's picture rate. **Below about 15 a second, dodging gets noticeably worse.** If that happens, in this order:
 
 1. Close Pupper Dodging View (port 8077) and any second Mission Control tab.
-2. Restart with `--no-kiosk` (no face on Pupper's screen; the voice still speaks).
+2. Restart with `--no-kiosk` (no Gemini face on Pupper's screen; the robot's own recorded voice says the lines instead).
 3. Restart with `--no-terrain`. Pupper then cannot see the cardboard and is not told where it is, so it walks on until the survivor says the phrase (or the end of the floor, 7.2 m). The survivor must say it as Pupper reaches them, and the operator must be ready on the e-stop.
 
 ## 3. Materials and the floor
@@ -61,7 +62,7 @@ What to watch: Mission Control's **Projectiles** panel shows each camera's pictu
 |---|---|
 | Floor | At least **8 m long and 7 m wide**, flat, matte, evenly lit. The same light as the dodging colour calibration |
 | Cardboard sheet | At least **1.2 m wide and 0.8 m tall**, matte, standing on its own, not green |
-| Monitor for subway surfers | On a table or stand **beside** the cardboard, its nearest edge **at least 1.5 m from the line**, screen angled towards where Pupper stops. Dark, or on a still page with no green, during the take (see below) |
+| Monitor for subway surfers | On a table or stand **beside** the cardboard, its nearest edge **at least 2 m from the line**, screen angled towards where Pupper stops. Dark, or on a still page with no green, during the take (see below) |
 | Balls | The neon green foam pickleballs, 6–8, in a basket **behind** each thrower |
 | Tape | Start mark; side markers at **2 m, 3 m and 5 m**; two thrower spots |
 | Tape measure | 8 m. **Remove it before each take** (it is an obstacle) |
@@ -76,7 +77,7 @@ The layout as measured on the demo floor (29 Nov), along the line from the start
  start                 2 m        3 m                  5 m  ~5.1 m 5.52 m 5.97 m
    X--------------------|----------|--------------------|-----P----#####---S   cardboard, survivor S behind it
    Pupper listens        second     throwers stand level      Pupper          [monitor beside the cardboard,
-   (first fix)           listen     with 4 m, 3 m out         stops here       nearest edge 1.5 m+ from the line]
+   (first fix)           listen     with 4 m, 3 m out         stops here       nearest edge 2 m+ from the line]
 ```
 
 **Pupper is never told where the survivor is, not the distance and not the direction.** It turns to the voice from its own sound fix, listens again at 2 m, and finds the cardboard with its camera at whatever distance it turns up (a tall thing ahead at least 0.8 m wide, `arrive.cover_min_width`). The survivor's place in `config/demo.yaml` (`course.cover_near`) is only for the simulation, Mission Control's map and the cues for people; a test checks that navigation behaves the same wherever the survivor is in the config. The cardboard's place above (5.52 m, 0.45 m in front of the survivor) is an assumption: put it where suits the take. Moving it needs no change on the robot.
@@ -85,7 +86,7 @@ The layout as measured on the demo floor (29 Nov), along the line from the start
 - Throwers stand **3 m to each side of the line, level with the 4 m mark**, at least 2 m from Pupper at all times. Their baskets sit about 0.5 m further out, behind them.
 - Nothing within 1 m of the line; nobody within 1.5 m of it. Operator and film camera stand behind the start mark or behind the throwers.
 - **Floor size, 8 × 7 m:** 0.5 m behind the start and room to 7.2 m along the line, where Pupper stops whatever happens (`arrive.hard_stop`, a limit for the room, not the survivor's place: on a shorter floor, lower it to where the floor ends); 3 m out to each thrower plus 0.5 m for the basket, on each side.
-- **Why the monitor must be 1.5 m out:** after the second listen, navigation takes any tall thing within 35° of straight ahead (`arrive.cover_cone_deg`) and 0.8 m or wider for the cardboard, and steers at it. With its nearest edge 1.5 m from the line, beside the cardboard, the monitor stays more than 35° off all the way in. Keep it dark or on a still page with no green during the take: the dodge node looks for the balls' green.
+- **Why the monitor must be 2 m out:** after the second listen, navigation takes any tall thing within 35° of straight ahead (`arrive.cover_cone_deg`) and 0.8 m or wider for the cardboard, and steers at it. The camera sees tall things out to 2.5 m, so a monitor first comes into view at that range. With its nearest edge 2 m from the line it is then 53° off, and still 41° off if Pupper has drifted 0.37 m towards it (the worst in simulation), and only further off as Pupper walks on. At 1.5 m it would come into view only 37° off, and a 0.1 m drift would put it inside the cone. Keep it dark or on a still page with no green during the take: the dodge node looks for the balls' green.
 - **Projectiles over before Pupper reaches the cardboard.** The throws end at 5 m and Pupper stops at about 5.1 m, so press **Projectiles over** as it passes the 5 m strips. Dodging is armed until then, and a dodge at the cardboard can push Pupper into it (seen in simulation).
 - **Nothing on or across the line** up to the cardboard: no tape, cables, rugs or floor seams (terrain agility takes a stripe for an obstacle). Tape strips, about 30 cm, sit 1 m to the side.
 - **At least 2.5 m clear overhead** where they throw: a high lob peaks about 1 m above the hand.
@@ -114,7 +115,7 @@ ssh pi@<pupper-address>
 cd ~/sar-pupper && git pull
 ```
 
-`git log --oneline -1` should show 27dde7c or later.
+`git log --oneline -1` should show 1abeb57 or later (29 Nov: the microphone shared with Gemini).
 
 ### 5.2 The phrase detector (first time only)
 
@@ -131,21 +132,23 @@ The last command should print one detection. If `pip` cannot find `sherpa-onnx` 
 
 ### 5.3 The microphones (first time only)
 
-Plug in the DJI receiver (on the USB controller the rear cameras are **not** on) and switch it to Q mode.
+Plug in the DJI receiver (on the USB controller the rear cameras are **not** on) and switch it to Q mode. Switch on all four transmitters and check the receiver shows all four linked.
 
 ```bash
 arecord -l
-python3 sound-localization/test_channels.py --transmitters 4
+python3 sound-localization/test_channels.py --device pulse --transmitters 4
 ```
 
-- `arecord -l` should list the receiver.
-- `test_channels.py` should show TX1 to TX4 each peaking on a different channel.
+- `arecord -l` should list the receiver (29 Nov: card 3, "Wireless Mic Rx").
+- `test_channels.py` should show TX1 to TX4 each peaking on a different channel. It works with the demo running.
 
-**Sharing the receiver:** three things want it: Max's script (four channels), the phrase detector (one) and Pupper's voice. A raw ALSA device opens for one program only. If the phrase detector or voice cannot hear while Max's script runs, route both through PipeWire:
+**On 29 Nov channel 3 carried nothing at all** (exact silence at the receiver), so TX3 was off, flat or not linked. While any channel is silent, every bearing fails the bridge's check and is not used: Pupper says "I can't hear anyone yet". Fix TX3 before anything else, and use `--no-sound` (the compass) if it cannot be fixed.
 
-- in `path-navigation/config/demo.yaml`, under `dji:`, set `device: pulse`;
-- in `path-navigation/config/keyword.yaml`, under `audio:`, set `device: pulse`;
-- check that the four channels are still separate: `python3 sound-localization/test_channels.py --device pulse --transmitters 4`.
+**Sharing the receiver:** Max's script (four channels), the phrase detector and Pupper's voice (Gemini, in Chromium) all listen to it. Opening the receiver's raw ALSA device locks everyone else out, so everything goes through PipeWire, which shares it (set up 29 Nov):
+
+- Max's script opens `pulse` (`dji.device` in `path-navigation/config/demo.yaml`). `robot.log` says "sound module listening on pulse with 32 input channel(s)": PipeWire offers 32, and the script uses the first four.
+- The phrase detector (`audio.device: null` in `path-navigation/config/keyword.yaml`) and Gemini use the system's default input, which is the receiver. `python3 ~/sar-pupper/personality/doctor.py` says which input Gemini listens on.
+- If the first start through PipeWire fails (it did once on 29 Nov, while the receiver was still waking up), the sound node notices and starts the script again by itself.
 
 ### 5.4 Dodging (each new room or light)
 
@@ -352,7 +355,7 @@ Measure on rung 6 where Pupper stops against the tape. If it is short or long by
 
 | What happens | What to do |
 |---|---|
-| Pupper says "I can't hear anyone yet" | Survivor louder, steady 5 s rhythm; everyone else silent. Or the operator clicks the cardboard's direction on Mission Control's compass |
+| Pupper says "I can't hear anyone yet" | Survivor louder, steady 5 s rhythm; everyone else silent. If the console's sound log says "inconsistent" for every bearing, a transmitter is silent: run the channel test (section 5.3). Or the operator clicks the cardboard's direction on Mission Control's compass |
 | The sound module gives no bearings at all | Restart with `--no-sound`; the operator clicks the cardboard's direction on the compass when the survivor calls. Pupper turns and walks the same way on film |
 | Pupper turns the wrong way | **End run**, put it back, **Start** |
 | The phrase is not heard | Operator presses **Survivor said "You found me"** (terminal: `pupper phrase`). Same result |
@@ -361,7 +364,7 @@ Measure on rung 6 where Pupper stops against the tape. If it is short or long by
 | Dodging is slow (camera rates under 15 a second) | Section 2: close Dodging View, then `--no-kiosk`, then `--no-terrain` |
 | A ball knocks Pupper over | It pauses. Stand it up (**Stand up**), **Resume** |
 | Pupper settles onto the floor | A safe stop. **Stand up**, then **Resume** |
-| The voice says nothing | Pupper's lines still appear in Mission Control. Check `personality/doctor.py` after the take |
+| The voice says nothing | With no Gemini app connected, the robot's own voice says the lines (recordings in `personality/clips/`, else espeak-ng). If neither speaks, the lines still appear in Mission Control. Check `python3 ~/sar-pupper/personality/doctor.py` after the take |
 | The game does not start at comfort | Read `path-navigation/data/runs/comfort-*.log` and `/tmp/lane-hound/server.log`. Start it by hand: `bash ~/sar-pupper/path-navigation/robot/start_game.sh` |
 | Stand up fails after the game | Run `bash ~/sar-pupper/path-navigation/robot/stop_game.sh` on the Pupper, then Stand up again |
 | Anything looks unsafe | **E-stop. Always** |
@@ -374,7 +377,8 @@ If a part is not ready, it can be left out and the take still tells the story:
 | Phrase detector | `--no-keyword` | Operator presses the phrase button when the survivor says it |
 | Terrain agility | `--no-terrain` | Pupper stops only when the survivor says the phrase (or at the end of the floor, 7.2 m); operator ready on the e-stop |
 | Dodging | `--no-dodge` | Throwers lob balls that miss; no dodging on film |
-| Gemini voice | `--no-voice` | Lines shown in Mission Control only |
+| Gemini voice | `--no-kiosk` | The robot's own recorded voice says the lines |
+| Any voice | `--no-voice` | Lines shown in Mission Control only |
 
 ## 10. Rules for the people in the room
 
