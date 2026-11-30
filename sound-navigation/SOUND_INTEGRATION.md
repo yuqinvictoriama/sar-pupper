@@ -1,6 +1,6 @@
 # Sound localisation: joining the partner's module to path navigation
 
-**Date:** 2026-11-27. **Partner's code:** `path-navigation/sound-localization/`, merged in commit `ca06155` (Max's PR #1, "Add DJI sound localization", commit `b006305`). **This work:** the bridge that runs his code inside the demo, the checks made on its output, the settings navigation changed because of what it does, and tests.
+**Date:** 2026-11-27. **Partner's code:** `sound-navigation/sound-localization/`, merged in commit `ca06155` (Max's PR #1, "Add DJI sound localization", commit `b006305`). **This work:** the bridge that runs his code inside the demo, the checks made on its output, the settings navigation changed because of what it does, and tests.
 
 **In one paragraph.** His four-microphone script now gives the demo its bearings. It runs **unchanged**, as a child process of a new ROS node (`robot/sound_node.py`), and every bearing it prints goes to `/sound/bearing`. A test checks that his five files are byte for byte what he committed. His conventions were checked end to end on synthetic four-channel calls, and they are right: 0° is the nose, positive is to the right, and navigation converts once. On those synthetic calls, bearings within ±40° of the nose had a median error of 1–2°. In quiet recordings a fault in the correlation step gave roughly one bearing in four an error of 20–90°. The bridge now flags those, and a two-line change in his `audio_utils.py` removes them (measured: 23 of 60 frames affected, then 0 of 60). **Nothing here has run with the DJI receiver or on the Pupper.** The receiver was not plugged in when the Pupper was checked (2026-11-27). The biggest unknowns are whether the four radio channels keep sample-accurate timing, and which process gets the receiver when the phrase detector also needs a microphone.
 
@@ -100,7 +100,7 @@ Everything here is **off the robot**. His real script ran on synthetic recording
 
 ### 4.1 Tests
 
-All of `path-navigation/tests` passes on a laptop: 66 passed, 1 skipped (`python3 -m pytest path-navigation/tests -q`; the phrase detector's test skips without its model). The 13 new ones:
+All of `sound-navigation/tests` passes on a laptop: 66 passed, 1 skipped (`python3 -m pytest sound-navigation/tests -q`; the phrase detector's test skips without its model). The 13 new ones:
 
 - his files unchanged since `ca06155`;
 - parsing his real line format (padding, "uncertain …", caution and status lines ignored, "Selected [n] … with 4 input channel(s)");
@@ -214,13 +214,13 @@ Before this change the simulator gave **two** bearings per call and never droppe
 ## 7. How to run what is here
 
 ```bash
-python3 -m pytest path-navigation/tests -q                                  # needs numpy, pyyaml, pytest
-python3 path-navigation/tools/sound_replay.py calls.wav --truth 15          # a recording through his script
-python3 path-navigation/sim/course_sim.py --runs 200 --drop 0.4             # the whole run, his module's behaviour
+python3 -m pytest sound-navigation/tests -q                                  # needs numpy, pyyaml, pytest
+python3 sound-navigation/tools/sound_replay.py calls.wav --truth 15          # a recording through his script
+python3 sound-navigation/sim/course_sim.py --runs 200 --drop 0.4             # the whole run, his module's behaviour
 ```
 
 On the Pupper, `robot/start_demo.sh` starts it with the rest. On its own:
 
 ```bash
-source path-navigation/robot/env.sh && python3 path-navigation/robot/sound_node.py
+source sound-navigation/robot/env.sh && python3 sound-navigation/robot/sound_node.py
 ```

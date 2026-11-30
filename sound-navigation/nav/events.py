@@ -2,7 +2,7 @@
 
 The words themselves belong to personality/callouts.py: that list is what Gemini is given
 and what the robot's own voice says. This file reads it, so a line is reworded in one place.
-If that file cannot be read (path-navigation copied somewhere on its own), the copy below is
+If that file cannot be read (sound-navigation copied somewhere on its own), the copy below is
 used; tests/test_mission.py fails if the two ever differ.
 
 The list is used three ways here:
@@ -48,7 +48,7 @@ def load_lines(path=CALLOUTS_FILE) -> tuple[dict, str]:
             return lines, str(path)
     except Exception:
         pass
-    return dict(FALLBACK_LINES), "path-navigation/nav/events.py (personality/callouts.py not readable)"
+    return dict(FALLBACK_LINES), "sound-navigation/nav/events.py (personality/callouts.py not readable)"
 
 
 LINES, LINES_SOURCE = load_lines()

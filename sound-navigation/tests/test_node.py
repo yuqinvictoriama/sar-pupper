@@ -213,7 +213,7 @@ def test_comfort_starts_the_game_from_path_navigation_and_then_leaves_the_legs_t
     r = Rig(True, tmp_path)
     import nav_node
     monkeypatch.setattr(nav_node.subprocess, "Popen", lambda argv, **kw: started.append((argv, kw.get("cwd"))) or FakeProc())
-    monkeypatch.setattr(nav_node, "ROOT", tmp_path)                # stands in for path-navigation/ (logs go there too)
+    monkeypatch.setattr(nav_node, "ROOT", tmp_path)                # stands in for sound-navigation/ (logs go there too)
     r.node.cfg.comfort.command = "bash robot/start_game.sh"        # the setting that starts it by itself
     r.run(1.0)
     r.cmd("goto:ZONE2"); r.run(1.0)

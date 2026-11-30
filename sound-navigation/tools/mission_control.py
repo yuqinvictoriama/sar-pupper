@@ -154,8 +154,8 @@ def action_table(mode: str) -> list[dict]:
     git = ["git", "-C", str(REPO)]
     both = [
         {"id": "git", "label": "Code version", "group": "code", "steps": [git + ["log", "--oneline", "-5"],
-                                                                         git + ["status", "--short", "--", "path-navigation"]],
-         "about": "the last five commits and what is changed in path-navigation"},
+                                                                         git + ["status", "--short", "--", "sound-navigation"]],
+         "about": "the last five commits and what is changed in sound-navigation"},
         {"id": "load", "label": "CPU load", "group": "system", "steps": [["uptime"]],
          "about": "load averages (the Pi has four cores)"},
     ]
@@ -186,7 +186,7 @@ def action_table(mode: str) -> list[dict]:
     return both + [
         {"id": "tests", "label": "Run the tests", "group": "checks", "timeout": 600,
          "steps": [[py, "-m", "pytest", str(ROOT / "tests"), "-q"]],
-         "about": "path-navigation's tests (about 30 s)"},
+         "about": "sound-navigation's tests (about 30 s)"},
         {"id": "sim20", "label": "20 simulated runs", "group": "checks", "timeout": 600,
          "steps": [[py, str(ROOT / "sim" / "course_sim.py"), "--runs", "20"]],
          "about": "how often the run ends in front of the cover, in 20 rooms"},

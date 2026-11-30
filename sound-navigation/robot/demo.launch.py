@@ -25,7 +25,7 @@ Arguments
                     none: nothing (send bearings with tools/fake_sound.py or Mission Control's compass).
                     Anything else is run as a shell command instead.
   gemini_dir:=~/gemini_pupper
-  demo_config:=...  another path-navigation demo.yaml
+  demo_config:=...  another sound-navigation demo.yaml
 
 Not run on the robot yet (written without ROS at hand): check each node comes up the first time.
 """

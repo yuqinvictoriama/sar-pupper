@@ -36,7 +36,7 @@ sound:
 # The partner's four-microphone script (sound-localization/localize_angle.py), as robot/sound_node.py runs it.
 # Each value goes on its command line unchanged; these are his script's own defaults.
 dji:
-  script: sound-localization/localize_angle.py   # relative to path-navigation/
+  script: sound-localization/localize_angle.py   # relative to sound-navigation/
   python: python3                 # on the Pupper: system python3 (has numpy and sounddevice 0.5.2)
   # "pulse": open the receiver through PipeWire, so Gemini (Chromium) and the tests can use it at the same time.
   # A name like "Wireless Mic Rx" opens the raw card instead, which locks everyone else out (29 Nov).
@@ -146,7 +146,7 @@ comfort:
   # "" since 29 Nov evening: the operator starts subway surfers with Mission Control's button in comfort.
   # "bash robot/start_game.sh" starts it by itself when comfort starts instead.
   command: ""                     # run once when comfort starts; "" = none
-  cwd: ""                         # folder to run it in ("" = path-navigation/). The game can also watch /mission/mode
+  cwd: ""                         # folder to run it in ("" = sound-navigation/). The game can also watch /mission/mode
 
 # What must be alive before a run starts, and what pauses one.
 safety:

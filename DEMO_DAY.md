@@ -1,6 +1,6 @@
 # Demo day: deploying and filming the search-and-rescue Pupper
 
-Written 2026-11-29 for the filming session. This is the one page to follow on the day: set-up, the run, who does what, and what to do when something goes wrong. The detail behind each part is in `path-navigation/README.md` (navigation, sound, phrase, Mission Control), `projectile-dodging/DEPLOY.md` (dodging) and `personality/README.md` (Pupper's voice).
+Written 2026-11-29 for the filming session. This is the one page to follow on the day: set-up, the run, who does what, and what to do when something goes wrong. The detail behind each part is in `sound-navigation/README.md` (navigation, sound, phrase, Mission Control), `projectile-dodging/DEPLOY.md` (dodging) and `personality/README.md` (Pupper's voice).
 
 ## 0. Read this first
 
@@ -34,11 +34,11 @@ So **give the bring-up in section 5 an hour before the first take**, and expect 
 | 7 | Pupper reaches the cardboard. The survivor says **"You found me, Pupper!"** and Pupper stops whatever it is doing and goes into comfort | The phrase detector (or the operator's button); this works from **any** stage now |
 | 8 | The survivor puts the cardboard down, Pupper comforts them, and they set Pupper in front of the monitor and play subway surfers together | Pupper's voice does the comfort lines; the operator presses **Start subway surfers** in Mission Control, and the game plays when Start is pressed on its page (section 6) |
 
-One thing to know: Pupper stops for up to 6 s every metre to listen and turns toward the voice (since 29 Nov; `relisten` in `path-navigation/config/demo.yaml`), so the survivor keeps calling the whole way. At about **2 m** it also stops for a few seconds to listen once more (the "second call") and corrects its direction. With the survivor calling every 5 s this costs about 5 s and halves the miss at the end. If you want it to walk without that pause, set `refix.enabled: false` in `path-navigation/config/demo.yaml`.
+One thing to know: Pupper stops for up to 6 s every metre to listen and turns toward the voice (since 29 Nov; `relisten` in `sound-navigation/config/demo.yaml`), so the survivor keeps calling the whole way. At about **2 m** it also stops for a few seconds to listen once more (the "second call") and corrects its direction. With the survivor calling every 5 s this costs about 5 s and halves the miss at the end. If you want it to walk without that pause, set `refix.enabled: false` in `sound-navigation/config/demo.yaml`.
 
 ## 2. Can it dodge and walk to the sound at the same time? (the CPU question)
 
-**It no longer has to (since the evening of 29 Nov).** While projectiles are on, Pupper stands still and navigation only holds the legs; the dodge node, which ranks above it, takes them for the second or so of each dodge. After **Disarm** it listens once and walks on. To walk and dodge at the same time instead, as before, set `gauntlet.stand_for_throws: false` in `path-navigation/config/demo.yaml`. Either way navigation needs very little computing.
+**It no longer has to (since the evening of 29 Nov).** While projectiles are on, Pupper stands still and navigation only holds the legs; the dodge node, which ranks above it, takes them for the second or so of each dodge. After **Disarm** it listens once and walks on. To walk and dodge at the same time instead, as before, set `gauntlet.stand_for_throws: false` in `sound-navigation/config/demo.yaml`. Either way navigation needs very little computing.
 
 **The risk is the cameras' frame rate, not whether it works.** The dodge node alone already keeps all four of the Pi's cores busy (measured 26 Nov with real throws: 15–21 pictures a second per camera). Everything else running for the full demo has never been measured together:
 
@@ -122,7 +122,7 @@ cd ~/sar-pupper && git pull
 It has never been installed on the Pi:
 
 ```bash
-cd ~/sar-pupper/path-navigation
+cd ~/sar-pupper/sound-navigation
 pip install sherpa-onnx sounddevice --break-system-packages
 bash tools/get_keyword_model.sh
 python3 tools/keyword_test.py --wav tests/audio/yes_clean_1.wav
@@ -146,8 +146,8 @@ python3 sound-localization/test_channels.py --device pulse --transmitters 4
 
 **Sharing the receiver:** Max's script (four channels), the phrase detector and Pupper's voice (Gemini, in Chromium) all listen to it. Opening the receiver's raw ALSA device locks everyone else out, so everything goes through PipeWire, which shares it (set up 29 Nov):
 
-- Max's script opens `pulse` (`dji.device` in `path-navigation/config/demo.yaml`). `robot.log` says "sound module listening on pulse with 32 input channel(s)": PipeWire offers 32, and the script uses the first four.
-- The phrase detector (`audio.device: null` in `path-navigation/config/keyword.yaml`) and Gemini use the system's default input, which is the receiver. `python3 ~/sar-pupper/personality/doctor.py` says which input Gemini listens on.
+- Max's script opens `pulse` (`dji.device` in `sound-navigation/config/demo.yaml`). `robot.log` says "sound module listening on pulse with 32 input channel(s)": PipeWire offers 32, and the script uses the first four.
+- The phrase detector (`audio.device: null` in `sound-navigation/config/keyword.yaml`) and Gemini use the system's default input, which is the receiver. `python3 ~/sar-pupper/personality/doctor.py` says which input Gemini listens on.
 - If the first start through PipeWire fails (it did once on 29 Nov, while the receiver was still waking up), the sound node notices and starts the script again by itself.
 
 ### 5.4 Dodging (each new room or light)
@@ -167,9 +167,9 @@ Ruikuan's code is in `subway-surfers/` (his README explains it). The player is `
 
 ### Starting it: Mission Control's button
 
-Once comfort starts ("You found me, Pupper!", or the button), Mission Control shows a yellow **Start subway surfers** button in the top bar and a **Subway surfers** panel above Systems. Press it: Mission Control runs `robot/start_game.sh` on the Pupper, which starts his player on the demo's robot stack (about 10 s; the panel then says the player is up). It does **not** move Pupper: Pupper stands up for the game and plays only when **Start** is pressed on the game's page. The button then reads **Stop subway surfers** (it runs `robot/stop_game.sh`). It works only in comfort. From a terminal: `path-navigation/tools/pupper game start` and `game stop`.
+Once comfort starts ("You found me, Pupper!", or the button), Mission Control shows a yellow **Start subway surfers** button in the top bar and a **Subway surfers** panel above Systems. Press it: Mission Control runs `robot/start_game.sh` on the Pupper, which starts his player on the demo's robot stack (about 10 s; the panel then says the player is up). It does **not** move Pupper: Pupper stands up for the game and plays only when **Start** is pressed on the game's page. The button then reads **Stop subway surfers** (it runs `robot/stop_game.sh`). It works only in comfort. From a terminal: `sound-navigation/tools/pupper game start` and `game stop`.
 
-Since the evening of 29 Nov the game no longer starts by itself at comfort. To have it do so again, set `comfort.command: "bash robot/start_game.sh"` in `path-navigation/config/demo.yaml` (its output then goes to `path-navigation/data/runs/comfort-<time>.log`).
+Since the evening of 29 Nov the game no longer starts by itself at comfort. To have it do so again, set `comfort.command: "bash robot/start_game.sh"` in `sound-navigation/config/demo.yaml` (its output then goes to `sound-navigation/data/runs/comfort-<time>.log`).
 
 Not his own `surfer/start.sh`: it starts its own robot stack first, and refuses next to the demo's. Never his plain `surfer/stop.sh` during the demo either: it kills every ROS launch on the Pupper, the demo included.
 
@@ -205,7 +205,7 @@ While the player's controller holds the legs, the lab's Stand up and Relax canno
 To stop the game altogether, on the Pupper:
 
 ```bash
-bash ~/sar-pupper/path-navigation/robot/stop_game.sh
+bash ~/sar-pupper/sound-navigation/robot/stop_game.sh
 ```
 
 `robot/stop_demo.sh` runs it first too.
@@ -215,10 +215,10 @@ bash ~/sar-pupper/path-navigation/robot/stop_game.sh
 Motion off, Pupper standing still:
 
 ```bash
-path-navigation/tools/pupper goto comfort
+sound-navigation/tools/pupper goto comfort
 ```
 
-Then press **Start subway surfers** in Mission Control (or `path-navigation/tools/pupper game start`). Within about 10 s the game's page opens at `http://localhost:8770` (with the tunnel). Do **not** press Start on it for this test. Then press **Stop subway surfers** (or `game stop`) and run `path-navigation/tools/pupper end`.
+Then press **Start subway surfers** in Mission Control (or `sound-navigation/tools/pupper game start`). Within about 10 s the game's page opens at `http://localhost:8770` (with the tunnel). Do **not** press Start on it for this test. Then press **Stop subway surfers** (or `game stop`) and run `sound-navigation/tools/pupper end`.
 
 ### The signal, for anything else
 
@@ -254,7 +254,7 @@ Mission Control is one web page that runs the whole demo. It is served **by the 
 4. **Start the demo.** Pupper should be lying on the start mark, someone holding the gamepad.
 
    ```bash
-   bash ~/sar-pupper/path-navigation/robot/start_demo.sh
+   bash ~/sar-pupper/sound-navigation/robot/start_demo.sh
    ```
 
    It takes 1–4 minutes. If pieces of an earlier start are still running, it says so and stops them first. Then it starts the robot stack, the dodge node (not armed), terrain agility, the phrase detector, Max's sound script, navigation (motion **off**), Pupper's voice, and Mission Control. Every check line should start with `ok:`, and one line should say **Mission Control is up**. `NOT YET`, `SOUND MODULE PROBLEM` or `MISSION CONTROL DID NOT START`: read the log it names (`/tmp/sar-demo/robot.log` or `/tmp/sar-demo/mission_control.log`).
@@ -273,14 +273,14 @@ Options for step 4:
 **Stop everything** (the motors relax; the game stops too):
 
 ```bash
-bash ~/sar-pupper/path-navigation/robot/stop_demo.sh
+bash ~/sar-pupper/sound-navigation/robot/stop_demo.sh
 ```
 
 Always stop with this before starting again. Never start the demo twice, and never Ctrl+C only part of it.
 
-**Rehearse without the robot.** On any laptop with Python and numpy, from `path-navigation/`: `python3 tools/mission_control.py --sim --open`. Same page, the real mission code, a simulated room, speed buttons and **New room**.
+**Rehearse without the robot.** On any laptop with Python and numpy, from `sound-navigation/`: `python3 tools/mission_control.py --sim --open`. Same page, the real mission code, a simulated room, speed buttons and **New room**.
 
-**The same thing from a terminal.** Every button has a command: `path-navigation/tools/pupper --url http://<pupper-address>:8078 watch` shows the run as text; `… start`, `… throws on` and so on act (section 11). The page's console (press `/`) takes the same words.
+**The same thing from a terminal.** Every button has a command: `sound-navigation/tools/pupper --url http://<pupper-address>:8078 watch` shows the run as text; `… start`, `… throws on` and so on act (section 11). The page's console (press `/`) takes the same words.
 
 ### 7.2 The page, part by part
 
@@ -345,7 +345,7 @@ Do these in order. **Stop at the first that fails** and use section 9. The opera
 |---|---|---|
 | 1 | `start_demo.sh` (motion off). Open Mission Control | **Systems** all green: IMU, walking controller, sound module, phrase detector, terrain agility, dodge node, voice |
 | 2 | **Stand up** in Mission Control. Push the stick: Pupper walks with the stick. Right-stick press: it stops | The e-stop works |
-| 3 | **Sound.** Motion still off. Survivor behind the cardboard calls "Help!" a few times | Rays on the compass point at the cardboard. Then turn Pupper 90° and check the rays turn with it. Left and right swapped: `path-navigation/README.md`, "Wiring in the sound module" |
+| 3 | **Sound.** Motion still off. Survivor behind the cardboard calls "Help!" a few times | Rays on the compass point at the cardboard. Then turn Pupper 90° and check the rays turn with it. Left and right swapped: `sound-navigation/README.md`, "Wiring in the sound module" |
 | 4 | **Phrase.** Survivor says "You found me, Pupper!" three times from behind the cardboard, with Pupper about 0.5 m in front of it | "PHRASE HEARD" lights each time; nothing else ("Help!", talking) lights it |
 | 5 | **A dry run.** Motion off. Press **Start**; survivor calls | SEEK → ORIENT; under the map, "navigation asks for" shows a turn the right way. Press **End run** |
 | 6 | **Walking.** Tick **Allow motion**, press **Start**, no throws, survivor calls | Pupper turns to the voice, walks, pauses at 2 m, walks on, stops about 0.45 m from the cardboard ("I'm here. I can't see you. Can you hear me?"). Survivor says the phrase: comfort starts |
@@ -368,8 +368,8 @@ Measure on rung 6 where Pupper stops against the tape. If it is short or long by
 | A ball knocks Pupper over | It pauses. Stand it up (**Stand up**), **Resume** |
 | Pupper settles onto the floor | A safe stop. **Stand up**, then **Resume** |
 | The voice says nothing | With no Gemini app connected, the robot's own voice says the lines (recordings in `personality/clips/`, else espeak-ng). If neither speaks, the lines still appear in Mission Control. Check `python3 ~/sar-pupper/personality/doctor.py` after the take |
-| **Start subway surfers** does not start the game | The console shows the script's last line; read `/tmp/lane-hound/server.log`. Start it by hand: `bash ~/sar-pupper/path-navigation/robot/start_game.sh` |
-| Stand up fails after the game | Run `bash ~/sar-pupper/path-navigation/robot/stop_game.sh` on the Pupper, then Stand up again |
+| **Start subway surfers** does not start the game | The console shows the script's last line; read `/tmp/lane-hound/server.log`. Start it by hand: `bash ~/sar-pupper/sound-navigation/robot/start_game.sh` |
+| Stand up fails after the game | Run `bash ~/sar-pupper/sound-navigation/robot/stop_game.sh` on the Pupper, then Stand up again |
 | Anything looks unsafe | **E-stop. Always** |
 
 If a part is not ready, it can be left out and the take still tells the story:
@@ -400,7 +400,7 @@ If a part is not ready, it can be left out and the take still tells the story:
 
 ## 11. Commands on one page
 
-| Do | Mission Control | Terminal (`path-navigation/tools/pupper …`) |
+| Do | Mission Control | Terminal (`sound-navigation/tools/pupper …`) |
 |---|---|---|
 | Start a take | **Start** | `start` (`start --anyway` if a part is missing) |
 | Allow walking | tick **Allow motion** | `motion on` |

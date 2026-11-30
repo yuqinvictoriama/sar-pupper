@@ -9,19 +9,19 @@ This is the module that runs the demo. Pupper listens for a cry for help, turns 
 **On a laptop, no robot (the whole run in simulation):**
 
 ```bash
-python3 path-navigation/tools/mission_control.py --sim --open
+python3 sound-navigation/tools/mission_control.py --sim --open
 ```
 
-On a Mac you can instead double-click `path-navigation/mission-control.command`. It needs Python 3 with numpy and nothing else. Press **Start**, or type `start` in the console at the bottom of the page, or in a terminal:
+On a Mac you can instead double-click `sound-navigation/mission-control.command`. It needs Python 3 with numpy and nothing else. Press **Start**, or type `start` in the console at the bottom of the page, or in a terminal:
 
 ```bash
-path-navigation/tools/pupper watch
+sound-navigation/tools/pupper watch
 ```
 
 **On the Pupper (the real run):**
 
 ```bash
-bash ~/sar-pupper/path-navigation/robot/start_demo.sh
+bash ~/sar-pupper/sound-navigation/robot/start_demo.sh
 ```
 
 It also starts the sound module (the DJI receiver must be plugged in, in Q mode: "Wiring in the sound module"). Then on the laptop open `http://<pupper>.local:8078`, and in Mission Control: **Stand up**, tick **Allow motion**, press **Start**. Stop everything with `robot/stop_demo.sh`. Read "First time on the robot" before doing this for the first time.
@@ -229,7 +229,7 @@ From the laptop: `tools/pupper --url http://<pupper>.local:8078 watch`, or `expo
 | `audio` | robot | `arecord -l`, `pactl list short sources`: is the DJI receiver there? |
 | `nodes` | robot | `ros2 node list` |
 | `top`, `temp`, `load` | robot (`load` both) | the busiest processes, `vcgencmd measure_temp`, `uptime` |
-| `git` | both | the last five commits and what is changed in `path-navigation` |
+| `git` | both | the last five commits and what is changed in `sound-navigation` |
 | `update` | robot | `git pull --ff-only`, after a confirmation. Running nodes keep the old code until `robot/start_demo.sh` is run again |
 | `tests`, `sim20` | laptop | this module's tests; 20 simulated runs |
 
@@ -309,7 +309,7 @@ Also measure on the demo floor: the IMU's yaw drift over three minutes standing 
 ## Files
 
 ```
-path-navigation/
+sound-navigation/
   README.md, plan.md
   mission-control.command   double-click (Mac): Mission Control in simulation
   nav/         the mission, plain Python, no ROS
@@ -332,7 +332,7 @@ path-navigation/
   data/runs/   run logs (git-ignored)
 ```
 
-Tests, on a laptop: `python3 -m pytest path-navigation/tests -q` (needs pytest, numpy and pyyaml; the phrase detector's tests also need `sherpa-onnx` and its model, and skip without them).
+Tests, on a laptop: `python3 -m pytest sound-navigation/tests -q` (needs pytest, numpy and pyyaml; the phrase detector's tests also need `sherpa-onnx` and its model, and skip without them).
 
 ## What is verified and what is not
 

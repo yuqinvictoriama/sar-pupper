@@ -51,7 +51,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent          # path-navigation/
+ROOT = Path(__file__).resolve().parent.parent          # sound-navigation/
 
 _FLOAT = r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[+-]?inf|nan)"
 _LINE = re.compile(

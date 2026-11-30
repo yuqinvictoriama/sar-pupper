@@ -57,7 +57,7 @@ class Dji:
 
     Every value is passed to it on its command line; the defaults are his script's own defaults.
     """
-    script: str = "sound-localization/localize_angle.py"   # relative to path-navigation/
+    script: str = "sound-localization/localize_angle.py"   # relative to sound-navigation/
     python: str = "python3"         # the interpreter that has numpy and sounddevice (on the Pupper: system python3)
     device: str = "pulse"           # through PipeWire, shared with Gemini; "" = his auto-select (a name with "DJI" or "Wireless Mic Rx"); or an index or name part
     rate: int = 48000
@@ -198,7 +198,7 @@ class Comfort:
     # Empty: nothing is run; the game's own code can watch /mission/mode instead (it reads "comfort").
     # Empty since 29 Nov evening: Mission Control's "Start subway surfers" button runs robot/start_game.sh in comfort.
     command: str = ""
-    cwd: str = ""                   # folder to run it in (empty: path-navigation/)
+    cwd: str = ""                   # folder to run it in (empty: sound-navigation/)
 
 
 @dataclass

@@ -338,10 +338,10 @@ After any line, the node waits for the line to finish (about 1 s per three words
 
 Course rules carried over: no edits to the monorepo in place, no keys in the repo, no raised speed or tilt limits, and **nobody runs this without a person at the e-stop.**
 
-### Proposed layout (`sar-pupper/path-navigation/`)
+### Proposed layout (`sar-pupper/sound-navigation/`)
 
 ```
-path-navigation/
+sound-navigation/
   plan.md, README.md
   keyphrase/  BUILT. The phrase detector, pure Python: spotter, audio (WAV and microphone), README
   nav/        pure Python, no ROS: course (layout and zones), heading (circular maths, fixes),
