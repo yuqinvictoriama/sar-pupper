@@ -13,6 +13,10 @@ import types
 class Bus:
     def __init__(self):
         self.subs, self.sent, self.calls, self.publishers = {}, {}, [], set()
+        self.logs = []                      # (level, message) from every node's get_logger()
+
+    def logged(self, level=None):
+        return [m for lv, m in self.logs if level is None or lv == level]
 
     def publish(self, topic, msg):
         self.sent.setdefault(topic, []).append(msg)
@@ -96,8 +100,16 @@ class Publisher:
 
 
 class Logger:
-    def info(self, *_): pass
-    warning = error = debug = info
+    def __init__(self, bus):
+        self.bus = bus
+
+    def _log(self, level, msg, *_):
+        self.bus.logs.append((level, str(msg)))
+
+    def info(self, msg, *a): self._log("info", msg)
+    def warning(self, msg, *a): self._log("warning", msg)
+    def error(self, msg, *a): self._log("error", msg)
+    def debug(self, msg, *a): self._log("debug", msg)
 
 
 class Node:
@@ -127,7 +139,7 @@ class Node:
         return 1 if topic in self.bus.publishers else 0
 
     def get_logger(self):
-        return Logger()
+        return Logger(self.bus)
 
     def get_clock(self):
         import time

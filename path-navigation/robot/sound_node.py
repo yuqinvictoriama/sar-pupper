@@ -45,6 +45,7 @@ class SoundNode(Node):
         self.localizer = Localizer(self.cfg.dji, on_reading=self._on_reading)
         self.get_logger().info("starting the sound module: %s" % " ".join(self.localizer.cmd))
         self.localizer.start()
+        self.told = (None, None)            # (device, stream_failed) last written to the log
         self.create_timer(1.0, self._each_second)
 
     def _on_reading(self, reading, _t) -> None:
@@ -64,7 +65,17 @@ class SoundNode(Node):
         if self.localizer.poll():
             self.get_logger().warning("the sound script had stopped (%s); started it again" %
                                       (self.localizer.status()["last_message"] or "no message"))
-        self.pub_status.publish(String(data=json.dumps(self.localizer.status())))
+        status = self.localizer.status()
+        now = (status["device"], status["stream_failed"])
+        if now != self.told:                # once per change, for robot.log and start_demo.sh's check
+            if status["stream_failed"]:
+                self.get_logger().warning("the sound stream did not start (%s); it will be started again"
+                                          % status["stream_failed"])
+            elif status["device"]:
+                self.get_logger().info("sound module listening on %s with %d input channel(s)"
+                                       % (status["device"], status["channels"]))
+            self.told = now
+        self.pub_status.publish(String(data=json.dumps(status)))
 
 
 def main():

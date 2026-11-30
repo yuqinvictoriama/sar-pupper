@@ -244,6 +244,7 @@ def test_sound_node_publishes_bearings_and_status(monkeypatch):
     sent = [json.loads(m.data) for m in bus.sent.get("/sound/bearing", [])]
     assert len(sent) == 1 and sent[0]["bearing"] == pytest.approx(11.2) and sent[0]["check"] == "ok"
     node.timers[0][1]()
+    assert any("listening on Wireless Mic Rx with 4 input channel(s)" in m for m in bus.logged("info")), bus.logged()
     status = json.loads(bus.sent["/sound/status"][-1].data)
     assert status["bearings"] == 1 and status["uncertain"] == 1 and status["device"] == "Wireless Mic Rx"
     assert status["alive"] is False                 # no process is running in this test
