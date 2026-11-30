@@ -24,19 +24,21 @@ def test_one_run_goes_through_every_stage_in_order():
     names = [n for _, n in res["events"]]
     at = [names.index(n) for n in ORDER]
     assert at == sorted(at), names
-    assert res["reached"] and res["throws"] >= 3
-    # since 2026-11-27 the first stretch is open floor: nothing to walk around
-    assert res["walk_arounds"] == 0
+    assert res["reached"] and res["throws"] >= 3 and res["found_by"] == "found"
+    # since 2026-11-27 the first stretch is open floor: nothing to stop for but the cover
+    assert res["stops"] == 0 and not res["touched_cover"]
+    assert "step" in names and res["first_move"] < 15.0           # a step toward the first bearing heard
 
 
-def test_something_in_the_way_on_the_first_stretch_is_walked_around():
-    """Not in the demo (open floor), but terrain agility walks round anything left there: a carton
-    laid on the line, which navigation knows nothing about."""
-    results = [CourseSim(DemoConfig(), SimOptions(seed=k, obstacles=[dict(CARTON, near=0.9)])).run() for k in range(8)]
-    assert all(r["reached"] for r in results), results
-    # a listening stop can turn the line past the carton, so not every run needs to go round it
-    assert sum(r["walk_arounds"] >= 1 for r in results) >= 6, results
+def test_something_in_the_way_stops_it_until_the_operator_clears_it():
+    """Not in the demo (open floor). Since 30 Nov Pupper never walks round anything: a carton laid on its way
+    stops it, it waits in ARRIVE, the (simulated) operator takes the carton away and says Resume, and it walks on."""
+    results = [CourseSim(DemoConfig(), SimOptions(seed=k, obstacles=[dict(CARTON, near=1.2)])).run() for k in range(8)]
+    assert all(r["reached"] for r in results), [(r["state"], r["reason"]) for r in results]
+    # a step or a listening stop can turn its way past the carton, so not every run meets it
+    assert sum(r["stops"] >= 1 for r in results) >= 5, [r["stops"] for r in results]
     assert min(r["clear_tall"] for r in results) > 0.12                 # never touched the carton
+    assert not any(r["touched_cover"] for r in results)
 
 
 def test_it_ends_in_front_of_the_cover_in_nearly_every_room():
@@ -44,7 +46,7 @@ def test_it_ends_in_front_of_the_cover_in_nearly_every_room():
     reached = sum(r["reached"] for r in results)
     assert reached >= 29, [(k, r["state"], r["reason"], r["x"], r["y"]) for k, r in enumerate(results) if not r["reached"]]
     assert max(abs(r["y"]) for r in results if r["reached"]) < 0.6       # inside a 1.2 m cover
-    assert all(r["walk_arounds"] == 0 for r in results)                 # open floor to the gauntlet
+    assert not any(r["touched_cover"] for r in results)                 # stopped short of it, every time
 
 
 def test_it_finds_the_survivor_wherever_they_are():
@@ -59,14 +61,14 @@ def test_it_finds_the_survivor_wherever_they_are():
         assert sum(r["reached"] for r in results) >= 5, (cover_near, [(r["state"], r["reason"], r["x"]) for r in results])
 
 
-def test_without_the_phrase_it_still_stops_at_the_cover():
-    sim = CourseSim(DemoConfig(), SimOptions(seed=3, says_phrase=False))
+def test_without_the_operator_it_stops_at_the_cover_and_waits():
+    sim = CourseSim(DemoConfig(), SimOptions(seed=3, operator=False))
     res = sim.run(max_time=420.0)
     c = sim.cfg.course
     assert res["state"] == "ARRIVE" and c.cover_near - 1.1 < res["x"] < c.cover_near and res["clear_cover"] > 0.1
     names = [n for _, n in res["events"]]
     assert names.count("arrived") >= 2 and "hold" in names and "saved" not in names
-    sim.command("phrase")                               # the operator's button
+    sim.command("found")                                # the operator's button, Found: comfort
     for _ in range(40):
         sim.step()
     assert sim.mission.state == "RESCUE"
@@ -78,17 +80,17 @@ def test_without_the_second_call_it_keeps_its_first_line():
     assert "refix_timeout" in names and res["state"] == "RESCUE"
 
 
-def test_dodging_is_armed_only_in_the_gauntlet_and_terrain_never_steers_there():
+def test_dodging_is_armed_only_while_the_team_throws_and_terrain_never_steers():
     sim = CourseSim(DemoConfig(), SimOptions(seed=5))
     sim.step(); sim.command("motion_on"); sim.command("start!")
     seen = set()
     while sim.t < 400 and sim.mission.state != "RESCUE":
         sim.step()
         seen.add((sim.mission.state, sim.board.wanted["arm_dodge"], sim.board.wanted["terrain_mode"]))
-        if sim.mission.state == "ZONE2" and not sim.mission.blocked_avoiding:
-            assert sim.board.mux_source != "/terrain_cmd_vel"
+        assert sim.board.mux_source != "/terrain_cmd_vel"
     armed_in = {s for s, armed, _ in seen if armed}
-    assert armed_in <= {"ZONE2", "ARRIVE"} and "ZONE2" in armed_in
+    assert armed_in <= {"ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2", "ARRIVE"} and "ZONE2" in armed_in
+    assert "avoid" not in {m for _, _, m in seen}
     assert {m for s, _, m in seen if s == "ZONE1"} == {"report"}           # straight at the voice: open floor
     assert {m for s, _, m in seen if s == "SEEK"} == {"off"}
 
@@ -114,6 +116,7 @@ def test_snapshot_is_what_mission_control_draws():
     for _ in range(600):
         sim.step()
     snap = json.loads(json.dumps(sim.snapshot()))
-    for key in ("mode", "nav", "course", "sound", "keyword", "terrain", "dodge", "mux", "events", "truth", "limits", "alive", "said"):
+    assert "keyword" not in snap and "phrase" not in snap
+    for key in ("mode", "nav", "course", "sound", "terrain", "dodge", "mux", "events", "truth", "limits", "alive", "said"):
         assert key in snap, key
     assert snap["nav"]["cue"]["text"] and snap["limits"]["require"]

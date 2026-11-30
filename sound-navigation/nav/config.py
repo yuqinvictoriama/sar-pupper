@@ -39,16 +39,29 @@ class Course:
 class Sound:
     """What the sound module is taken to give (the partner's module; see robot/sound_adapter.py)."""
     moe_deg: float = 5.0            # its margin of error, as given: about +-5 degrees
-    # Loosened 2026-11-29: 3 within 8 degrees was rarely heard in the room (no take got one). Pupper now sets
-    # off on a rougher fix and corrects it while it walks (relisten).
-    min_bearings: int = 2           # bearings that must agree before a fix is believed
-    spread_deg: float = 15.0        # they agree if they are within this of their median
+    # Since 2026-11-30 Pupper sets off on ONE bearing (step and listen, `seek`). min_bearings is how many must
+    # agree, heard at its stops, before it commits to its line and walks on without stepping.
+    min_bearings: int = 3           # bearings that must agree before Pupper commits to its line
+    spread_deg: float = 15.0        # they agree if they are within this of one another
     window_s: float = 30.0          # bearings older than this are forgotten (one bearing per call: SOUND_INTEGRATION.md)
-    go_on_one_s: float = 12.0       # one good bearing and nothing to agree with it this long after: go with it (0 = never)
     min_confidence: float = 0.5     # bearings reported with less confidence are logged, not used (dji checks)
     still_s: float = 0.6            # Pupper must have stood still this long for a bearing to count
     no_sound_after_s: float = 20.0  # say "I can't hear anyone yet"
     turn_after_s: float = 60.0      # then turn a quarter and listen again
+
+
+@dataclass
+class Seek:
+    """Step and listen (2026-11-30): from the first usable bearing Pupper turns toward it and walks a short
+    step, stops, listens, takes the new bearing into what it believes, and steps again, until min_bearings
+    agree (sound.spread_deg) or it has taken max_steps. Before, it stood still until two bearings agreed (or
+    12 s after one), then turned and listened once more: in the room two good bearings in a row often
+    never came, and it stood there."""
+    step_m: float = 0.3             # m walked toward the voice between two listens (about 2 s of walking)
+    listen_s: float = 6.0           # s standing still to listen at most (the survivor calls every 5 s); ends at the first good bearing
+    blend: float = 0.25             # a running mean of the bearings taken in; the newest weighs at least this
+    accept_deg: float = 35.0        # further than this from the estimate a bearing is an echo, unless it repeats
+    max_steps: int = 6              # then it commits to its line anyway (the listening stops correct it on the way)
 
 
 @dataclass
@@ -79,18 +92,8 @@ class Orient:
     turn_rate: float = 0.8          # rad/s, in place
     min_rate: float = 0.25          # rad/s: slower than this the legs do not turn
     gain: float = 2.0               # 1/s
-    done_deg: float = 5.0
-    settle_s: float = 0.5
-    timeout_s: float = 14.0
-    confirm_ok_deg: float = 10.0    # second listen within this of straight ahead: correct the line and go
-    # Two looks that differ by more than confirm_ok_deg: Pupper turns to the newer and listens again there, at
-    # most max_reorients times, then walks with the newest. It never goes back to seek (2026-11-29): in the
-    # room it rarely got a second fix, and went round in circles. Relisten corrects the line on the way.
-    confirm_redo_deg: float = 25.0  # beyond this the looks disagree (logged as fix_rejected)
-    confirm_timeout_s: float = 6.0  # nothing heard: go with the first fix
-    confirm_min_bearings: int = 1
-    confirm_blend: float = 0.5      # weight of the first fix when the two agree (0 = trust only the second listen)
-    max_reorients: int = 2          # turns to a newer look before it walks with what it has
+    done_deg: float = 5.0           # the quarter turn when nothing is heard
+    timeout_s: float = 14.0         # a quarter turn, or the turn at the start of a step, gives up after this
 
 
 @dataclass
@@ -106,16 +109,8 @@ class Walk:
     turn_in_place_deg: float = 35.0  # heading error beyond which it stops walking and turns
     min_forward: float = 0.10       # m/s while walking and turning at once
     brake_s: float = 0.5            # s of zero commands when stopping, before going silent
-    # 0 since 2026-11-29: Pupper never walks backwards. On the demo floor terrain agility said "blocked on
-    # both sides" (something 0.17 m from the lens) the moment the approach began, and the two back-offs
-    # that followed walked Pupper away from the voice. Stuck now means HOLD: it stops and tells the team.
-    back_off_tries: int = 0         # times it may step back when terrain agility cannot find a way round
-    back_off_m: float = 0.45
-    back_off_speed: float = 0.15    # m/s, backwards
-    # "report" (2026-11-29): on the first stretch terrain agility only looks, and Pupper walks straight at the
-    # voice. A tall thing in the lane still stops it (gauntlet.obstacle_stop_range), and if it stays there
-    # terrain agility walks round it, as in the gauntlet. "avoid": terrain agility steers all the time.
-    zone1_terrain: str = "report"
+    # Since 2026-11-30 Pupper never walks around anything and never walks backwards: terrain agility only
+    # reports, and a tall thing in the lane stops Pupper for good (gauntlet.obstacle_stop_range).
 
 
 @dataclass
@@ -143,8 +138,8 @@ class Relisten:
 
     Every `every_m` along the line it stands for `stop_s` and listens (bearings only count while it stands
     still, and it says nothing so its own voice is not heard). A voice within `accept_deg` of the line turns
-    the line toward it, by at most `max_change_deg` a stop. Not while terrain agility, a dodge, a back-off
-    or the team's throws are on, and not once the cover is seen (it homes on the cover then)."""
+    the line toward it, by at most `max_change_deg` a stop. Not during a dodge or the team's throws,
+    and not once the cover is seen (it homes on the cover then)."""
     enabled: bool = True
     every_m: float = 1.0            # m along the line between stops (about 6 s of walking)
     stop_s: float = 6.0             # s at most: longer than the survivor's 5 s between calls. Ends at the first good bearing
@@ -165,8 +160,9 @@ class Gauntlet:
     # only dodges; after "projectiles over" it listens once (a relisten stop), turns toward the voice and walks
     # on. False: it keeps walking to the voice while dodging. Only with team_signal.
     stand_for_throws: bool = True
-    obstacle_stop_range: float = 0.60   # m: something tall this close in the lane, before the cover is expected
-    obstacle_wait_s: float = 3.0        # stand this long; if it is still there, walk around it
+    # Something tall this close in the lane (the cover, or anything else): Pupper stops and stays stopped until
+    # the operator says "found" (comfort) or "resume" (walks on once the lane is clear). Never walks around it.
+    obstacle_stop_range: float = 0.60   # m from the lens
     lane_half: float = 0.20
     # Tall things nearer than this to the lens are ignored: part of Pupper (a cable, a microphone) in the
     # camera's view. Anything real in the way is seen further out first, while Pupper walks toward it.
@@ -177,16 +173,15 @@ class Gauntlet:
 class Arrive:
     # Navigation is never told where the survivor is (2026-11-29): no distance, no direction. It walks the
     # line from its own sound fix and finds the cover by seeing it, at whatever distance it turns up.
-    # True: "You found me, Pupper!" ends the search from any stage of a run. False: only at the cover.
-    keyword_anywhere: bool = True
-    keyword_after_m: float = 1.0    # m walked along the line before the phrase counts (not at the cover: always)
+    # The search ends only with the operator's "found" (Mission Control's Found: comfort, `pupper found`):
+    # the phrase detector ("You found me, Pupper!") is no longer part of the mission (2026-11-30).
     cover_min_width: float = 0.8    # m: a tall thing ahead at least this wide is the cover; narrower ones are obstacles
     cover_cone_deg: float = 35.0
     stop_range: float = 0.45        # m from the lens to the cover at which to stop
     home_on_cover: bool = True      # steer at the middle of the cover once it is seen
     home_max_deg: float = 20.0
     hard_stop: float = 7.2          # m: the end of the floor. A room limit for safety, not where the survivor is
-    repeat_s: float = 10.0          # say "I'm here" again this often while waiting for the phrase
+    repeat_s: float = 10.0          # say "I'm here" again this often while waiting for the operator
     give_up_s: float = 30.0         # then tell the team and wait for the operator
 
 
@@ -206,7 +201,7 @@ class Safety:
     stale_s: float = 1.0            # a component not heard from for this long is not alive
     tilt_deg: float = 25.0          # more than this: fallen or being carried, pause
     joystick_release_s: float = 1.0  # carry on this long after the joystick lets go
-    require: list = field(default_factory=lambda: ["imu", "walking", "sound", "keyword", "terrain", "dodge"])
+    require: list = field(default_factory=lambda: ["imu", "walking", "sound", "terrain"])
     # True: during a run, whenever navigation has nothing else to send it sends zeros instead of nothing, so
     # the input below it (/llm_cmd_vel: Gemini's motion tools) cannot walk Pupper off mid-run. Not in comfort.
     hold_still: bool = True
@@ -234,6 +229,7 @@ class Topics:
 class DemoConfig:
     course: Course = field(default_factory=Course)
     sound: Sound = field(default_factory=Sound)
+    seek: Seek = field(default_factory=Seek)
     dji: Dji = field(default_factory=Dji)
     orient: Orient = field(default_factory=Orient)
     walk: Walk = field(default_factory=Walk)

@@ -11,14 +11,15 @@ What it starts
                                                  used as it is, with one value changed: the mux reads
                                                  robot/demo_mux.yaml, which puts navigation above Gemini.
   terrain-agility/robot/terrain.launch.py        the walk-around node (terrain_node.py)
-  robot/keyword_node.py                          hears "You found me, Pupper!"
+  robot/keyword_node.py                          hears "You found me, Pupper!" (only with keyword:=true; off by
+                                                 default: the operator ends the search with `found`)
   robot/nav_node.py                              the mission
   robot/sound_node.py                            the partner's sound-direction script (sound-localization/
                                                  localize_angle.py, unchanged) on /sound/bearing and /sound/status
 
 Arguments
   motion:=false     true lets navigation publish velocity. Mission Control can switch it too
-  keyword:=true     false: no phrase detector (the operator's button stands in)
+  keyword:=false    true: start the phrase detector (off by default; the operator's command ends the search)
   terrain:=true     false: no terrain agility (open floor tests)
   dodge:=true       false: no dodge node (frees the USB cameras)
   sound:=dji        dji: robot/sound_node.py runs the partner's script (config/demo.yaml, section dji).
@@ -76,7 +77,7 @@ def generate_launch_description():
 
     actions = [
         DeclareLaunchArgument("motion", default_value="false", description="true lets navigation walk the robot"),
-        DeclareLaunchArgument("keyword", default_value="true"),
+        DeclareLaunchArgument("keyword", default_value="false"),
         DeclareLaunchArgument("terrain", default_value="true"),
         DeclareLaunchArgument("dodge", default_value="true"),
         DeclareLaunchArgument("sound", default_value=os.environ.get("PUPPER_SOUND_CMD", "dji")),

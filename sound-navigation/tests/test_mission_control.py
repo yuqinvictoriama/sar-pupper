@@ -104,7 +104,7 @@ def test_every_command_is_echoed_to_the_console_in_its_terminal_form(server):
 
 def test_cli_form_matches_what_tools_pupper_accepts():
     pupper = load_pupper()
-    for cmd in ("start", "start!", "pause", "resume", "end", "phrase", "motion_on", "motion_off", "goto:ZONE2",
+    for cmd in ("start", "start!", "pause", "resume", "end", "found", "phrase", "motion_on", "motion_off", "goto:ZONE2",
                 "goto:REFIX", "bearing:30", "bearing:-12.5", "robot:stand", "robot:relax", "throws_on", "throws_off"):
         typed = MC.cli_form(cmd).split()
         assert typed[0] == "pupper" and pupper.to_command(typed[1:]) == cmd, cmd

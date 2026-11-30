@@ -4,20 +4,24 @@
     python3 sim/course_sim.py                  one run, printed
     python3 sim/course_sim.py --runs 100       how often it ends in front of the cover
     python3 sim/course_sim.py --moe 8          with a worse sound module (margin of error, degrees)
+    python3 sim/course_sim.py --runs 100 --sigma 10 --echo 0.3 --drop 0.6    a harsh room
 
 What is real and what is a stand-in:
 
     real      the mission (nav/mission.py), the position estimate and the line following;
               terrain agility's state machine and steering (terrain-agility/terrain/state_machine.py),
               fed a range scan cast geometrically with the camera's field of view
-    stand-in  the sound module (the true bearing plus noise and the odd echo, one or two per cry)
+    stand-in  the sound module: one bearing per cry, or none (missed); the true bearing plus noise, or an
+              echo 30-90 degrees off, half of them from one wall of the room (so echoes repeat, as in a room)
               the walk (follows the mux's command with a lag and a speed error the mission does not know)
               the IMU (true yaw plus a slow drift)
               the dodge node (sees a ball late in its flight, bursts across its path, then recovers)
-              the survivor, the throwers and the phrase detector (the script in "Demo instructions")
+              the survivor, the throwers and the operator (the script in "Demo instructions"): when Pupper
+              has stopped at the cover the operator presses Found; stopped at anything else, they take it
+              away and press Resume
 
-So it checks the logic that strings the components together: zones, the line, the second
-listen, who has the legs, when the reflexes are switched on. It says nothing about perception,
+So it checks the logic that strings the components together: zones, the line, step and listen, the
+second listen, who has the legs, when the reflexes are switched on. It says nothing about perception,
 real sound in a real room, or the legs. Mission Control's simulation mode runs this same class.
 """
 from __future__ import annotations
@@ -58,7 +62,10 @@ class SimOptions:
     seed: int = 0
     start_yaw_deg: float | None = None      # which way Pupper faces on the start mark; None = random
     moe_deg: float | None = None            # the sound module's margin of error; None = the config's
-    echo_p: float = 0.08                    # chance that a bearing is an echo, well off the true direction
+    sigma_deg: float | None = None          # bearing noise, one standard deviation; None = half the margin of error
+    # Real takes (29 Nov): echoes 30-90 degrees off are common, and the same wall answers again and again.
+    echo_p: float = 0.15                    # chance that a bearing is an echo, 30-90 degrees off the true direction
+    echo_wall: float = 0.5                  # of those, the share that come from one wall (one direction per room)
     # The partner's localize_angle.py locates a sound once and then waits for quiet: one bearing per cry.
     # In synthetic quiet-room recordings about 40 % of them fail the bridge's checks (SOUND_INTEGRATION.md).
     per_cry: int = 1                        # bearings the sound module reports for one cry
@@ -68,7 +75,8 @@ class SimOptions:
     walk_lag: float = 0.25
     yaw_drift_deg_min: float = 1.5          # IMU drift
     # Things in the way on the first stretch, for the sim only (the demo course has none, nav knows of none):
-    # {"near": m from the start mark, "depth": along the line, "width": across it}. All tall: walked around.
+    # {"near": m from the start mark, "depth": along the line, "width": across it}. All tall: Pupper stops in
+    # front of one, and the operator takes it away and presses Resume.
     obstacles: list = field(default_factory=list)
     throws: bool = True
     # The sim stands in for the team: "projectiles" when Pupper passes the first markers, "projectiles over"
@@ -79,12 +87,12 @@ class SimOptions:
     flight_s: float = 1.0
     aim_sigma: float = 0.12                 # m, how well the throwers hit where Pupper is
     dodge_react_s: float = 0.55             # the dodge node moves this long before the ball would land
-    phrase_p: float = 0.8                   # chance the detector hears each saying of the phrase
     survivor_calls: bool = True
     # The team's cue since 2026-11-29: keep calling every 5 s while Pupper walks (it listens at its stops)
     keeps_calling: bool = True
     second_call: bool = True
-    says_phrase: bool = True
+    operator: bool = True                   # the operator presses Found at the cover (Resume after clearing anything else)
+    operator_wait_s: float = 3.0            # this long after Pupper has stopped
 
 
 class CourseSim:
@@ -104,11 +112,14 @@ class CourseSim:
         self.imu_drift = 0.0
         self.path = [(0.0, 0.0)]
         self.survivor = (c.cover_near + 0.45, 0.0)
+        # the wall that answers: one direction (course frame) per room, 30-90 degrees off the survivor's
+        self.wall = math.radians(self.rng.choice((-1, 1)) * self.rng.uniform(30.0, 90.0))
         # Anything laid in the way (SimOptions.obstacles), then the cover.
         self.rects = [Rect(float(ob["near"]) + float(ob["depth"]) / 2, 0.0, float(ob["depth"]), float(ob["width"]))
                       for ob in self.opt.obstacles]
+        self.laid = [dict(ob) for ob in self.opt.obstacles]            # still in the room (the operator may clear them)
         self.rects.append(Rect(c.cover_near + 0.03, 0.0, 0.06, c.cover_width))
-        self.min_clear = {"tall": 9.9, "cover": 9.9}
+        self.min_clear = {"tall": 9.9, "cover": 9.9, "body": 9.9}  # body centre to each; "body": the body's box to the cover
         # terrain agility (the real state machine)
         # terrain agility is given the same measured speed factor as navigation (its steer.speed_scale)
         self.fsm = SM.TerrainFsm(SM.FsmConfig(steer=SM.SteerConfig(speed_scale=self.cfg.reckon.forward_factor)))
@@ -135,8 +146,8 @@ class CourseSim:
         self.calls_due: list = []           # times the survivor will cry out
         self.pending_bearings: list = []    # (time, bearing)
         self.call_until = -1e9
-        self.phrase_at = None
-        self.said_phrase = 0
+        self.found_by = ""                  # what the operator stand-in did: "found", "cleared"
+        self.cleared = 0                    # obstacles the operator stand-in took away (each one a stop)
         self.refix_calls_made = False
         self.next_first_call = None
         self.survivor_says = ""
@@ -152,7 +163,7 @@ class CourseSim:
             self.nudge_cmd, self.nudge_until = (vx, vy, 0.0), self.t + 1.0
             return
         if text.startswith("goto:") and self.mission.state not in ("PREFLIGHT", "SEEK", "ORIENT", "CONFIRM", ZONE1,
-                                                                   "REFIX", ZONE2, "ARRIVE"):
+                                                                   "REFIX", ZONE2, "ARRIVE", "PAUSED", "HOLD", RESCUE):
             # starting from a stage: the operator has put Pupper there, facing along the line
             c = self.cfg.course
             at = {"REFIX": c.refix_at + 0.1, "ZONE2": c.refix_at + 0.1, "ARRIVE": c.length, "RESCUE": c.length}
@@ -209,21 +220,23 @@ class CourseSim:
                 self.next_first_call = self.voice_until + 0.6
             elif name == "refix" and self.opt.survivor_calls and self.opt.second_call:
                 self.calls_due = [self.voice_until + 0.7, self.voice_until + 2.7]
-            elif name == "arrived" and self.opt.says_phrase:
-                self.phrase_at = self.voice_until + 0.7
 
     def _cry(self) -> None:
-        """One "Help! Help me!": the sound module reports a bearing or two while it lasts."""
+        """One "Help! Help me!": the sound module reports a bearing (or none) while it lasts."""
         self.call_until = self.t + 1.2
         self.survivor_says, self.survivor_says_until = "Help! Help me!", self.t + 1.4
         moe = self.opt.moe_deg if self.opt.moe_deg is not None else self.cfg.sound.moe_deg
-        sigma = math.radians(moe) / 2.0             # the margin of error read as two standard deviations
+        # the margin of error read as two standard deviations, unless sigma_deg says otherwise
+        sigma = math.radians(self.opt.sigma_deg) if self.opt.sigma_deg is not None else math.radians(moe) / 2.0
         for k in range(self.opt.per_cry):
             if self.rng.random() < self.opt.drop_p:
                 continue
             b = self.true_bearing() + self.rng.gauss(0.0, sigma)
             if self.rng.random() < self.opt.echo_p:
-                b += math.radians(self.rng.choice((-1, 1)) * self.rng.uniform(30.0, 90.0))
+                if self.rng.random() < self.opt.echo_wall:      # the wall: the same direction every time
+                    b = self.wall - self.pose[2] + self.rng.gauss(0.0, math.radians(8.0))
+                else:
+                    b += math.radians(self.rng.choice((-1, 1)) * self.rng.uniform(30.0, 90.0))
             self.pending_bearings.append((self.t + 0.5 + 0.4 * k, wrap(b)))
 
     def _survivor(self) -> None:
@@ -240,23 +253,32 @@ class CourseSim:
         while self.calls_due and self.t >= self.calls_due[0]:
             self.calls_due.pop(0)
             self._cry()
-        if self.phrase_at is not None and self.t >= self.phrase_at:
-            if st == RESCUE or st in (IDLE, "DONE"):
-                self.phrase_at = None
-            elif self.t < self.voice_until + 0.3:
-                self.phrase_at = self.voice_until + 0.7
-            else:
-                self.said_phrase += 1
-                self.survivor_says, self.survivor_says_until = EV.PHRASE, self.t + 1.6
-                near = math.hypot(self.survivor[0] - self.pose[0], self.survivor[1] - self.pose[1]) < 2.5
-                if near and self.rng.random() < self.opt.phrase_p:
-                    self.board.keyword_heard(self.t + 1.2, "YOU_FOUND_ME_PUPPER")
-                self.phrase_at = self.t + 3.0
         due = [b for b in self.pending_bearings if b[0] <= self.t]
         self.pending_bearings = [b for b in self.pending_bearings if b[0] > self.t]
         for _, b in due:
             # the module reports relative to the nose as it is now
             self.board.bearing(self.t, b, 1.0)
+
+    def _operator(self) -> None:
+        """The operator's stand-in: Pupper has stopped (ARRIVE). At the cover: Found. In front of anything else
+        (an obstacle laid in the way): take it away and Resume. Stopped by the end of the floor: Found if the
+        survivor is close by, else wait (Pupper tells the team)."""
+        m = self.mission
+        if not self.opt.operator or m.state != "ARRIVE" or self.t - m.t_state < self.opt.operator_wait_s:
+            return
+        p = self.pose[:2]
+        near = [k for k, r in enumerate(self.rects) if r.distance(p) < 1.0]
+        if self.rects and len(self.rects) - 1 in near or \
+                math.hypot(self.survivor[0] - p[0], self.survivor[1] - p[1]) < 2.5 and not near:
+            self.found_by = "found"
+            self.command("found")
+        elif near:
+            for k in sorted(near, reverse=True):
+                del self.rects[k]                       # taken away by hand
+                del self.laid[k]
+            self.found_by = "cleared"
+            self.cleared += 1
+            self.command("resume")
 
     # ------------------------------------------------------------------ terrain agility
     def _terrain(self, nav_cmd):
@@ -417,11 +439,9 @@ class CourseSim:
         board.imu(t, self.imu_yaw(), 0.0)
         board.walking_active(t, True)
         board.sound_alive(t, {"alive": True, "mics": 4})
-        board.keyword_alive(t, {"alive": True, "device": "simulated", "level_db": [
-            -22.0 + self.rng.uniform(-3, 3) if t < self.survivor_says_until else -55.0 + self.rng.uniform(-2, 2)
-            for _ in range(4)]})
         board.voice(t, 1)
         self._survivor()
+        self._operator()
 
         # the mission
         inp = board.inputs(t)
@@ -464,9 +484,13 @@ class CourseSim:
         if math.hypot(self.pose[0] - self.path[-1][0], self.pose[1] - self.path[-1][1]) > 0.03:
             self.path.append((round(float(self.pose[0]), 3), round(float(self.pose[1]), 3)))
         p = self.pose[:2]
-        for rect in self.rects[:-1]:                    # the obstacles it walked around: how close it came
+        for rect in self.rects[:-1]:                    # anything laid in the way: how close it came
             self.min_clear["tall"] = min(self.min_clear["tall"], rect.distance(p))
         self.min_clear["cover"] = min(self.min_clear["cover"], self.rects[-1].distance(p))
+        c, s_ = math.cos(self.pose[2]), math.sin(self.pose[2])
+        self.min_clear["body"] = min(self.min_clear["body"], min(
+            self.rects[-1].distance((p[0] + bx * c - by * s_, p[1] + bx * s_ + by * c))
+            for bx in (-BODY_HALF_X, 0.0, BODY_HALF_X) for by in (-BODY_HALF_Y, 0.0, BODY_HALF_Y)))
 
     # ------------------------------------------------------------------ what Mission Control draws
     def snapshot(self) -> dict:
@@ -490,8 +514,11 @@ class CourseSim:
         self.command(start)
         events = []
         seen = 0
+        t0, first_move = self.t, None
         while self.t < max_time:
             self.step()
+            if first_move is None and self.board.cmd is not None and self.board.cmd[0] > 0.05:
+                first_move = round(self.t - t0, 1)         # the legs first told to walk forward
             log = self.board.log
             events += [(e["t"], e["event"]) for e in log[seen:]]
             seen = len(log)
@@ -508,8 +535,10 @@ class CourseSim:
                 "time": round(self.t, 1), "x": round(x, 2), "y": round(y, 2), "est_s": st["s"], "est_d": st["d"],
                 "throws": self.throws, "hits": self.hits, "dodged": self.dodged, "reason": st["reason"],
                 "clear_tall": round(self.min_clear["tall"], 2), "clear_cover": round(self.min_clear["cover"], 2),
-                "walk_arounds": sum(n == "walked_around" for _, n in events),
-                "phrase_said": self.said_phrase, "events": events}
+                "touched_cover": self.min_clear["body"] < 0.01, "clear_body": round(self.min_clear["body"], 3),
+                "first_move": first_move,
+                "stops": self.cleared, "steps": self.mission.steps,
+                "found_by": self.found_by, "events": events}
 
 
 def main() -> None:
@@ -520,6 +549,8 @@ def main() -> None:
     ap.add_argument("--no-second-call", action="store_true", help="the survivor does not call again at 2 m")
     ap.add_argument("--no-throws", action="store_true")
     ap.add_argument("--drop", type=float, default=None, help="chance a cry gives no usable bearing (default 0.4)")
+    ap.add_argument("--sigma", type=float, default=None, help="bearing noise, one standard deviation, degrees")
+    ap.add_argument("--echo", type=float, default=None, help="chance a bearing is an echo (default 0.15)")
     ap.add_argument("--call-every", type=float, default=None, help="seconds between first calls (default 4)")
     ap.add_argument("--config", default=None)
     args = ap.parse_args()
@@ -530,6 +561,10 @@ def main() -> None:
                          throws=not args.no_throws)
         if args.drop is not None:
             opt.drop_p = args.drop
+        if args.sigma is not None:
+            opt.sigma_deg = args.sigma
+        if args.echo is not None:
+            opt.echo_p = args.echo
         if args.call_every is not None:
             opt.call_every_s = args.call_every
         sim = CourseSim(cfg, opt)
@@ -541,13 +576,15 @@ def main() -> None:
                 print(f"  {t:6.1f} s  {name:16s} {line}")
         print(f"run {args.seed + k}: {'REACHED the cover' if res['reached'] else 'DID NOT: ' + res['state'] + ' ' + res['reason']}"
               f" in {res['time']:.0f} s, stopped at x {res['x']:.2f} m, {res['y']:+.2f} m off the line "
-              f"(believed s {res['est_s']:.2f}); walked around {res['walk_arounds']}; "
-              f"{res['throws']} throws, {res['hits']} hits; closest {res['clear_tall']:.2f} m to an obstacle it went around")
+              f"(believed s {res['est_s']:.2f}); first step {res['first_move']} s, {res['steps']} steps; "
+              f"{res['throws']} throws, {res['hits']} hits; {res['clear_cover']:.2f} m from the cover at the closest")
     if args.runs > 1:
         ok = sum(r["reached"] for r in results)
         off = sorted(abs(r["y"]) for r in results)
         throws, hits = sum(r["throws"] for r in results), sum(r["hits"] for r in results)
-        print(f"\nWalk-arounds per run: {sorted(set(r['walk_arounds'] for r in results))}.")
+        moves = sorted(r["first_move"] if r["first_move"] is not None else float("inf") for r in results)
+        print(f"\nFirst forward step: median {moves[len(moves) // 2]:.0f} s, slowest {moves[-1]:.0f} s. "
+              f"Walked into the cover: {sum(r['touched_cover'] for r in results)}.")
         print(f"{ok} of {len(results)} runs ended in front of the cover. Sideways miss: median {off[len(off) // 2]:.2f} m, "
               f"worst {off[-1]:.2f} m. Balls: {hits} hits in {throws} throws. "
               f"Median time {sorted(r['time'] for r in results)[len(results) // 2]:.0f} s.")

@@ -21,7 +21,6 @@ FALLBACK_LINES = {
     "start": "Pupper, on duty. If you need help, call out. I will come to your voice.",
     "heard": "I hear you. Keep calling. I'm coming to you.",
     "no_sound": "I can't hear anyone yet. Call out if you need help. Still searching.",
-    "going_around": "Something is in my way. Going around. Still coming.",
     "refix": "Call out again, so I can find you.",
     "arrived": "I'm here. I can't see you. Can you hear me?",
     "saved": "I've got you. You're not alone now. I'm staying right here. "
@@ -55,15 +54,12 @@ LINES, LINES_SOURCE = load_lines()
 
 # Reported and logged, never spoken.
 SILENT = {
-    "preflight_failed", "fix", "fix_rejected", "line_set", "line_redrawn", "refix_rejected", "refix_timeout",
-    "walked_around", "cover_seen", "keyword_ignored", "paused", "resumed",
-    "blocked", "jumped", "motion", "stand_down", "turning_to_listen", "dodged", "no_answer", "backing_off",
-    "throws_on", "throws_off", "relisten", "relisten_quiet", "relisten_rejected", "fix_doubted",
+    "preflight_failed", "fix", "line_set", "line_redrawn", "refix_rejected", "refix_timeout",
+    "cover_seen", "paused", "resumed", "found", "walking_unknown",
+    "blocked", "lane_blocked", "lane_clear", "jumped", "motion", "stand_down", "turning_to_listen", "dodged",
+    "no_answer", "throws_on", "throws_off", "relisten", "relisten_quiet", "relisten_rejected",
+    "step", "step_timeout", "estimate", "echo_ignored", "listen_quiet", "camera_quiet",
 }
-
-# The phrase the survivor says. Pupper must never say it: no line above may contain these words.
-PHRASE = "You found me, Pupper!"
-FORBIDDEN_IN_LINES = ("found me",)
 
 MIN_SPEAK_S = 3.0
 WORDS_PER_S = 3.0
@@ -83,7 +79,7 @@ def is_spoken(event: str) -> bool:
 
 
 def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
-        reason: str = "", motion: bool = True, throws: bool | None = None) -> dict:
+        reason: str = "", motion: bool = True, throws: bool | None = None, arrive_why: str = "") -> dict:
     """The one thing the people in the room should be doing now: {"who", "text", "tone"}.
 
     tone: go (do this now), wait (be silent, keep clear), stop, done.
@@ -101,15 +97,16 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
             return c("Survivor", "Wait for Pupper to stop talking.")
         return c("Survivor", "CALL: \"Help!\" loudly toward Pupper, once every 5 seconds. Keep going until Pupper reaches you.", "go")
     if state in ("ORIENT", "CONFIRM"):
-        return c("Survivor", "Keep calling \"Help!\" every 5 seconds.", "go")
-    walking = state in ("ZONE1", "REFIX", "ZONE2", "ARRIVE")
+        return c("Survivor", "Keep calling \"Help!\" every 5 seconds. Pupper steps toward you and stops to listen.",
+                 "go")
+    walking = state in ("ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2", "ARRIVE")
     if throws is not None and walking and throws:
         return c("Throwers", "PROJECTILES. Pupper stands still and dodges. Underhand lobs from your marks, one at a time, "
                              "3 seconds apart. Operator: press Projectiles over when you stop; Pupper then listens and "
                              "walks on. Survivor: keep calling \"Help!\" every 5 s.", "go")
     if throws is not None and state in ("ZONE1", "ZONE2"):
-        return c("Survivor", "Keep calling \"Help!\" every 5 seconds. Throwers: wait for the operator's Projectiles signal. "
-                             "Say \"You found me, Pupper!\" when Pupper reaches you.", "go")
+        return c("Survivor", "Keep calling \"Help!\" every 5 seconds until Pupper stops at the cover. "
+                             "Throwers: wait for the operator's Projectiles signal.", "go")
     if state == "ZONE1":
         return c("Everyone", "Silence. Pupper is walking to the voice. No throws until it passes the 3 m markers.", "stop")
     if state == "REFIX":
@@ -126,9 +123,11 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
             return c("Throwers", "THROW WINDOW OPEN. Underhand lobs from your marks, one at a time, 3 seconds apart.", "go")
         return c("Throwers", "STOP THROWING. Pupper is past the last markers.", "stop")
     if state == "ARRIVE":
-        if quiet:
-            return c("Survivor", "Wait for \"Can you hear me?\" to finish.")
-        return c("Survivor", "THE PHRASE: \"You found me, Pupper!\" clearly, toward Pupper. Repeat every 3 seconds.", "go")
+        if "cover" in (arrive_why or "") or not arrive_why:
+            return c("Operator", "Pupper has stopped at the cover. Survivor: answer Pupper. Operator: press Found: comfort. "
+                                 "(Not the cover? Clear it away, then Resume.)", "go")
+        return c("Operator", f"Pupper has stopped: {arrive_why}. The cover? Press Found: comfort. "
+                             "Something else? Clear it away, then Resume (it walks on once the lane is clear).", "go")
     if state == "RESCUE":
         return c("Survivor", "Pupper found you: comfort and subway surfers. Put the cardboard down, answer Pupper, "
                              "then set Pupper in front of the game monitor. Operator: press Start subway surfers, "

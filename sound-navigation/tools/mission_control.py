@@ -13,7 +13,8 @@ balls, what Pupper is saying, and one cue for the people in the room. Its button
     Allow motion     the dry-run switch: until it is on, navigation publishes no velocity
     Pause / Resume, End run
     a stage          start the run from that stage instead (Pupper placed there, facing along the line)
-    Survivor said "You found me"  stand in for the phrase detector: the search ends, comfort starts
+    Found: comfort   the operator: the survivor is found. Ends the run from any stage (Pupper stopped at the
+                     cover, or anywhere else) and starts the comfort state. Terminal: pupper found
     Projectiles / over  the team's signal: dodging armed from "Projectiles" until "Projectiles over"
     the compass      click a direction to stand in for the sound module
     Stand up / Relax (robot only) ask the lab's robot server to stand Pupper up or let the legs go (first taking
@@ -55,7 +56,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 PAGE = HERE / "mission_control.html"
-COMMANDS = ("start", "start!", "pause", "resume", "end", "abort", "phrase", "motion_on", "motion_off",
+COMMANDS = ("start", "start!", "pause", "resume", "end", "abort", "found", "phrase", "motion_on", "motion_off",
             "throws_on", "throws_off")
 STAGES = ("SEEK", "ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2", "ARRIVE", "RESCUE")
 
@@ -294,7 +295,7 @@ class SimBackend:
         self.lock = threading.Lock()
         self.speed = 2.0
         self.options = {"seed": 1, "moe_deg": self.cfg.sound.moe_deg, "second_call": True, "throws": True,
-                        "says_phrase": True, "survivor_calls": True}
+                        "operator": True, "survivor_calls": True}
         self.sim = None
         self.error = None                       # why the simulation stopped, if it did
         self.reset()
@@ -479,13 +480,24 @@ class RobotBackend:
         lines = [x for x in (out.stdout + out.stderr).splitlines() if x.strip()]
         return out.returncode == 0, (lines[-1] if lines else "done")
 
+    def _script(self, name: str, timeout: float) -> tuple[bool, str]:
+        """Run one of robot/'s fixed scripts (no arguments from the request); (exit 0, its last line)."""
+        try:
+            out = subprocess.run(["bash", str(ROOT / "robot" / name)], cwd=str(ROOT), capture_output=True, text=True,
+                                 timeout=timeout, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return False, "robot/%s took over %d s" % (name, timeout)
+        lines = [x for x in (out.stdout + out.stderr).splitlines() if x.strip()]
+        return out.returncode == 0, (lines[-1] if lines else "done")
+
     def command(self, text: str) -> tuple[bool, str]:
         if text in ("game:start", "game:stop"):
             return self._game(text == "game:start")
         if text in ("robot:stand", "robot:relax"):
-            game = self._release_game()
-            ok, message = self._server("/walking/activate" if text == "robot:stand" else "/walking/deactivate")
-            return ok, game + message
+            # The same scripts a terminal runs (robot/stand_up.sh, robot/relax.sh): they free the legs from the game,
+            # use the lab's robot server when it answers (voice on) and the controller manager when it does not
+            # (voice off), and check that the walking controller really is on (or off) before saying so.
+            return self._script("stand_up.sh" if text == "robot:stand" else "relax.sh", 60)
         if not valid_command(text):
             return False, "not a command"
         try:

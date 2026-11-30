@@ -7,14 +7,14 @@
     python3 tools/soak_sim.py --repro 1234 --keep a,b      the same seed with only the named faults
 
 Each seed draws a course (open floor, as in the demo, or a carton laid in the way on the first
-stretch for terrain agility to walk around) and a set of faults, then runs sim/course_sim.py's CourseSim with the faults injected between the simulated
+stretch: Pupper stops in front of it, and the simulated operator takes it away and presses Resume) and a set of faults, then runs sim/course_sim.py's CourseSim with the faults injected between the simulated
 components and the Board, exactly where the ROS callbacks would deliver them on the robot:
 
     sound     the first cry late, never, noisy (big margin of error, many echoes), sign flipped,
               a fixed zero offset, bearings delivered late
     terrain   /terrain/state silent for a while (dropout), or frozen at one value (stall);
               /terrain/obstacles silent
-    operator  pause, resume, abort, end, start, phrase, goto:<stage>, motion on/off, a joystick nudge,
+    operator  pause, resume, abort, end, start, found, goto:<stage>, motion on/off, a joystick nudge,
               at random moments
     body      the walk's real speed (speed_factor), IMU drift, walk lag; the IMU or the walking
               controller going quiet for a while
@@ -27,11 +27,14 @@ and watches for:
     deadlock           a walking or turning state with no progress (true pose, estimate, state) for --deadlock seconds of sim time, and the mission has not said HOLD
     false_finish       "the cover is in front of me" (and then RESCUE) without being in front of the cover
     cover_edge_finish  RESCUE in front of the cover's end (within 10 cm of it), not 5 cm inside it
-    off_target_finish  RESCUE by the survivor's phrase after an arrival by distance (hard stop, camera quiet)
+    off_target_finish  RESCUE by the operator after an arrival by distance (hard stop, camera quiet)
                        that is not in front of the cover: the designed fallback, reported apart
-    moves_when_stopped a velocity other than zero wanted in IDLE / DONE / PAUSED / HOLD / RESCUE
-    modes              dodging armed outside ZONE2/ARRIVE, or a terrain mode other than avoid | report | off
+    moves_when_stopped a velocity other than zero wanted in IDLE / DONE / PAUSED / HOLD / RESCUE / ARRIVE
+                       (ARRIVE: stopped in front of something tall, it must stay stopped)
+    modes              dodging armed without the team's signal, or while paused, held, in comfort or before
+                       Pupper has set off; terrain steering (anything but report | off)
     walked_through     the body centre inside an obstacle (the sim does not block)
+    touched_cover      the body's box touching the cover (Pupper must never walk into the cardboard)
     goto_mid_run       a goto:<stage> (Mission Control's stage buttons) accepted while PAUSED, HOLD or RESCUE
     bad_json           a Mission Control snapshot that is not strict JSON (NaN or infinity)
 
@@ -62,29 +65,29 @@ from nav.heading import wrap  # noqa: E402
 from sim.course_sim import CourseSim, SimOptions  # noqa: E402
 
 # ------------------------------------------------------------------ the course pieces
-CARTON = {"name": "carton", "depth": 0.348, "width": 0.455}       # tall: walked around
+CARTON = {"name": "carton", "depth": 0.348, "width": 0.455}       # tall: Pupper stops in front of it
 
 # ------------------------------------------------------------------ the mission's own diagram
 S = M
 ALLOWED = {
     S.IDLE: {S.PREFLIGHT} | set(M.RUN_ORDER),               # start, or goto:<stage>
     S.PREFLIGHT: {S.SEEK},
-    S.SEEK: {S.SEEK, S.ORIENT},                              # SEEK -> SEEK after a quarter turn
-    S.ORIENT: {S.CONFIRM, S.HOLD},
-    S.CONFIRM: {S.ZONE1, S.SEEK, S.ORIENT},
-    S.ZONE1: {S.REFIX, S.ZONE2, S.HOLD},
+    S.SEEK: {S.SEEK, S.ORIENT, S.ZONE1},                     # SEEK -> SEEK after a quarter turn; ZONE1: a bearing by hand
+    S.ORIENT: {S.CONFIRM, S.ARRIVE, S.ZONE1},                # a step, then listen; stopped in front of something
+    S.CONFIRM: {S.ORIENT, S.ZONE1, S.CONFIRM},               # step again, or commit; CONFIRM again after the throws
+    S.ZONE1: {S.REFIX, S.ZONE2, S.HOLD, S.ARRIVE},
     S.REFIX: {S.ZONE2},
-    S.ZONE2: {S.ARRIVE, S.RESCUE, S.HOLD},
-    S.ARRIVE: {S.RESCUE},
-    S.RESCUE: {S.DONE, S.ARRIVE, S.ZONE2},                   # end; or resume after a phrase heard by mistake
+    S.ZONE2: {S.ARRIVE, S.HOLD},
+    S.ARRIVE: {S.ORIENT, S.ZONE1, S.ZONE2},                  # resume: walk on once the lane is clear
+    S.RESCUE: {S.DONE} | set(M.ACTIVE),                      # end; or resume after a "found" pressed by mistake
     S.PAUSED: {S.HOLD},                                      # plus resume_state, checked separately
     S.HOLD: set(),                                           # resume_state only
     S.DONE: {S.IDLE, S.PREFLIGHT} | set(M.RUN_ORDER),
 }
-ANY_ACTIVE_TO = {S.PAUSED, S.HOLD, S.DONE}
+ANY_ACTIVE_TO = {S.PAUSED, S.HOLD, S.DONE, S.RESCUE}          # RESCUE: the operator's "found", from anywhere
 WATCHED = {S.PREFLIGHT, S.SEEK, S.ORIENT, S.CONFIRM, S.ZONE1, S.REFIX, S.ZONE2}  # must keep making progress
-STOPPED = {S.IDLE, S.DONE, S.PAUSED, S.HOLD, S.RESCUE}
-OPERATOR_CMDS = ["pause", "resume", "resume", "abort", "end", "start!", "phrase", "motion_off", "motion_on",
+STOPPED = {S.IDLE, S.DONE, S.PAUSED, S.HOLD, S.RESCUE, S.ARRIVE}
+OPERATOR_CMDS = ["pause", "resume", "resume", "abort", "end", "start!", "found", "motion_off", "motion_on",
                  "nudge:0,0.3", "goto:ZONE1", "goto:REFIX", "goto:ZONE2", "goto:ARRIVE", "bearing:30"]
 
 
@@ -95,7 +98,7 @@ def scenario(seed: int, clean: bool = False) -> dict:
     obstacles = [dict(CARTON, near=round(r.uniform(0.6, 1.2), 3))] if r.random() < 0.3 else []
     course: dict = {}                                       # the demo's own layout
     opt = {"seed": seed, "obstacles": obstacles, "moe_deg": r.choice([3.0, 5.0, 5.0, 8.0]), "second_call": r.random() < 0.85,
-           "says_phrase": r.random() < 0.9, "throws": r.random() < 0.8}
+           "operator": r.random() < 0.9, "throws": r.random() < 0.8}
     faults: dict = {}
     if clean:
         return {"seed": seed, "course": course, "opt": opt, "faults": faults}
@@ -248,13 +251,21 @@ class SoakSim(CourseSim):
             self.problems.append((kind, round(self.t, 2), detail))
 
     _jumping = False
+    _operator_finding = False
+
+    def _operator(self) -> None:
+        self._operator_finding = True
+        try:
+            super()._operator()
+        finally:
+            self._operator_finding = False
 
     def _check_edge(self, a: str, b: str) -> None:
         m = self.mission
         if self._jumping:
             self._paused_from = b
             return
-        if a in (S.PAUSED, S.HOLD) and b not in (S.HOLD, S.DONE):
+        if a in (S.PAUSED, S.HOLD) and b not in (S.HOLD, S.DONE, S.RESCUE):
             # a resume: must go back to where it was
             if b != getattr(self, "_paused_from", b):
                 self.problem("resume_wrong", f"{a} -> {b}, was paused from {self._paused_from}")
@@ -270,8 +281,8 @@ class SoakSim(CourseSim):
             self.problem("illegal", f"{a} -> {b} at s={m.reck.s:.2f}")
 
     def command(self, text: str) -> None:
-        if text == "phrase":
-            self.operator_phrase = True
+        if text in ("found", "phrase") and not self._operator_finding:
+            self.operator_phrase = True             # a "found" from the faults, not the operator's stand-in at the cover
         if text.startswith("goto:"):
             self.jumped = True
         if text in ("start", "start!"):
@@ -291,8 +302,8 @@ class SoakSim(CourseSim):
         if m.state in STOPPED and would is not None and any(abs(v) > 1e-9 for v in would):
             self.problem("moves_when_stopped", f"{m.state} wants {tuple(round(v, 3) for v in would)}")
         if out is not None:
-            if out.arm_dodge and m.state not in (S.ZONE2, S.ARRIVE):
-                self.problem("modes", f"dodging armed in {m.state}")
+            if out.arm_dodge and (not m.throws or m.state in (S.PAUSED, S.HOLD, S.RESCUE, S.PREFLIGHT, S.SEEK)):
+                self.problem("modes", f"dodging armed in {m.state} (throws {m.throws})")
             if out.terrain_mode not in ("avoid", "report", "off"):
                 self.problem("modes", f"terrain '{out.terrain_mode}' in {m.state}")
         # progress, for the deadlock watch
@@ -301,13 +312,16 @@ class SoakSim(CourseSim):
         if self.mark is None or self.mark[0] != key or math.hypot(x - self.mark[2], y - self.mark[3]) > 0.05 \
                 or abs(wrap(th - self.mark[4])) > math.radians(10.0) or abs(m.reck.s - self.mark[5]) > 0.05:
             self.mark = (key, t, x, y, th, m.reck.s)
-        elif m.state in WATCHED and m.motion and t - self.mark[1] > self.deadlock_s:
+        elif m.state in WATCHED and m.motion and not m.lane_wait and t - self.mark[1] > self.deadlock_s:
+            # (lane_wait: resumed by the operator with something still in its way; it waits, stopped, by design)
             self.problem("deadlock", f"{m.state} for {t - self.mark[1]:.0f} s, terrain={self.board.terrain.get('state')} "
                                      f"s={m.reck.s:.2f} x={x:.2f}")
         # the body through an obstacle
         for k, rect in enumerate(self.rects[:-1]):
             if rect.distance((x, y)) < 0.02:
-                self.problem("walked_through", f"obstacle {k} ({self.opt.obstacles[k]['name']}) at x={x:.2f}")
+                self.problem("walked_through", f"obstacle {k} ({self.laid[k]['name']}) at x={x:.2f}")
+        if self.min_clear["body"] < 0.01 and not self.jumped:
+            self.problem("touched_cover", f"at x={x:.2f} y={y:.2f} in {m.state}")
         if m.state == S.ARRIVE and m.arrive_why == "the cover is in front of me" and self._just(S.ARRIVE):
             if not self.in_front(0.10):
                 self.problem("false_finish", f"'cover in front' at x={x:.2f} y={y:.2f}")
@@ -354,7 +368,7 @@ class SoakSim(CourseSim):
         if m.state == S.RESCUE and not self.in_front() and not self.operator_phrase and not self.jumped \
                 and not getattr(self, "restarted", False):
             # By distance (hard stop, camera quiet) the mission says "I'm here" without claiming the cover,
-            # and the survivor's phrase then ends it: the designed fallback, counted apart from a false claim.
+            # and the operator's "found" then ends it: the designed fallback, counted apart from a false claim.
             kind = "off_target_finish"
             if m.arrive_why == "the cover is in front of me":
                 kind = "false_finish" if not self.in_front(0.10) else "cover_edge_finish"

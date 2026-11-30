@@ -11,7 +11,8 @@
     tools/pupper goto ZONE2       start from a stage: SEEK ORIENT CONFIRM ZONE1 REFIX ZONE2 ARRIVE RESCUE
                                   (or approach, second-call, gauntlet, cover, comfort)
     tools/pupper bearing 30       stand in for the sound module: a cry 30 degrees to the LEFT
-    tools/pupper phrase           stand in for the phrase detector ("You found me, Pupper!")
+    tools/pupper found            the survivor is found: ends the run from any stage, comfort starts
+                                  (Mission Control's Found: comfort; `phrase` is the old name, still accepted)
     tools/pupper dodge arm|disarm projectile dodging on / off (same as throws on|off). In a run Pupper stands
                                   still while armed, then listens and walks on; idle (motion on): dodging only
     tools/pupper game start|stop  robot, comfort only: start / stop subway surfers (robot/start_game.sh)
@@ -102,10 +103,14 @@ def status_lines(s: dict) -> list[str]:
                                                   "say"), said["line"]))
     fix = nav.get("fix")
     last = nav["bearings"][-1] if nav.get("bearings") else None
+    target = nav.get("target_deg")
     out.append("  %s %s  %s" % (paint("sound  ", "sound"), "LISTENING" if nav["listening"] else "not listening",
                                 ("last %s deg %s" % (fmt(abs(last["deg"]), 0), "left" if last["deg"] >= 0 else "right")
                                  if last else "no bearing yet") + (" · fix %s deg from %d" % (fmt(fix["deg"], 0), fix["count"])
-                                                                 if fix else "")))
+                                                                 if fix else "") +
+                                (" · going %s deg %s (step %d)" % (fmt(abs(target), 0), "left" if target >= 0 else "right",
+                                                                  nav.get("steps", 0))
+                                 if target is not None and nav["state"] in ("ORIENT", "CONFIRM") else "")))
     t = s["terrain"]
     tall = sorted((o for o in t.get("obstacles", []) if o.get("tall") and not o.get("is_box")),
                   key=lambda o: o["nearest"])
@@ -119,10 +124,11 @@ def status_lines(s: dict) -> list[str]:
     out.append("  %s %s  %s  %d dodges%s" % (
         paint("dodge  ", "ball"), d.get("state") or "-" if d.get("alive") else paint("NOT RUNNING", "stop"),
         (paint("ARMED", "stop") if d.get("armed") else "not armed") +
-        (paint("  PROJECTILES", "go") if nav.get("throws") else ""), nav.get("dodges", 0),
+        (paint("  PROJECTILES", "go") if nav.get("throws") else "") +
+        (paint("  (cannot arm: %s)" % nav["arm_blocked"], "stop") if nav.get("arm_blocked") else ""), nav.get("dodges", 0),
         ("  · %d thrown, %d hit" % (s["truth"]["throws"], s["truth"]["hits"])) if s.get("truth") else ""))
-    names = {"imu": "IMU", "walking": "walking", "sound": "sound", "keyword": "phrase", "terrain": "terrain",
-             "dodge": "dodge", "voice": "voice"}
+    names = {"imu": "IMU", "walking": "walking", "sound": "sound", "terrain": "terrain", "dodge": "dodge",
+             "voice": "voice"}
     req = s["limits"]["require"]
     out.append("  systems " + "  ".join(paint(v, "go") if s["alive"].get(k) else
                                         paint(v + " missing", "stop" if k in req else "dim") for k, v in names.items()))
@@ -146,7 +152,7 @@ def to_command(args: list[str]) -> str | None:
     if not args:
         return None
     verb, rest = args[0].lower(), args[1:]
-    if verb in ("pause", "resume", "end", "phrase", "abort") and not rest:
+    if verb in ("pause", "resume", "end", "found", "phrase", "abort") and not rest:
         return verb
     if verb == "start":
         return "start!" if rest[:1] in (["--anyway"], ["anyway"], ["-f"]) else "start"
@@ -279,10 +285,10 @@ def main(argv=None) -> int:
                 body = {"speed": float(words[2])}
             elif sub == "moe" and len(words) == 3:
                 body = {"options": {"moe_deg": float(words[2])}}
-            elif sub in ("throws", "second_call", "says_phrase") and len(words) == 3:
+            elif sub in ("throws", "second_call", "operator") and len(words) == 3:
                 body = {"options": {sub: words[2]}}
             else:
-                print("sim reset | sim speed <0-20> | sim moe <deg> | sim throws on|off")
+                print("sim reset | sim speed <0-20> | sim moe <deg> | sim throws on|off | sim operator on|off")
                 return 1
             ok, msg = client.post("/api/sim", body)
             print(msg)

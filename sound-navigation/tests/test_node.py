@@ -128,10 +128,15 @@ def test_node_with_motion_turns_walks_and_arms_the_dodge_on_the_teams_signal(tmp
     assert len(held) > 100 and all(m.linear.x == 0 and m.angular.z == 0 for m in held)
     r.run(1.0)
     assert len(r.sent("/nav_cmd_vel")) > len(held) + 15             # ...the whole time, so Gemini cannot walk it
-    for _ in range(3):
+    states = []
+    for _ in range(80):                                             # the survivor keeps calling, straight ahead
         r.bus.publish("/sound/bearing", fake_ros.String(data='{"bearing": 0}'))
         r.run(0.6)
-    r.run(12.0)                                                     # faces it already; confirm times out; walks
+        states.append(json.loads(r.sent("/nav/state")[-1].data)["state"])
+        if states[-1] == "ZONE1":
+            break
+    assert "ORIENT" in states and "CONFIRM" in states               # stepped toward it, stopped, listened
+    r.run(1.0)
     state = json.loads(r.sent("/nav/state")[-1].data)
     assert state["state"] == "ZONE1" and r.sent("/nav_cmd_vel")[-1].linear.x > 0.2
     assert r.sent("/terrain/mode")[-1].data == "report" and r.armed() is False
@@ -147,13 +152,14 @@ def test_node_with_motion_turns_walks_and_arms_the_dodge_on_the_teams_signal(tmp
     assert r.sent("/mission/mode")[-1].data == "search"
     r.bus.publish("/keyword/detected", fake_ros.String(data='{"phrase": "YOU_FOUND_ME_PUPPER", "channel": 0}'))
     r.run(1.5)
-    assert json.loads(r.sent("/nav/state")[-1].data)["state"] == "RESCUE"     # ends the search mid-gauntlet
+    assert json.loads(r.sent("/nav/state")[-1].data)["state"] == "ZONE2"      # the phrase detector ends nothing now
+    r.cmd("found"); r.run(1.5)
+    assert json.loads(r.sent("/nav/state")[-1].data)["state"] == "RESCUE"     # the operator ends the search mid-gauntlet
     assert r.armed() is False and r.sent("/mission/mode")[-1].data == "comfort"
     r.cmd("end"); r.run(3.0)
     assert r.armed() is False and r.sent("/mission/mode")[-1].data == "idle"
     r.cmd("goto:ARRIVE"); r.run(1.0)
-    r.bus.publish("/keyword/detected", fake_ros.String(data='{"phrase": "YOU_FOUND_ME_PUPPER", "channel": 0}'))
-    r.run(1.5)
+    r.cmd("phrase"); r.run(1.5)                                     # the old word for Found
     assert json.loads(r.sent("/nav/state")[-1].data)["state"] == "RESCUE" and r.armed() is False
     saved = [e for e in r.events() if e["event"] == "saved"]
     from nav.config import DemoConfig

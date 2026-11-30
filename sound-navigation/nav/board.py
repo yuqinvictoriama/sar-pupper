@@ -27,7 +27,6 @@ class Board:
         self.cmd, self.t_cmd = None, -1e9
         self.mux_source, self.t_mux = "", -1e9
         self.sound_status, self.t_sound, self.t_bearing = {}, -1e9, -1e9
-        self.keyword_status, self.t_keyword, self.t_heard, self.last_phrase = {}, -1e9, -1e9, ""
         self.terrain, self.t_terrain = {}, -1e9
         self.obstacles, self.t_obstacles = [], -1e9
         self.dodge, self.t_dodge = {}, -1e9
@@ -36,7 +35,6 @@ class Board:
         self.last_dodge_event = None
         # queues, emptied by inputs()
         self._bearings: list = []
-        self._keyword = ""
         self._dodge_events: list = []
         self._estop = False
         self._commands: list = []
@@ -70,15 +68,6 @@ class Board:
             self.sound_status = dict(status or {})
             if self.sound_status.get("alive", True) is not False:
                 self.t_sound = t
-
-    def keyword_heard(self, t: float, phrase: str) -> None:
-        with self.lock:
-            self._keyword = phrase or "HEARD"
-            self.last_phrase, self.t_heard = self._keyword, t
-
-    def keyword_alive(self, t: float, status: dict | None = None) -> None:
-        with self.lock:
-            self.keyword_status, self.t_keyword = dict(status or {}), t
 
     def terrain_state(self, t: float, status: dict) -> None:
         with self.lock:
@@ -122,7 +111,6 @@ class Board:
             "imu": t - self.t_imu < s,
             "walking": bool(self.walking) and t - self.t_walking < 3.0,
             "sound": t - self.t_sound < max(s, 2.5),
-            "keyword": t - self.t_keyword < 2.5 and bool(self.keyword_status.get("alive", True)),
             "terrain": t - self.t_terrain < 2.5,
             "dodge": t - self.t_dodge < s,
             "voice": bool(self.voice_listeners) and t - self.t_voice < 5.0,
@@ -142,10 +130,11 @@ class Board:
                 t=t, yaw=self.yaw, imu_ok=alive["imu"], tilt_deg=self.tilt_deg,
                 cmd_vel=self.cmd if t - self.t_cmd < 0.5 else None,
                 mux_source=self.mux_source if t - self.t_mux < 1.0 else "",
-                bearings=self._bearings, keyword=self._keyword, terrain=terrain,
+                bearings=self._bearings, terrain=terrain,
                 obstacles=self.obstacles if terrain["scan_fresh"] else [], dodge=dodge,
-                dodge_events=self._dodge_events, estop=self._estop, alive=alive, commands=self._commands)
-            self._bearings, self._keyword, self._dodge_events = [], "", []
+                dodge_events=self._dodge_events, estop=self._estop, alive=alive, commands=self._commands,
+                walking=None if self.walking is None or t - self.t_walking >= 3.0 else bool(self.walking))
+            self._bearings, self._dodge_events = [], []
             self._estop, self._commands = False, []
             return inp
 
@@ -171,13 +160,12 @@ class Board:
                 "mode": mode, "t": round(t - (self.t0 or t), 2), "nav": nav, "alive": alive,
                 "course": asdict(self.cfg.course), "config_source": self.cfg.source,
                 "limits": {"moe_deg": self.cfg.sound.moe_deg, "min_bearings": self.cfg.sound.min_bearings,
+                           "step_m": self.cfg.seek.step_m, "max_steps": self.cfg.seek.max_steps,
                            "cover_min_width": self.cfg.arrive.cover_min_width,
                            "hard_stop": self.cfg.arrive.hard_stop, "cruise": self.cfg.walk.cruise,
                            "gauntlet": self.cfg.walk.gauntlet, "require": list(self.cfg.safety.require)},
                 "sound": {"alive": alive["sound"], "status": self.sound_status,
                           "last_bearing_age": round(t - self.t_bearing, 1) if self.t_bearing > -1e8 else None},
-                "keyword": {"alive": alive["keyword"], "status": self.keyword_status, "last_phrase": self.last_phrase,
-                            "heard_age": round(t - self.t_heard, 1) if self.t_heard > -1e8 else None},
                 "terrain": {"alive": alive["terrain"], "state": self.terrain.get("state", ""),
                             "mode": self.terrain.get("mode", ""), "reason": self.terrain.get("reason", ""),
                             "kind": self.terrain.get("kind", ""), "scan_ms": self.terrain.get("scan_ms"),
@@ -192,7 +180,6 @@ class Board:
                 "wanted": dict(self.wanted),
                 "said": dict(self.said, age=round(t - self.said["t"], 1) if self.said["line"] else None),
                 "events": self.log[-60:],
-                "phrase": EV.PHRASE,
             }
             snap["said"].pop("t", None)
             if extra:

@@ -22,16 +22,25 @@ course:
 # The sound-direction module (the partner's): how its bearings are turned into one fix.
 sound:
   moe_deg: 5.0                    # its margin of error, as given: about +-5 degrees
-  # Loosened 2026-11-29 (3 within 8 degrees: no take in the room got one). Pupper sets off on a rougher fix
-  # and corrects it on the way (relisten, below).
-  min_bearings: 2                 # bearings that must agree before a fix is believed
-  spread_deg: 15.0                # they agree if they are within this of their median
+  # Since 2026-11-30 Pupper sets off on ONE bearing (step and listen, `seek` below). min_bearings is how many
+  # must agree, heard at its stops, before it commits to its line and walks on without stepping.
+  min_bearings: 3                 # bearings that must agree before Pupper commits to its line
+  spread_deg: 15.0                # they agree if they are within this of one another
   window_s: 30.0                  # bearings older than this are forgotten (one bearing per call: SOUND_INTEGRATION.md)
-  go_on_one_s: 12.0               # one good bearing and nothing agrees with it this long after: go with it (0 = never)
   min_confidence: 0.5             # bearings reported with less confidence are logged, not used (see dji)
   still_s: 0.6                    # Pupper must have stood still this long for a bearing to count
   no_sound_after_s: 20.0          # say "I can't hear anyone yet"
   turn_after_s: 60.0              # then turn a quarter and listen again
+
+# Step and listen (2026-11-30): from the first usable bearing Pupper turns toward it, walks step_m, stops and
+# listens (up to listen_s), takes the new bearing into what it believes, and steps again, until
+# sound.min_bearings agree or it has taken max_steps; then it commits to its line (walk, relisten).
+seek:
+  step_m: 0.3                     # m walked toward the voice between two listens (about 2 s of walking)
+  listen_s: 6.0                   # s standing still to listen at most (calls every 5 s); ends at the first good bearing
+  blend: 0.25                     # a running mean of the bearings taken in; the newest weighs at least this
+  accept_deg: 35.0                # further than this from the estimate a bearing is an echo, unless it repeats
+  max_steps: 6                    # then it commits to its line anyway (the listening stops correct it on the way)
 
 # The partner's four-microphone script (sound-localization/localize_angle.py), as robot/sound_node.py runs it.
 # Each value goes on its command line unchanged; these are his script's own defaults.
@@ -54,20 +63,13 @@ dji:
   max_residual_samples: 6.0       # |CH4 - (CH2 + CH3)| above this: one pair locked onto a wrong peak, confidence 0
   restart_s: 3.0                  # his script exits if the receiver is unplugged: start it again after this
 
-# Turning to the cry, and the second look once Pupper faces it.
+# Turning on the spot: the quarter turn when nothing is heard. (A step turns with walk.max_yaw_rate.)
 orient:
   turn_rate: 0.8                  # rad/s, in place
   min_rate: 0.25                  # rad/s: slower than this the legs do not turn
   gain: 2.0                       # 1/s
-  done_deg: 5.0
-  settle_s: 0.5
-  timeout_s: 14.0
-  confirm_ok_deg: 10.0            # second listen within this of straight ahead: correct the line and go
-  confirm_redo_deg: 25.0          # beyond this the looks disagree (logged). It turns to the newer look; never back to seek
-  confirm_timeout_s: 6.0          # nothing heard: go with the first fix
-  confirm_min_bearings: 1
-  confirm_blend: 0.5              # weight of the first fix when the two agree (0 = trust only the second listen)
-  max_reorients: 2                # turns to a newer look before it walks with the newest
+  done_deg: 5.0                   # the quarter turn when nothing is heard
+  timeout_s: 14.0                 # a quarter turn, or the turn at the start of a step, gives up after this
 
 # Walking the line.
 walk:
@@ -82,10 +84,7 @@ walk:
   turn_in_place_deg: 35.0         # heading error beyond which it stops walking and turns
   min_forward: 0.1                # m/s while walking and turning at once
   brake_s: 0.5                    # s of zero commands when stopping, before going silent
-  back_off_tries: 0               # 0: never walks backwards (29 Nov: the back-offs walked it away from the voice). Stuck = HOLD
-  back_off_m: 0.45
-  back_off_speed: 0.15            # m/s, backwards
-  zone1_terrain: report           # report: walk straight at the voice; stop for a tall thing in the lane, then go round. avoid: terrain steers all the time
+  # Since 2026-11-30 it never walks around anything and never backwards: terrain agility only reports.
 
 # Distance along the line, from the commands the legs were sent. CALIBRATE the factors on the demo floor.
 reckon:
@@ -120,25 +119,22 @@ gauntlet:
   arm_dodge: true
   team_signal: true               # dodging armed only between the team's "projectiles" and "projectiles over"
   stand_for_throws: true          # and Pupper stands still to dodge until "projectiles over", then listens and walks on
-  obstacle_stop_range: 0.6        # m: something tall this close in the lane, before the cover is expected
-  obstacle_wait_s: 3.0            # stand this long; if it is still there, walk around it
+  # Something tall this close in the lane (the cover or anything else): Pupper stops and stays stopped until the
+  # operator says "found" (comfort) or "resume" (walks on once the lane is clear). It never walks around it.
+  obstacle_stop_range: 0.6        # m from the lens
   lane_half: 0.2
   min_obstacle_range: 0.25        # m: tall things nearer than this to the lens are part of Pupper in view, ignored
 
-# Stopping at the cover and waiting for the phrase.
+# Stopping at the cover and waiting for the operator. The search ends only with the operator's "found"
+# (Mission Control's Found: comfort, `pupper found`); the phrase detector is no longer part of the mission.
 arrive:
-  keyword_anywhere: true          # "You found me, Pupper!" ends the search from any stage (false: only at the cover)
-  # ...but only once Pupper is walking its line and has gone this far along it. A shouted "Help me!" can sound
-  # like "found me" to the detector; before 29 Nov that ended the search before Pupper had moved. The operator's
-  # Survivor said "You found me" button and the phrase at the cover always count.
-  keyword_after_m: 1.0
   cover_min_width: 0.8            # m: a tall thing ahead this wide or wider is the cover, at any distance
   cover_cone_deg: 35.0
   stop_range: 0.45                # m from the lens to the cover at which to stop
   home_on_cover: true             # steer at the middle of the cover once it is seen
   home_max_deg: 20.0
   hard_stop: 7.2                  # m: the end of the floor. A room limit for safety, not where the survivor is
-  repeat_s: 10.0                  # say "I'm here" again this often while waiting for the phrase
+  repeat_s: 10.0                  # say "I'm here" again this often while waiting for the operator
   give_up_s: 30.0                 # then tell the team and wait for the operator
 
 # When the search ends: the comfort state, then the subway-surfers game.
@@ -153,7 +149,7 @@ safety:
   stale_s: 1.0                    # a component not heard from for this long is not alive
   tilt_deg: 25.0                  # more than this: fallen or being carried, pause
   joystick_release_s: 1.0         # carry on this long after the joystick lets go
-  require: [imu, walking, sound, keyword, terrain, dodge]
+  require: [imu, walking, sound, terrain]   # dodge is optional (start.sh --dodge): Arm dodging says if it is missing
   hold_still: true                # zeros during a run when there is nothing else to send, so Gemini (/llm_cmd_vel) cannot move Pupper
 
 # ROS names. /sound/bearing and /sound/status come from robot/sound_node.py, which runs the partner's

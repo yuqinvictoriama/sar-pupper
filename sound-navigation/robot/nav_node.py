@@ -9,16 +9,18 @@ simulator runs). This file is the ROS plumbing around it.
 
 In
   the sound module's topic        a bearing to the cry (config/demo.yaml, `topics`; robot/sound_adapter.py)
-  /keyword/detected, /keyword/status   "You found me, Pupper!" (robot/keyword_node.py)
   /imu_sensor_broadcaster/imu     heading and tilt
   /cmd_vel, /cmd_vel_mux/active_source   what the legs were really told, and by whom
   /terrain/state, /terrain/obstacles
   /dodge/state, /dodge/event
   /emergency_stop
-  /nav/command (std_msgs/String)  start | start! | pause | resume | end | abort | phrase | motion_on | motion_off |
+  /nav/command (std_msgs/String)  start | start! | pause | resume | end | abort | found | motion_on | motion_off |
                                   goto:<STATE> | bearing:<degrees, left positive> | throws_on | throws_off
                                   ("start!" starts even if a preflight check other than the IMU fails;
-                                   "phrase" stands in for the phrase detector; "bearing:" for the sound module)
+                                   "found" (or "phrase") ends the search from any state of a run: comfort;
+                                   "bearing:" stands in for the sound module)
+  The phrase detector (/keyword/detected) is no longer read: since 2026-11-30 only the operator's "found"
+  ends the search.
 
 Out
   /nav_cmd_vel      Twist into the velocity mux. Zeros while it listens or waits in a run (they hold the legs
@@ -115,8 +117,6 @@ class NavNode(Node):
         self.create_subscription(self.adapter.message_type(), topics.sound, self._on_sound, 20)
         self.create_subscription(String, topics.sound_status, self._on_sound_status, 5)
         self.sound_heartbeat = False        # once a heartbeat arrives, only the heartbeat says whether it is alive
-        self.create_subscription(String, "/keyword/detected", self._on_keyword, 10)
-        self.create_subscription(String, "/keyword/status", lambda m: self.board.keyword_alive(self.now(), self._json(m)), 5)
         self.create_subscription(Imu, "/imu_sensor_broadcaster/imu", self._on_imu, 20)
         self.create_subscription(Twist, "/cmd_vel", self._on_cmd_vel, 20)
         self.create_subscription(String, "/cmd_vel_mux/active_source", self._on_mux, 10)
@@ -154,9 +154,6 @@ class NavNode(Node):
         got = self.adapter.parse(msg)
         if got is not None:
             self.board.bearing(self.now(), got[0], got[1])
-
-    def _on_keyword(self, msg) -> None:
-        self.board.keyword_heard(self.now(), str(self._json(msg).get("phrase", "HEARD")))
 
     def _on_imu(self, msg) -> None:
         now = self.now()

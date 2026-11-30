@@ -50,6 +50,7 @@
   #motion input { accent-color: var(--stop); width: 16px; height: 16px; margin: 0; }
   #motion.on { background: var(--stop); border-color: var(--stop); font-weight: 600; }
   #bar #throws.on { background: #63C416; border-color: #63C416; color: #10230A; font-weight: 600; }
+  #bar #found.go { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 600; }
   #bar #gamebtn { background: #F2B705; border-color: #F2B705; color: #2A2100; font-weight: 600; }
   #bar #gamebtn.on { background: transparent; color: #fff; border-color: #F2B705; }
   #gamebox { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 12px; font-size: 13px; }
@@ -176,6 +177,7 @@
   <label id="motion" title="The dry-run switch. Until this is on, navigation publishes no velocity: Pupper listens and reports but does not walk. Switch it on only with someone holding the gamepad (right-stick press is the e-stop).&#10;Terminal: pupper motion on | off"><input type="checkbox" id="motionbox"> Allow motion</label>
   <button id="throws" disabled title="Projectile dodging, on or off (the dodge node's arm, as projectile-dodging's robot/watch.sh arm | disarm).&#10;Arm dodging: the throws start. In a run Pupper stands still where it is and only dodges; outside a run (idle, Allow motion on) it just dodges.&#10;Disarm dodging: the throws are over. In a run Pupper listens once, turns to the voice and walks on.&#10;Terminal: pupper dodge arm | disarm">Arm dodging</button>
   <button id="gamebtn" hidden title="Subway surfers (Lane Hound): starts the game player on the Pupper (robot/start_game.sh, the demo's safe form of subway-surfers/surfer/start.sh). Only in comfort. Nothing moves until Start is pressed on the game's page.&#10;Terminal: pupper game start | stop">Start subway surfers</button>
+  <button id="found" disabled title="The survivor is found: ends the run from any stage (Pupper stopped at the cover, or anywhere else) and starts the comfort state. Pressed by mistake? pupper resume goes back.&#10;Terminal: pupper found">Found: comfort</button>
   <button id="pause" disabled>Pause</button>
   <button id="end" disabled title="End the run: Pupper stops and the mission goes back to idle.&#10;Terminal: pupper end">End run</button>
   <button id="start" disabled>Start</button>
@@ -203,13 +205,11 @@
 
   <div id="side">
     <section class="panel">
-      <header><span class="dot sound"></span><h2>Sound</h2><span class="chip sound" id="soundchip"></span><span class="spacer"></span><span class="chip" id="heardflash">phrase</span></header>
+      <header><span class="dot sound"></span><h2>Sound</h2><span class="chip sound" id="soundchip"></span><span class="spacer"></span></header>
       <div class="sense">
         <svg id="compass" viewBox="0 0 150 150" role="img" aria-label="Bearings to the cry, Pupper's nose at the top. Click a direction to send that bearing by hand."></svg>
         <dl id="sounddl"></dl>
-        <div class="row"><button id="phrase" title="Stand in for the phrase detector: press when the survivor has said &quot;You found me, Pupper!&quot; and Pupper has not answered. Pupper stops searching and starts comforting them.&#10;Terminal: pupper phrase">Survivor said “You found me”</button>
-          <span class="levels" id="levels" title="Microphone level per channel, as the phrase detector hears it"></span></div>
-        <div class="hint">Click the dial to send a bearing by hand (stands in for the sound module while Pupper is listening). Terminal: <code>pupper bearing 30</code>, left positive.</div>
+        <div class="hint">Pupper sets off on one bearing: it steps toward it, stops, listens, and steps again until the bearings agree. Click the dial to send a bearing by hand (it becomes the line at once). Terminal: <code>pupper bearing 30</code>, left positive.</div>
       </div>
     </section>
 
@@ -218,7 +218,7 @@
       <div class="sense">
         <svg id="fan" viewBox="0 0 150 110" role="img" aria-label="What the front camera sees: obstacles by bearing and range"></svg>
         <dl id="terraindl"></dl>
-        <div class="hint">Orange: something tall (walked around, or the cover from 4.8 m on). Grey: low. The front camera sees ±80°, to 2.5 m.</div>
+        <div class="hint">Orange: something tall. In Pupper's lane and within 0.6 m it stops for good and waits for the operator (Found: comfort, or clear it and Resume); it never walks around anything. Grey: low. The front camera sees ±80°, to 2.5 m.</div>
       </div>
     </section>
 
@@ -256,7 +256,7 @@
         <label title="The sound module's margin of error">Bearing error &plusmn;<input type="range" id="moe" min="1" max="12" step="1" style="width:90px"><b id="moev" class="num"></b>&deg;</label>
         <label><input type="checkbox" id="o_second_call"> second call</label>
         <label><input type="checkbox" id="o_throws"> throws</label>
-        <label><input type="checkbox" id="o_says_phrase"> survivor says the phrase</label>
+        <label title="At the cover the simulated operator presses Found; stopped at anything else, they clear it and press Resume"><input type="checkbox" id="o_operator"> operator answers</label>
         <button id="nudge" title="A tap on the joystick: the run pauses, and carries on when the stick is let go">Nudge the joystick</button>
       </div>
     </section>
@@ -302,9 +302,9 @@ const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
 const fmt = (v, n = 2) => (v == null || !isFinite(v)) ? "–" : Number(v).toFixed(n);
 const C = { robot: "#2456D6", sound: "#7A3FD1", terrain: "#C96A0A", ball: "#63C416", stop: "#D5322F", ink: "#17233A", graphite: "#56647B", rule: "#CCD4DF", ok: "#1E8E4E" };
 const STAGES = [
-  ["SEEK", "Seek", "listen for a cry"], ["ORIENT", "Orient", "turn to the voice"], ["CONFIRM", "Confirm", "listen again, nose-on"],
-  ["ZONE1", "Approach", "0–2 m: walk to the voice"], ["REFIX", "Second call", "redraw the line"],
-  ["ZONE2", "Gauntlet", "2–6 m: dodge"], ["ARRIVE", "At the cover", "“You found me”"], ["RESCUE", "Comfort", "comfort, report"]];
+  ["SEEK", "Seek", "listen for a cry"], ["ORIENT", "Step", "turn to the voice, short step"], ["CONFIRM", "Listen", "stop, listen, step again"],
+  ["ZONE1", "Approach", "walk the line to the voice"], ["REFIX", "Second call", "redraw the line"],
+  ["ZONE2", "Gauntlet", "2–6 m: dodge"], ["ARRIVE", "At the cover", "stopped: Found or Resume"], ["RESCUE", "Comfort", "comfort, report"]];
 const ACTIVE = ["PREFLIGHT", "SEEK", "ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2", "ARRIVE"];
 let snap = null, picked = null, trail = [], courseKey = "", failures = 0;
 
@@ -401,14 +401,9 @@ function drawCompass(s) {
   const used = nav.bearings.filter(b => b.used).length, last = nav.bearings.length ? nav.bearings[nav.bearings.length - 1] : null;
   $("sounddl").innerHTML = row("Last bearing", last ? fmt(last.deg, 0) + "° " + (last.deg >= 0 ? "left" : "right") + (last.used ? "" : " (not used)") : "none yet") +
     row("Fix", nav.fix ? `${fmt(nav.fix.deg, 0)}° from ${nav.fix.count} of ${s.limits.min_bearings} · spread ${fmt(nav.fix.spread_deg, 1)}°` + (nav.fix.rejected ? ` · ${nav.fix.rejected} echo` : "") : (nav.has_line ? "line set" : "–")) +
+    (nav.target_deg != null && ["ORIENT", "CONFIRM"].includes(nav.state) ? row("Going", `${fmt(Math.abs(nav.target_deg), 0)}° ${nav.target_deg >= 0 ? "left" : "right"} · step ${nav.steps} of ${s.limits.max_steps} · ${nav.support} agree` + (nav.echoes ? ` · ${nav.echoes} echo` : "")) : "") +
     row("Margin", "±" + fmt(s.limits.moe_deg, 0) + "° assumed") + row("Heard", used + " used of " + nav.bearings.length) +
-    soundModule(s.sound) +
-    row("Phrase", s.keyword.heard_age != null ? "heard " + fmt(s.keyword.heard_age, 0) + " s ago" : "not heard") +
-    (nav.keyword_ignored ? row("Ignored", nav.keyword_ignored + " (too early)") : "");
-  const f = $("heardflash"), fresh = s.keyword.heard_age != null && s.keyword.heard_age < 3;
-  f.textContent = fresh ? "PHRASE HEARD" : "phrase"; f.className = "chip" + (fresh ? " sound" : "");
-  const lv = (s.keyword.status && s.keyword.status.level_db) || [];
-  $("levels").innerHTML = lv.map(v => `<i style="height:${Math.max(2, Math.min(22, (v + 70) / 60 * 22))}px"></i>`).join("");
+    soundModule(s.sound);
 }
 const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -497,17 +492,20 @@ function render(s) {
   const from = picked ? STAGES.find(x => x[0] === picked)[1] : null;
   sb.textContent = !idle ? "Running" : from ? "Start from " + from : missing.length ? "Start anyway" : "Start";
   sb.className = idle && missing.length && !from ? "warn" : "";
-  sb.title = (missing.length ? "Not ready: " + missing.join(", ") + ". Starting anyway runs without them (the buttons on this page can stand in for the sound module and the phrase detector)." : "Run the mission from the start mark") +
+  sb.title = (missing.length ? "Not ready: " + missing.join(", ") + ". Starting anyway runs without them (the compass can stand in for the sound module)." : "Run the mission from the start mark") +
     "\nTerminal: pupper " + (from ? "goto " + picked : missing.length ? "start --anyway" : "start");
   pbTitle(nav, stopped);
-  const pb = $("pause"); pb.disabled = !(active || stopped || (nav.state === "RESCUE" && nav.resume_state));
-  pb.textContent = stopped ? "Resume" : nav.state === "RESCUE" ? "Not the phrase: carry on" : "Pause";
+  const walkOn = nav.state === "ARRIVE" && !!nav.arrive_from;
+  const pb = $("pause"); pb.disabled = !(active || stopped);
+  pb.textContent = stopped ? "Resume" : walkOn ? "Not the cover: walk on" : "Pause";
   $("end").disabled = idle;
-  const tb = $("throws"), armed = !!(s.dodge && s.dodge.armed);
+  const fb = $("found"); fb.disabled = !(active || stopped); fb.className = nav.state === "ARRIVE" ? "go" : "";
+  const tb = $("throws"), armed = !!(s.dodge && s.dodge.armed), why = armWhy(s);
   tb.hidden = nav.team_signal === false;
-  tb.disabled = !nav.throws && (nav.state === "RESCUE" || !(active || stopped || (idle && nav.motion)));
-  tb.textContent = nav.throws ? (armed ? "Dodging ARMED · Disarm" : "Arming… · Disarm") : "Arm dodging";
+  tb.disabled = !nav.throws && ((!!why && !armFixable(why)) || nav.state === "RESCUE" || !(active || stopped || idle));
+  tb.textContent = nav.throws ? (armed ? "Dodging ARMED · Disarm" : (why ? "Not armed: " + why : "Arming…") + " · Disarm") : "Arm dodging";
   tb.className = nav.throws ? "on" : "";
+  tb.title = (why ? "Cannot arm now: " + why + ".\n" : "") + TB_TITLE;
   renderGame(s, sim);
   $("motionbox").checked = nav.motion; $("motion").className = nav.motion ? "on" : ""; $("motion").firstChild.nextSibling && 0;
   $("zonechip").textContent = nav.state === "IDLE" ? "ready" : nav.state + (nav.reason ? ": " + nav.reason : "");
@@ -521,23 +519,39 @@ function render(s) {
     fact(fmt(nav.heading_error_deg, 0) + "°", "off its heading") + fact(nav.would_cmd ? fmt(nav.would_cmd[0], 2) + " m/s" : "silent", nav.motion ? "navigation asks for" : "would ask for (dry run)") +
     fact(nav.cover_seen ? fmt(nav.cover_range, 2) + " m" : "–", "to the cover") + (th ? fact((th.robot[1] >= 0 ? "+" : "") + fmt(th.robot[1], 2) + " m", "truly off the first line") : fact(fmt(nav.walked_m, 1) + " m", "walked"));
   // systems
-  const names = { imu: "IMU", walking: "Walking controller", sound: "Sound module", keyword: "Phrase detector", terrain: "Terrain agility", dodge: "Dodge node", voice: "Voice" };
+  const names = SYSNAMES;
   $("systems").innerHTML = Object.keys(names).map(k => `<span class="${s.alive[k] ? "good" : (s.limits.require.includes(k) ? "bad" : "")}"><span class="dot"></span>${names[k]}</span>`).join("");
   $("sysnote").textContent = missing.length ? "missing: " + missing.map(k => names[k]).join(", ") : "all there";
   $("robotbox").hidden = sim; $("simbox").hidden = !sim; $("motion").hidden = false;
   if (sim) { const o = s.server.options;
     $("speeds").innerHTML = [0, 1, 2, 5, 10].map(v => `<button data-speed="${v}" aria-pressed="${s.server.speed === v}">${v ? v + "×" : "❚❚"}</button>`).join(" ");
     if (document.activeElement !== $("moe")) $("moe").value = o.moe_deg; $("moev").textContent = fmt(o.moe_deg, 0);
-    for (const k of ["second_call", "throws", "says_phrase"]) $("o_" + k).checked = o[k]; }
+    for (const k of ["second_call", "throws", "operator"]) $("o_" + k).checked = o[k]; }
   $("cfgsrc").textContent = "numbers from " + (s.config_source || "").split("/").slice(-2).join("/");
 }
 const fact = (v, k) => `<div><b class="num">${v}</b><span>${k}</span></div>`;
+const SYSNAMES = { imu: "IMU", walking: "Walking controller", sound: "Sound module", terrain: "Terrain agility", dodge: "Dodge node", voice: "Voice" };
+const TB_TITLE = $("throws").title;
+/* why the dodge node cannot be armed now ("" if it can): navigation arms it only with motion allowed, in a run that is
+   not paused (or idle), and the dodge node itself must be reporting and able to dodge (a walking controller active) */
+function armWhy(s) {
+  const nav = s.nav, d = s.dodge || {};
+  if (nav.arm_blocked) return nav.arm_blocked;
+  if (!nav.motion) return "Allow motion is off";
+  if (["PAUSED", "HOLD"].includes(nav.state)) return "the run is paused";
+  if (nav.state === "RESCUE") return "comfort: the game has the legs";
+  if (["PREFLIGHT", "SEEK"].includes(nav.state)) return "Pupper has not set off yet";
+  if (!d.alive) return "the dodge node is not reporting";
+  if (d.can_dodge === false) return "dodge node: " + (d.cannot_reason || "cannot dodge");
+  return "";
+}
 
 function buildStages() {
   $("stages").innerHTML = STAGES.map((x, i) => `<button class="stage" data-stage="${x[0]}" title="Start the run from here: place Pupper at this stage, facing along the line, then press Start.&#10;Terminal: pupper goto ${x[0]}"><span class="n">${i + 1}</span><span class="t">${x[1]}</span><span class="s">${x[2]}</span></button>`).join("");
   $("stages").addEventListener("click", e => { const b = e.target.closest(".stage"); if (!b || b.disabled) return; picked = picked === b.dataset.stage || b.dataset.stage === "SEEK" ? null : b.dataset.stage; if (snap) render(snap); });
 }
 function startNow() { const missing = snap.limits.require.filter(n => !snap.alive[n]);
+  if (missing.length && !picked) toast("Starting without: " + missing.map(k => SYSNAMES[k] || k).join(", "));
   if (picked) { send("goto:" + picked); picked = null; } else send(missing.length ? "start!" : "start"); }
 $("start").onclick = async () => { if (!snap) return;
   const robot = snap.server.mode === "robot";
@@ -553,25 +567,53 @@ $("start").onclick = async () => { if (!snap) return;
     if (!(snap && snap.alive.walking)) { $("start").disabled = false; toast("Pupper did not report a walking controller within 15 s: check Systems, then press Start again"); return; }
   }
   startNow(); };
-$("pause").onclick = () => { if (!snap) return; send(ACTIVE.includes(snap.nav.state) ? "pause" : "resume"); };
+$("pause").onclick = () => { if (!snap) return; const n = snap.nav;
+  send(n.state === "ARRIVE" && n.arrive_from ? "resume" : ACTIVE.includes(n.state) ? "pause" : "resume"); };
+$("found").onclick = () => send("found").then(ok => ok && toast("Found: the search is over, comfort starts"));
 $("end").onclick = () => send("end");
-$("throws").onclick = () => { if (snap) send(snap.nav.throws ? "throws_off" : "throws_on"); };
+// Arm dodging does every step a dodge needs, in order, and says which one failed: the dodge node must be
+// reporting (start.sh --dodge / start_demo.sh), Pupper standing (walking controller on), Allow motion on, then
+// the arm itself, checked against the dodge node's own "armed" within 6 s. Disarm is one click.
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function armFixable(why) { return why === "Allow motion is off" || /walking controller/i.test(why); }
+$("throws").onclick = async () => { if (!snap) return;
+  if (snap.nav.throws) { send("throws_off"); return; }
+  const robot = snap.server.mode === "robot", tb = $("throws");
+  if (robot && !(snap.dodge && snap.dodge.alive)) { toast("Cannot arm dodging: the dodge node is not running. Start the demo with it (bash start.sh --dodge)"); return; }
+  const why0 = armWhy(snap);
+  if (why0 && !armFixable(why0)) { toast("Cannot arm dodging: " + why0); return; }
+  const needStand = robot && !snap.alive.walking, needMotion = !snap.nav.motion;
+  if (needStand || needMotion) {
+    const steps = [needStand && "stand Pupper up", needMotion && "turn on Allow motion"].filter(Boolean).join(" and ");
+    if (!confirm("To dodge, Pupper must " + steps + ".\n\nDo that now and arm dodging? Pupper may move to dodge. Floor clear, someone at Relax.\n\nCancel: nothing changes.")) return;
+    tb.disabled = true;
+    if (needStand) { toast("Standing Pupper up…");
+      if (!(await send("robot:stand"))) { tb.disabled = false; return; }
+      for (let i = 0; i < 30 && !(snap && snap.alive.walking); i++) await sleep(500);
+      if (!(snap && snap.alive.walking)) { tb.disabled = false; toast("Pupper did not report a walking controller within 15 s: dodging not armed"); return; } }
+    if (needMotion) { if (!(await send("motion_on"))) { tb.disabled = false; return; }
+      for (let i = 0; i < 10 && !(snap && snap.nav.motion); i++) await sleep(300); }
+  }
+  if (!(await send("throws_on"))) { tb.disabled = false; return; }
+  for (let i = 0; i < 20 && !(snap && snap.dodge && snap.dodge.armed); i++) await sleep(300);
+  tb.disabled = false;
+  if (!robot || (snap.dodge && snap.dodge.armed)) toast("Dodging ARMED");
+  else toast("Asked to arm, but the dodge node does not say armed: " + (armWhy(snap) || "no reason given: check the Projectiles panel")); };
 $("gamebtn").onclick = gameToggle; $("gamestart").onclick = gameToggle; $("gamestop").onclick = gameToggle;
 $("motionbox").onchange = e => { const on = e.target.checked;
   if (on && snap && snap.server.mode === "robot" && !confirm("Allow motion?\n\nPupper will walk when a run is started. Someone must be holding the gamepad: a press on the right stick is the e-stop.")) { e.target.checked = false; return; }
   send(on ? "motion_on" : "motion_off"); };
-$("phrase").onclick = () => send("phrase");
 $("stand").onclick = () => { if (confirm("Stand Pupper up?\n\nIt will get to its feet. Floor clear, operator at the e-stop.")) send("robot:stand").then(ok => ok && toast("Asked Pupper to stand")); };
 $("relax").onclick = () => send("robot:relax").then(ok => ok && toast("Legs relaxed"));
 $("compass").onclick = e => { if (!snap) return; const r = $("compass").getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
   if (Math.hypot(dx, dy) < 12) return; const b = Math.round(deg(Math.atan2(-dx, -dy)));
-  if (!["SEEK", "CONFIRM", "REFIX"].includes(snap.nav.state)) { toast("Pupper is not listening for a direction now"); return; }
+  if (!["SEEK", "ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2"].includes(snap.nav.state)) { toast("Pupper is not looking for a direction now"); return; }
   send("bearing:" + b).then(ok => ok && toast("Sent a bearing by hand: " + Math.abs(b) + "° " + (b >= 0 ? "left" : "right"))); };
 $("speeds").onclick = e => { const b = e.target.closest("button"); if (b) post("/api/sim", { speed: Number(b.dataset.speed) }); };
 $("newrun").onclick = () => { trail = []; picked = null; post("/api/sim", { action: "reset" }); };
 $("moe").oninput = e => { $("moev").textContent = e.target.value; };
 $("moe").onchange = e => post("/api/sim", { options: { moe_deg: Number(e.target.value) } });
-for (const k of ["second_call", "throws", "says_phrase"]) $("o_" + k).onchange = e => post("/api/sim", { options: { [k]: e.target.checked } });
+for (const k of ["second_call", "throws", "operator"]) $("o_" + k).onchange = e => post("/api/sim", { options: { [k]: e.target.checked } });
 $("nudge").onclick = () => send("nudge:0.3,0");
 document.addEventListener("keydown", e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("termbtn").click(); return; }
@@ -586,7 +628,7 @@ document.addEventListener("keydown", e => {
 const VERBS = [
   ["start", "run the mission from the start mark"], ["start --anyway", "run without what is missing"],
   ["pause", "pause the run (Space)"], ["resume", "carry on (Space)"], ["end", "end the run"],
-  ["phrase", "the survivor said “You found me, Pupper!” (stands in for the detector)"],
+  ["found", "the survivor is found: end the run from any stage, comfort starts"],
   ["dodge arm", "projectiles coming: dodging armed (in a run Pupper stands still)"], ["dodge disarm", "projectiles over: dodging off (in a run Pupper listens once and walks on)"],
   ["game start", "comfort only: start subway surfers on the Pupper"], ["game stop", "stop subway surfers, legs let go"],
   ["motion on", "allow motion: someone at the e-stop"], ["motion off", "dry run: no velocity"],
@@ -643,7 +685,7 @@ const STAGE_ALIAS = { approach: "ZONE1", zone1: "ZONE1", "second-call": "REFIX",
 function parse(line) {
   const w = line.trim().split(/\s+/).filter(Boolean), v = (w[0] || "").toLowerCase(), r = w.slice(1);
   if (!v) return null;
-  if (["pause", "resume", "end", "phrase"].includes(v) && !r.length) return { command: v };
+  if (["pause", "resume", "end", "found", "phrase"].includes(v) && !r.length) return { command: v };
   if (v === "start") return { command: ["--anyway", "anyway", "-f"].includes(r[0]) ? "start!" : "start" };
   if (v === "motion" && ["on", "off"].includes(r[0])) return { command: "motion_" + r[0] };
   if ((v === "throws" || v === "projectiles") && ["on", "off", "over"].includes(r[0])) return { command: r[0] === "on" ? "throws_on" : "throws_off" };
@@ -710,8 +752,9 @@ $("termsize").onclick = () => { const t = $("term").classList.toggle("tall"); $(
 $("termbtn").onclick = () => { $("term").scrollIntoView({ behavior: "smooth", block: "end" }); $("cmdline").focus(); };
 $("help").onclick = e => { if (e.target === $("help")) $("help").hidden = true; };
 function pbTitle(nav, stopped) {
-  $("pause").title = (stopped ? "Carry on" : nav.state === "RESCUE" ? "Pupper stopped as if it heard the phrase: carry on" : "Pause the run (key: Space)") +
-    "\nTerminal: pupper " + (stopped || nav.state === "RESCUE" ? "resume" : "pause");
+  const walkOn = nav.state === "ARRIVE" && !!nav.arrive_from;
+  $("pause").title = (stopped ? "Carry on" : walkOn ? "It stopped for something that is not the cover: clear it away, then press this. Pupper walks on once its lane is clear" : "Pause the run (key: Space)") +
+    "\nTerminal: pupper " + (stopped || walkOn ? "resume" : "pause");
 }
 
 async function poll() {
