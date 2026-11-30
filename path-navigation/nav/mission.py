@@ -13,10 +13,15 @@ terrain agility sit above it in the velocity mux and interrupt it as designed.
 wants for the two reflexes. Nothing in here knows about ROS.
 
 Two rules of the mux shape the code:
-  - any message, even zeros, takes the mux input. So a state that only listens
-    publishes nothing (after half a second of zeros to brake);
-  - terrain agility acts only while a driver is asking to move. So a state
-    that wants to move keeps publishing while terrain or dodging has the legs.
+  - any message, even zeros, takes the mux input. So during a run navigation
+    publishes zeros whenever it has nothing else to say: that holds the legs
+    against the inputs below it (Gemini's /llm_cmd_vel). Before 2026-11-29 a
+    listening state published nothing, Gemini's own motion tools took the legs
+    while the survivor called, and with the legs moving no bearing was trusted,
+    so Pupper never turned to the voice;
+  - terrain agility acts only while a driver is asking to move (faster than
+    0.05 m/s). So zeros let it stand down, and a state that wants to move keeps
+    publishing while terrain or dodging has the legs.
 """
 from __future__ import annotations
 
@@ -260,6 +265,12 @@ class Mission:
     def _keyword(self, phrase: str, operator: bool = False) -> None:
         a = self.cfg.arrive
         anywhere = a.keyword_anywhere and (self.state in ACTIVE or self.state in (PAUSED, HOLD))
+        # The detector can mistake a shouted "Help me!" for "...found me, Pupper!". Before Pupper has set off
+        # along its line and walked keyword_after_m, nobody can have been found: ignore it (the operator's
+        # button still counts).
+        walking = (self.state if self.state not in (PAUSED, HOLD) else self.resume_state) in (ZONE1, REFIX, ZONE2)
+        if anywhere and not operator and not (walking and self.reck.s >= a.keyword_after_m):
+            anywhere = False
         if anywhere or self.state == ARRIVE:
             # "Not the phrase: carry on" goes back to where it was (paused stays paused)
             self.resume_state = self.state if self.state not in (PAUSED, HOLD) else self.resume_state
@@ -314,6 +325,8 @@ class Mission:
         cmd = handler(inp) if handler else None
         if cmd is None and inp.t < self.brake_until and self.state != IDLE:
             cmd = ZERO                          # brake, then go silent
+        if cmd is None and self.state in ACTIVE:
+            cmd = ZERO                          # a run holds the legs: nothing below navigation may move them
         if self.state == DONE and inp.t - self.t_state > 2.0:
             self._go(IDLE)
 

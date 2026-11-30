@@ -110,6 +110,10 @@ gauntlet:
 # Stopping at the cover and waiting for the phrase.
 arrive:
   keyword_anywhere: true          # "You found me, Pupper!" ends the search from any stage (false: only at the cover)
+  # ...but only once Pupper is walking its line and has gone this far along it. A shouted "Help me!" can sound
+  # like "found me" to the detector; before 29 Nov that ended the search before Pupper had moved. The operator's
+  # Survivor said "You found me" button and the phrase at the cover always count.
+  keyword_after_m: 1.0
   cover_min_width: 0.8            # m: a tall thing ahead this wide or wider is the cover, at any distance
   cover_cone_deg: 35.0
   stop_range: 0.45                # m from the lens to the cover at which to stop
