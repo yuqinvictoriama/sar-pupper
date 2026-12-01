@@ -1,14 +1,14 @@
 cameras:
   elp_left:
     color:
-      h_min: 40
-      h_max: 59
-      s_min: 73
+      h_min: 36
+      h_max: 54
+      s_min: 55
       s_max: 255
-      v_min: 35
+      v_min: 55
       v_max: 255
-      c_min: 25
-      c_seed: 49
+      c_min: 42
+      c_seed: 87
       fit: 2
     size_scale: 1.0328
     size_offset_px: 0.853

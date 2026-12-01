@@ -1,14 +1,14 @@
 cameras:
   fisheye:
     color:
-      h_min: 33
-      h_max: 47
-      s_min: 60
+      h_min: 30
+      h_max: 51
+      s_min: 40
       s_max: 255
-      v_min: 65
+      v_min: 72
       v_max: 255
-      c_min: 45
-      c_seed: 69
+      c_min: 34
+      c_seed: 48
       fit: 2
     size_scale: 1.1676
     size_offset_px: -0.95
