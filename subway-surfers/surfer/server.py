@@ -168,9 +168,10 @@ class Player:
         }
 
     # ------------------------------------------------------------ start, stop
-    async def start(self, speed: float | None) -> None:
-        """The page pressed start: stand up if need be, then play."""
-        epoch = self.epoch
+    async def start(self, speed: float | None, epoch: int | None = None) -> None:
+        """The page pressed start: stand up if need be, then play. epoch: when "start" arrived, so a
+        "stop" handled before this task first runs still wins."""
+        epoch = self.epoch if epoch is None else epoch
         ok, message = True, "ready"
         if self.robot.problem():
             ok, message = await self.robot.stand_up()
@@ -218,7 +219,7 @@ class Player:
         action = message.get("action")
         if action == "start":
             self.stop("restarting")
-            asyncio.get_running_loop().create_task(self.start(message.get("speed")))
+            asyncio.get_running_loop().create_task(self.start(message.get("speed"), self.epoch))
         elif action == "stop":
             self.stop("stopped from the game page")
         elif action == "stand_up":
@@ -299,6 +300,19 @@ class Player:
             self.debug = real_perception.draw_debug(picture, scene, note)
 
     async def see(self) -> None:
+        """Keep seeing: an error in one picture is logged and stops play, instead of ending the task silently."""
+        while True:
+            try:
+                await self._see()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception("seeing failed")
+                if self.playing:
+                    self.stop("perception error; see the server log")
+                await asyncio.sleep(0.5)
+
+    async def _see(self) -> None:
         last_count_at = time.monotonic()
         while True:
             if self.source == "camera":
@@ -468,7 +482,7 @@ def status() -> dict:
 
 
 @app.post("/stop")
-def stop() -> dict:
+async def stop() -> dict:   # on the event loop, so it can't land between act()'s check and its tick
     player.stop("stopped with /stop")
     return player.status()
 

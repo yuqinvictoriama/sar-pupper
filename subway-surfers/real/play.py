@@ -435,6 +435,8 @@ class Bridge:
                             await self.to_panel("message", message)
             except (OSError, websockets.WebSocketException):
                 pass
+            except Exception:   # a bad message or a key press that failed: log it and reconnect, don't die
+                log.exception("link to Pupper's server failed")
             if self.socket is not None:
                 log.info("lost Pupper's server; trying again")
             self.socket = None

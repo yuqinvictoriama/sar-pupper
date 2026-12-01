@@ -176,6 +176,7 @@ class Surfer:
         self.home: Position | None = None  # where the centre lane is (set when a game starts)
         self.heading: float | None = None  # IMU heading at the start of the game (degrees)
         self.show: tuple[float, dict] | None = None  # (when, message): the game hears of a trick then
+        self.run_clock = 0.0      # when the game began: the run-in-place sway keeps this one rhythm
 
     # -------------------------------------------------------------- timing
     def timing(self) -> Timing:
@@ -196,6 +197,7 @@ class Surfer:
     def start(self, now: float) -> None:
         """Begin a game: this spot is the centre lane."""
         self.state, self.since, self.lane, self.home = State.RUN, now, 1, None
+        self.run_clock = now
         self.heading = None   # taken on the first tick, from the IMU
 
     def stop(self) -> None:
@@ -283,8 +285,10 @@ class Surfer:
         turn = self.turn_back() if steer is None and self.state in (State.RUN, State.SHUFFLE) else 0.0
 
         if self.state == State.RUN:
-            # Left, right, left, right: stepping without going anywhere.
-            vy = run_vy(elapsed)
+            # Left, right, left, right: stepping without going anywhere. The rhythm runs on the game's
+            # clock, not this state's: restarting it after every move always began with a step left,
+            # so a busy game drifted left (0.6 m of command in 20 s). Eased in after a move.
+            vy = run_vy(now - self.run_clock) * min(1.0, elapsed / RUN_RAMP_S) if RUN_RAMP_S > 0 else run_vy(now - self.run_clock)
             wz = turn
             if steer and any(steer):
                 vx, vy, wz = steer

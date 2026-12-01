@@ -346,6 +346,9 @@ class Pupper:
             await asyncio.sleep(wait)
 
     async def _switch_to(self, target: str | None) -> Result:
+        began = time.monotonic()
+        # The e-stop runs on its own; a stand-up already under way must not undo it.
+        stopped = lambda: target is not None and self.estop_at >= began
         states = await self._controller_states()
         if not states:
             return Result(False, "controller_manager is not running; is the robot stack launched? (pupper/stack.sh start)")
@@ -374,6 +377,8 @@ class Pupper:
                 return Result(False, f"could not load {target}; see the robot log")
         if states.get(WALK_CONTROLLER) == "active" and self.walk_since is None:
             self.walk_since = time.monotonic() - WALK_READY_S   # it was walking before we looked
+        if stopped():
+            return Result(False, "e-stop pressed during the stand-up")
         activate, deactivate = plan_switch(states, self.leg_controllers, target)
         if activate or deactivate:
             res = await self._switch(activate, deactivate)
@@ -385,6 +390,9 @@ class Pupper:
                 self.walk_since = time.monotonic()
             if WALK_CONTROLLER in deactivate:
                 self.walk_since = None
+        if stopped():   # it came while the switch was on its way: relax again
+            await self._relax_after_estop()
+            return Result(False, "e-stop pressed during the stand-up")
         if self.fallen and target is None:
             return Result(True, "motors relaxed; Pupper is still on its side")   # stays FALLEN until a safe stand-up
         self.state = WALKING if target else IDLE
