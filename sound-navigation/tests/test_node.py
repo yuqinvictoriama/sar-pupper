@@ -134,12 +134,13 @@ def test_node_with_motion_turns_walks_and_arms_the_dodge_on_the_teams_signal(tmp
         r.bus.publish("/sound/bearing", fake_ros.String(data='{"bearing": 0}'))
         r.run(0.6)
         states.append(json.loads(r.sent("/nav/state")[-1].data)["state"])
-        if states[-1] == "ZONE1":
-            break
-    assert "ORIENT" in states and "CONFIRM" in states               # stepped toward it, stopped, listened
-    r.run(1.0)
+        if "CONFIRM" in states and states[-1] == "ORIENT":
+            break                                                   # listened, and stepping again
+    # stepped toward it, stopped, listened, stepped again: never a line of its own (seek.until_told)
+    assert "ORIENT" in states and "CONFIRM" in states and not {"ZONE1", "REFIX", "ZONE2"} & set(states)
+    r.cmd("straight"); r.run(1.0)                                   # the team: walk straight on
     state = json.loads(r.sent("/nav/state")[-1].data)
-    assert state["state"] == "ZONE1" and r.sent("/nav_cmd_vel")[-1].linear.x > 0.2
+    assert state["state"] == "ZONE2" and r.sent("/nav_cmd_vel")[-1].linear.x > 0.2
     assert r.sent("/terrain/mode")[-1].data == "report" and r.armed() is False
     assert not any(e.get("dry_run") for e in r.events())
     r.cmd("end"); r.run(3.0)

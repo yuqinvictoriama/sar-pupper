@@ -38,9 +38,13 @@ sound:
 seek:
   step_m: 0.3                     # m walked toward the voice between two listens (about 2 s of walking)
   listen_s: 6.0                   # s standing still to listen at most (calls every 5 s); ends at the first good bearing
-  blend: 0.25                     # a running mean of the bearings taken in; the newest weighs at least this
-  accept_deg: 35.0                # further than this from the estimate a bearing is an echo, unless it repeats
-  max_steps: 6                    # then it commits to its line anyway (the listening stops correct it on the way)
+  # true (30 Nov evening, from the live demo): listen, turn to what it heard, walk step_m, again, for the whole
+  # run. Never commits to a line by itself, so no relisten stops and no second listen. Stands still while dodging
+  # is armed; stops stepping for good on `pupper straight` (walks straight on to the cover) or `found` / `end`.
+  until_told: true
+  blend: 1.0                      # weight of the newest bearing (1.0: turn fully to what it just heard)
+  accept_deg: 45.0                # further than this from where it is heading a bearing is an echo, unless it repeats
+  max_steps: 6                    # until_told false only: then it commits to its line anyway
 
 # The partner's four-microphone script (sound-localization/localize_angle.py), as robot/sound_node.py runs it.
 # Each value goes on its command line unchanged; these are his script's own defaults.

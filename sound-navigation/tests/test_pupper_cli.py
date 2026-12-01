@@ -214,3 +214,9 @@ def test_no_answer_after_a_send_is_a_failure(capsys):
     r.tick = tick
     assert r.run("pause") == 1
     assert "SENT, BUT NO ANSWER" in capsys.readouterr().out
+
+
+def test_straight_is_a_command():
+    cli = load_cli()
+    assert cli.to_command(["straight"]) == "straight" and cli.valid_command("straight")
+    assert cli.cli_form("straight") == "pupper straight"

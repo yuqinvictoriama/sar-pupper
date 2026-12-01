@@ -136,11 +136,23 @@ def test_the_lines_are_the_personalitys():
 
 
 # ------------------------------------------------------------------ the mission, state by state
+# The step-and-listen of 30 Nov afternoon, which commits to a line (relisten stops, a second listen at 2 m).
+# Most tests below were written for it and still check it; the demo now steps until told (seek.until_told),
+# tested by the tests named "until told".
+LINE = {"seek": {"until_told": False, "blend": 0.25, "accept_deg": 35.0}}
+
+
+def line_cfg(**over):
+    cfg = apply(DemoConfig(), LINE)
+    return apply(cfg, over) if over else cfg
+
+
 class Rig:
-    """Feeds the mission by hand. The 'robot' stands wherever the test says it stands."""
+    """Feeds the mission by hand. The 'robot' stands wherever the test says it stands.
+    cfg None: the 30 Nov afternoon flow (LINE). The demo's own flow: Rig(cfg=DemoConfig())."""
 
     def __init__(self, motion=True, cfg=None, alive=None, walking=True):
-        self.m = M.Mission(cfg or DemoConfig(), motion=motion)
+        self.m = M.Mission(cfg or line_cfg(), motion=motion)
         self.t = 100.0
         self.yaw = 0.0
         self.alive = dict(alive or ALIVE)
@@ -233,7 +245,7 @@ def test_listening_states_hold_the_legs_so_gemini_cannot_walk_pupper_off():
     r = Rig()
     r.to_seek()
     assert r.out.cmd == M.ZERO and r.out.terrain_mode == "off" and r.out.arm_dodge is False
-    quiet = Rig(cfg=apply(DemoConfig(), {"safety": {"hold_still": False}}))
+    quiet = Rig(cfg=apply(line_cfg(), {"safety": {"hold_still": False}}))
     quiet.to_seek()
     assert quiet.out.cmd is None                    # as before 29 Nov: nothing at all on the mux input
 
@@ -362,7 +374,7 @@ def test_an_estimate_from_one_bearing_gives_way_to_the_next_one():
 
 
 def test_nothing_heard_at_its_stops_it_steps_on_and_commits_after_max_steps():
-    r = Rig(cfg=apply(DemoConfig(), {"seek": {"max_steps": 3}}))
+    r = Rig(cfg=apply(line_cfg(), {"seek": {"max_steps": 3}}))
     r.to_seek()
     r.cry(-30.0, n=1)
     for _ in range(400):
@@ -412,7 +424,7 @@ def test_a_bearing_by_hand_is_the_line_at_once_while_stepping_or_walking():
 
 def test_listening_stops_on_the_way_turn_the_line_toward_the_voice():
     # (the steps of the search already took it about 0.6 m along; the stops must come before the second listen at 2.1 m)
-    r = Rig(cfg=apply(DemoConfig(), {"relisten": {"every_m": 0.4}}))
+    r = Rig(cfg=apply(line_cfg(), {"relisten": {"every_m": 0.4}}))
     r.to_zone1()
     line0 = r.m.reck.line.heading
     r.m.reck.set_s(r.m.relisten_mark + 0.45); r.tick(0.1)
@@ -432,7 +444,7 @@ def test_listening_stops_on_the_way_turn_the_line_toward_the_voice():
 
 
 def test_far_off_at_a_stop_takes_two_that_agree_and_a_big_turn_is_capped():
-    r = Rig(cfg=apply(DemoConfig(), {"relisten": {"every_m": 0.3}}))
+    r = Rig(cfg=apply(line_cfg(), {"relisten": {"every_m": 0.3}}))
     r.to_zone1()                                                    # a line three bearings strong
     line0 = r.m.reck.line.heading
     r.m.reck.set_s(r.m.relisten_mark + 0.35); r.tick(1.5)
@@ -445,7 +457,7 @@ def test_far_off_at_a_stop_takes_two_that_agree_and_a_big_turn_is_capped():
 
 
 def test_a_line_set_on_one_bearing_gives_way_to_the_next_one_heard():
-    r = Rig(cfg=apply(DemoConfig(), {"relisten": {"every_m": 0.3}, "seek": {"max_steps": 1}}))
+    r = Rig(cfg=apply(line_cfg(), {"relisten": {"every_m": 0.3}, "seek": {"max_steps": 1}}))
     r.to_seek()
     r.cry(0.0, n=1)
     for _ in range(400):                                            # one step, nothing more heard: commits on it
@@ -533,7 +545,7 @@ def test_a_stop_on_the_first_step_is_not_arriving_and_dodging_can_be_armed():
 
 def by_distance():
     """The behaviour before 2026-11-29: dodging armed by distance."""
-    return apply(DemoConfig(), {"gauntlet": {"team_signal": False}})
+    return apply(line_cfg(), {"gauntlet": {"team_signal": False}})
 
 
 def test_second_listen_redraws_the_line():
@@ -592,7 +604,7 @@ def test_it_stops_at_the_cover_and_waits_for_the_operator():
 def test_it_homes_on_the_middle_of_the_cover_once_seen():
     """30 Nov: the cover's bearing from the nose was taken as an angle from the line, so Pupper turned only part
     of the way toward a cover it had seen, and walked past it."""
-    r = Rig(cfg=apply(DemoConfig(), {"relisten": {"enabled": False}}))
+    r = Rig(cfg=apply(line_cfg(), {"relisten": {"enabled": False}}))
     r.to_zone2()
     r.yaw = D(-10)                                  # 10 degrees right of its line
     r.obstacles = [cover(2.0, bearing=15.0)]        # the cover 15 degrees left of the nose
@@ -639,7 +651,7 @@ def test_projectiles_while_it_steps_it_stands_then_listens():
 
 def test_the_team_arms_and_disarms_dodging_wherever_pupper_is():
     """With stand_for_throws off: it keeps walking to the voice while dodging (before 29 Nov evening)."""
-    r = Rig(cfg=apply(DemoConfig(), {"gauntlet": {"stand_for_throws": False}}))
+    r = Rig(cfg=apply(line_cfg(), {"gauntlet": {"stand_for_throws": False}}))
     r.to_zone1()
     assert r.out.arm_dodge is False and r.out.terrain_mode == "report"
     r.tick(0.2, commands=["throws_on"])
@@ -715,7 +727,7 @@ def test_the_end_of_the_floor_and_a_quiet_camera():
     assert "end_of_floor" in r.events and "arrived" not in r.events
     r.tick(5.0)
     assert r.out.cmd == M.ZERO and r.events.count("end_of_floor") == 1
-    r2 = Rig(cfg=apply(DemoConfig(), {"relisten": {"enabled": False}}))
+    r2 = Rig(cfg=apply(line_cfg(), {"relisten": {"enabled": False}}))
     r2.to_zone2()
     r2.terrain["scan_fresh"] = False                # blind: it cannot see the cover, so it stands still
     r2.m.reck.set_s(6.05); r2.tick(0.5)
@@ -730,7 +742,7 @@ def test_a_stale_scan_stops_the_walk_even_with_terrain_alive():
     fresh scan comes, walks on when one does, and says HOLD if none comes within safety.scan_hold_s."""
     sf = DemoConfig().safety
     for stage in ("ZONE1", "ZONE2"):
-        r = Rig(cfg=apply(DemoConfig(), {"relisten": {"enabled": False}}))
+        r = Rig(cfg=apply(line_cfg(), {"relisten": {"enabled": False}}))
         r.terrain["scan_age"] = 0.1
         r.tick(commands=["goto:" + stage]); r.tick(0.5)
         assert r.m.state == stage and r.out.cmd[0] > 0
@@ -763,7 +775,7 @@ def test_navigation_is_never_told_where_the_survivor_is():
     """The same run, with the survivor's place in the config moved from 3 m to 9 m: navigation does
     exactly the same, command for command. It only finds the survivor by sound and sight."""
     def run(cover_near):
-        r = Rig(cfg=apply(DemoConfig(), {"course": {"cover_near": cover_near, "length": cover_near - 0.4}}))
+        r = Rig(cfg=apply(line_cfg(), {"course": {"cover_near": cover_near, "length": cover_near - 0.4}}))
         r.to_zone1(bearing=40.0)
         trace = []
         for k in range(400):
@@ -888,3 +900,89 @@ def test_dodging_can_be_armed_by_hand_outside_a_run_but_never_in_comfort():
     c.tick(commands=["goto:RESCUE"]); c.tick(0.5)
     c.tick(0.2, commands=["throws_on"])
     assert c.m.throws is False and c.out.arm_dodge is False          # the game has the legs in comfort
+
+
+# ------------------------------------------------------------------ until told (the demo since 30 Nov evening)
+def test_until_told_it_listens_turns_and_steps_and_never_commits_by_itself():
+    """From the live demo: too many stages and stops to follow the voice. Now: listen, turn to it, walk
+    seek.step_m, again, for as long as the run lasts. No line, no listening stops, no second listen."""
+    r = Rig(cfg=DemoConfig())
+    r.to_seek()
+    r.cry(0.0, n=1)
+    seen = set()
+    for _ in range(r.m.cfg.seek.max_steps + 3):     # agreeing bearings, more than ever committed before
+        r.until_listening()
+        seen.add(r.m.state)
+        r.cry(0.0, n=1)
+        seen.add(r.m.state)
+    assert seen <= {M.ORIENT, M.CONFIRM} and r.m.steps > r.m.cfg.seek.max_steps
+    assert "line_set" not in r.events and "relisten" not in r.events and "refix" not in r.events
+    assert abs(r.m.reck.s - r.m.steps * r.m.cfg.seek.step_m) < 0.1 * r.m.steps     # about 0.3 m a step
+
+
+def test_until_told_it_turns_fully_to_what_it_just_heard():
+    r = Rig(cfg=DemoConfig())
+    r.to_seek()
+    r.cry(0.0, n=1)
+    r.until_listening()
+    facing = r.yaw
+    r.cry(30.0, n=1)                                # 30 degrees to the left now
+    assert r.m.state == M.ORIENT and abs(diff(r.m.target, facing + D(30))) < D(1)
+    r.tick(0.3)
+    assert r.out.cmd[2] > 0                         # turning left toward it
+    r.until_listening()
+    r.cry(-100.0, n=1)                              # far behind it, once: an echo, it keeps its way
+    assert "echo_ignored" in r.events and r.m.state == M.CONFIRM
+
+
+def test_until_told_nothing_heard_it_steps_on_the_way_it_was_going():
+    r = Rig(cfg=DemoConfig())
+    r.to_seek()
+    r.cry(-20.0, n=1)
+    heading = r.m.target
+    r.until_listening()
+    r.tick(r.m.cfg.seek.listen_s + 0.2)
+    assert "listen_quiet" in r.events and r.m.state == M.ORIENT and r.m.target == heading
+
+
+def test_dodge_arm_stops_the_stepping_and_disarm_listens_and_steps_again():
+    r = Rig(cfg=DemoConfig())
+    r.to_seek()
+    r.cry(0.0, n=1)
+    r.tick(0.5)
+    r.tick(0.2, commands=["throws_on"])
+    s = r.m.reck.s
+    r.tick(5.0)
+    assert r.out.cmd == M.ZERO and r.out.arm_dodge is True and abs(r.m.reck.s - s) < 0.02    # stands and dodges
+    r.tick(0.2, commands=["throws_off"])
+    assert r.m.state == M.CONFIRM and r.out.arm_dodge is False                  # listens first
+    r.until_listening()
+    r.cry(10.0, n=1)
+    assert r.m.state == M.ORIENT                                                # and steps toward it again
+
+
+def test_straight_ends_the_stepping_and_walks_on_without_stopping_to_listen():
+    r = Rig(cfg=DemoConfig())
+    r.to_seek()
+    r.cry(25.0, n=1)
+    r.until_listening()
+    heading = r.m.target
+    r.tick(0.2, commands=["straight"])
+    assert r.m.state == M.ZONE2 and "line_set" in r.events
+    assert abs(diff(r.m.reck.line.heading, heading)) < D(1)
+    r.tick(20.0)
+    assert r.m.state == M.ZONE2 and r.out.cmd[0] > 0.2                          # still walking, forward
+    assert "relisten" not in r.events and "refix" not in r.events
+    r.obstacles = [cover(0.4)]
+    r.tick(0.5)
+    assert r.out.cmd == M.ZERO and "blocked" in r.events                        # stops at the cardboard
+    r.tick(commands=["found"])
+    assert r.m.state == M.RESCUE
+
+
+def test_straight_from_seek_walks_the_way_its_nose_points():
+    r = Rig(cfg=DemoConfig())
+    r.yaw = D(50)
+    r.to_seek()
+    r.tick(0.2, commands=["straight"])
+    assert r.m.state == M.ZONE2 and abs(diff(r.m.reck.line.heading, D(50))) < D(1)

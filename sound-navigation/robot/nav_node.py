@@ -15,7 +15,8 @@ In
   /dodge/state, /dodge/event
   /emergency_stop
   /nav/command (std_msgs/String)  start | start! | pause | resume | end | abort | found | motion_on | motion_off |
-                                  goto:<STATE> | bearing:<degrees, left positive> | throws_on | throws_off
+                                  goto:<STATE> | bearing:<degrees, left positive> | throws_on | throws_off |
+                                  straight (stop following the voice: walk straight on to the cover)
                                   ("start!" starts even if a preflight check other than the IMU fails;
                                    "found" (or "phrase") ends the search from any state of a run: comfort;
                                    "bearing:" stands in for the sound module)

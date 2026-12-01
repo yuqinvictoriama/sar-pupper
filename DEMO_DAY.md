@@ -45,8 +45,8 @@ In simulation, with step and listen (360 runs): Pupper's first step comes a medi
 | 1 | Pupper stands on the start mark, facing any way | Operator: `bash robot/stand_up.sh` (T1), then `motion on` and `start` (T2) |
 | 2 | Pupper: "Pupper, on duty. If you need help, call out. I will come to your voice." | The recorded voice |
 | 3 | The survivor, behind the cardboard, calls **"Help!" every 5 s**, starting once Pupper has finished speaking | Max's sound script |
-| 4 | Pupper: "I hear you. Keep calling. I'm coming to you." It turns towards the voice and **steps 0.3 m**, stops and listens (up to 6 s), and steps again, until 3 bearings agree within 15° (at most 6 steps) | Navigation's step and listen |
-| 5 | It walks its line, **stopping every metre for up to 6 s to listen** and turning towards the voice. At about 2 m: "Call out again, so I can find you." | Navigation. These stops are the design, not a fault |
+| 4 | Pupper: "I hear you. Keep calling. I'm coming to you." Then, over and over: it **turns to the voice, walks 0.3 m, stops and listens** (up to 6 s), and turns again (since the 30 Nov evening: no line, no stops every metre, no second call at 2 m) | Navigation's listen, turn, step |
+| 5 | Optional: it keeps doing that until the team says otherwise. `python3 tools/pupper straight` stops the turning: it walks straight on the way it is heading and still stops for the cardboard | Operator, T2, only if wanted |
 | 6 | At the 3 m strips Pupper **stops and stands still**; the throwers lob about four balls and it dodges each one | Operator: `python3 tools/pupper dodge arm`; throwers throw only once the live view says `ARMED` |
 | 7 | The throws end; the survivor calls "Help!"; Pupper listens once, turns to the voice and walks on | Operator: `python3 tools/pupper dodge disarm` |
 | 8 | Pupper sees the cardboard and stands still about 0.6 m in front of it. It does **not** decide it has arrived and says nothing: the operator decides | Terrain agility sees it; navigation stands still while it is there |

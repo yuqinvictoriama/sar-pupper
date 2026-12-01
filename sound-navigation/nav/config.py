@@ -59,9 +59,16 @@ class Seek:
     never came, and it stood there."""
     step_m: float = 0.3             # m walked toward the voice between two listens (about 2 s of walking)
     listen_s: float = 6.0           # s standing still to listen at most (the survivor calls every 5 s); ends at the first good bearing
-    blend: float = 0.25             # a running mean of the bearings taken in; the newest weighs at least this
-    accept_deg: float = 35.0        # further than this from the estimate a bearing is an echo, unless it repeats
-    max_steps: int = 6              # then it commits to its line anyway (the listening stops correct it on the way)
+    # 30 Nov evening, from the live demo: the search had too many stages and stops to follow the voice. Now
+    # (until_told) Pupper only listens, turns to what it heard, walks step_m, and does it again, for as long as
+    # the run lasts. It never commits to a line by itself (no relisten stops, no second listen at 2 m). It stops
+    # stepping while dodging is armed (gauntlet.stand_for_throws), and for good on `pupper straight` (it then
+    # walks straight on, stopping for the cover) or `found` / `end`. False: the step-and-listen of 30 Nov
+    # afternoon, which commits after sound.min_bearings agree or max_steps.
+    until_told: bool = True
+    blend: float = 1.0              # weight of the newest bearing (1.0: turn fully to what it just heard)
+    accept_deg: float = 45.0        # further than this from where it is heading a bearing is an echo, unless it repeats
+    max_steps: int = 6              # until_told false only: then it commits to its line anyway
 
 
 @dataclass

@@ -5,6 +5,14 @@
     any active state <-> PAUSED (joystick, e-stop, fall, operator)     any active state -> HOLD (needs a person)
     any state of a run -> RESCUE (the operator's "found")              ARRIVE -> back to where it was (resume)
 
+Until told (30 Nov evening, from the live demo: too many stages and stops to follow the voice; seek.until_told).
+Pupper listens (SEEK, then CONFIRM after each step), turns fully to what it heard (seek.blend 1.0), walks
+seek.step_m (ORIENT), and does it again for the whole run. A bearing more than seek.accept_deg off its way
+counts only if it repeats. It never commits to a line by itself, so ZONE1 and REFIX (and their listening stops)
+are not used. While dodging is armed it stands (gauntlet.stand_for_throws), then listens and steps again.
+The operator's `straight` ends the stepping: it walks straight on in ZONE2, which stops for the cardboard.
+What follows describes until_told false, the flow of the 30 Nov afternoon, still there for comparison.
+
 Step and listen (2026-11-30). As soon as one usable bearing is heard Pupper turns toward it and walks a
 short step (seek.step_m), stops, listens (CONFIRM, up to seek.listen_s), takes the new bearing into what
 it believes (blended; one far from the estimate is an echo unless it repeats), and steps again. Once
@@ -239,6 +247,14 @@ class Mission:
                 self._go(DONE)
         elif text in ("found", "phrase"):
             self._found()
+        elif text == "straight":
+            # Stop following the voice: walk straight on from here, the way it is heading (the gauntlet's walk,
+            # which stops for the cover or anything in the lane). From seek, straight ahead of its nose.
+            if self.state in STEPPING or self.state == SEEK:
+                heading = self.target if self.state in STEPPING and self.target is not None else inp.yaw
+                if self.state == SEEK:
+                    self.reck.yaw = inp.yaw
+                self._commit(heading, max(1, self.support), "straight")
         elif text in ("throws_on", "throws_off"):
             on = text == "throws_on"
             # On in a run, or outside one (idle: dodging alone, like projectile-dodging's `watch.sh arm`). Never
@@ -456,7 +472,11 @@ class Mission:
         if op is not None:
             self._note("fix", bearing=round(math.degrees(diff(op.heading, inp.yaw))), count=1, spread=0.0)
             self._say("heard")
-            self._commit(op.heading, 2, "operator")
+            if self.cfg.seek.until_told:
+                self.target, self.support, self.taken = op.heading, 2, 1
+                self._begin_step(inp)
+            else:
+                self._commit(op.heading, 2, "operator")
             return None
         if self.new_used:
             # One usable bearing is enough to set off: turn toward it and take a step, then listen again.
@@ -534,7 +554,7 @@ class Mission:
                 self._note("estimate", heading=round(math.degrees(diff(self.target, inp.yaw))), count=self.support,
                            off=round(math.degrees(off)), why="repeated")
                 decided = True
-            elif abs(off) > accept and self.support < 2:
+            elif abs(off) > accept and self.support < 2 and not sk.until_told:
                 # what it believed rests on one bearing: no better than this one. Turn to the newer
                 self.target, self.support, self.taken = h, 1, 1
                 self._note("estimate", heading=round(math.degrees(diff(self.target, inp.yaw))), count=1,
@@ -551,6 +571,9 @@ class Mission:
             else:
                 self.echoes += 1
                 self._note("echo_ignored", off=round(math.degrees(off)))
+        if decided and sk.until_told:
+            self._begin_step(inp)                   # turn to it and step: no line until the team says so
+            return None
         if decided:
             if self._agree(self.target) >= cfg.min_bearings:
                 self._commit(self.target, self._agree(self.target), "agreed")
@@ -564,7 +587,7 @@ class Mission:
         if heard_for >= sk.listen_s or inp.t - self.t_state > sk.listen_s + 15.0:
             # nothing (or only an echo) at this stop: carry on toward what it believes
             self._note("listen_quiet", s=round(self.reck.s, 2))
-            if self.steps >= sk.max_steps:
+            if self.steps >= sk.max_steps and not sk.until_told:
                 self._commit(self.target, self.support, "steps")
             else:
                 self._begin_step(inp)
@@ -586,14 +609,19 @@ class Mission:
         self.collector.clear()
         self._note("line_set", heading=round(math.degrees(diff(heading, self.reck.yaw)), 1), count=support,
                    steps=self.steps, why=why)
-        self._go(ZONE1)
+        # until_told: the team said "straight". Walk on without listening (no relisten stops, no second listen):
+        # the gauntlet's walk, which stops for the cover or anything in the lane.
+        self._go(ZONE2 if self.cfg.seek.until_told else ZONE1)
 
     def _operator_line(self, inp: Inputs) -> bool:
         """A bearing given by hand (tools/pupper bearing) while Pupper steps or walks: it is the line now."""
         op = self._operator_fix(inp)
         if op is None:
             return False
-        if self.state in STEPPING:
+        if self.state in STEPPING and self.cfg.seek.until_told:
+            self.target, self.support, self.taken = op.heading, 2, 1
+            self._begin_step(inp)                   # a direction given by hand: step that way, keep listening
+        elif self.state in STEPPING:
             self._commit(op.heading, 2, "operator")
         else:
             self.reck.set_line(op.heading)
@@ -896,7 +924,8 @@ class Mission:
             # the dodge has the legs; keep the wish alive so the mux hands straight back
             self.relisten_until = None
             return line_command(self.reck.d, self.reck.heading_error, cfg.walk.gauntlet, cfg.walk)
-        stop = self._relisten(inp, may_start=True)
+        # until_told: the team said "straight" (or jumped here): no more listening stops on the way
+        stop = self._relisten(inp, may_start=not self.cfg.seek.until_told)
         if stop is not None:
             return stop
         if home is not None:

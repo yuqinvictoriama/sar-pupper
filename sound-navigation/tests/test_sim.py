@@ -13,14 +13,28 @@ try:
 except ImportError as exc:                              # terrain-agility not beside this folder
     pytest.skip(f"course simulator not importable: {exc}", allow_module_level=True)
 
-from nav.config import DemoConfig  # noqa: E402
+from nav.config import DemoConfig, apply  # noqa: E402
+
+
+def line():
+    """The step-and-listen of 30 Nov afternoon, which commits to a line. The tests that name a line, a second
+    listen or zone 2 check that flow; the demo itself steps until told (seek.until_told)."""
+    return apply(DemoConfig(), {"seek": {"until_told": False, "blend": 0.25, "accept_deg": 35.0}})
 
 ORDER = ["start", "heard", "line_set", "refix", "blocked", "saved"]
 CARTON = {"name": "carton", "depth": 0.348, "width": 0.455}
 
 
+def test_until_told_one_run_steps_to_the_voice_and_stops_at_the_cover():
+    res = CourseSim(DemoConfig(), SimOptions(seed=2)).run()
+    names = [n for _, n in res["events"]]
+    assert names.index("heard") < names.index("step") < names.index("blocked") < names.index("saved"), names
+    assert names.count("step") >= 10 and "line_set" not in names and "relisten" not in names and "refix" not in names
+    assert res["reached"] and res["found_by"] == "found" and not res["touched_cover"]
+
+
 def test_one_run_goes_through_every_stage_in_order():
-    res = CourseSim(DemoConfig(), SimOptions(seed=1)).run()
+    res = CourseSim(line(), SimOptions(seed=1)).run()
     names = [n for _, n in res["events"]]
     at = [names.index(n) for n in ORDER]
     assert at == sorted(at), names
@@ -54,7 +68,7 @@ def test_it_finds_the_survivor_wherever_they_are():
     """The room's survivor moved nearer and farther: navigation is not told (it never reads the
     course's cover_near), and still ends in front of the cover by sound and sight."""
     for cover_near in (3.6, 7.0):
-        cfg = DemoConfig()
+        cfg = line()
         cfg.course.cover_near, cfg.course.length = cover_near, cover_near - 0.4
         if cover_near < 5.0:        # the (simulated) team ends the throws before Pupper reaches the cover
             cfg.course.throw_from, cfg.course.throw_to = 2.2, 2.9
@@ -63,7 +77,7 @@ def test_it_finds_the_survivor_wherever_they_are():
 
 
 def test_without_the_operator_it_stops_at_the_cover_and_waits():
-    sim = CourseSim(DemoConfig(), SimOptions(seed=3, operator=False))
+    sim = CourseSim(line(), SimOptions(seed=3, operator=False))
     res = sim.run(max_time=420.0)
     c = sim.cfg.course
     # it stands in front of the cover, in its walking stage, and never decides it has arrived (30 Nov evening)
@@ -78,13 +92,13 @@ def test_without_the_operator_it_stops_at_the_cover_and_waits():
 
 
 def test_without_the_second_call_it_keeps_its_first_line():
-    res = CourseSim(DemoConfig(), SimOptions(seed=4, second_call=False, keeps_calling=False)).run()
+    res = CourseSim(line(), SimOptions(seed=4, second_call=False, keeps_calling=False)).run()
     names = [n for _, n in res["events"]]
     assert "refix_timeout" in names and res["state"] == "RESCUE"
 
 
 def test_dodging_is_armed_only_while_the_team_throws_and_terrain_never_steers():
-    sim = CourseSim(DemoConfig(), SimOptions(seed=5))
+    sim = CourseSim(line(), SimOptions(seed=5))
     sim.step(); sim.command("motion_on"); sim.command("start!")
     seen = set()
     while sim.t < 400 and sim.mission.state != "RESCUE":
@@ -99,7 +113,7 @@ def test_dodging_is_armed_only_while_the_team_throws_and_terrain_never_steers():
 
 
 def test_a_tap_on_the_joystick_pauses_and_the_run_carries_on():
-    sim = CourseSim(DemoConfig(), SimOptions(seed=6, throws=False))
+    sim = CourseSim(line(), SimOptions(seed=6, throws=False))
     sim.step(); sim.command("motion_on"); sim.command("start!")
     while sim.mission.state != "ZONE2" and sim.t < 300:
         sim.step()

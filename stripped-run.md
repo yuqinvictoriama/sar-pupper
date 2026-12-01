@@ -616,10 +616,8 @@ python3 tools/pupper start
 
 7. **What Pupper does**, as T4 shows it:
    - `SEEK`: stands and listens. No usable bearing in 20 s: "I can't hear anyone yet. Call out if you need help. Still searching." After 60 s it turns a quarter and listens again.
-   - `ORIENT` / `CONFIRM` (**step and listen**): on the first usable bearing it says "I hear you. Keep calling. I'm coming to you.", turns toward it, walks a 0.3 m step, stops and listens (up to 6 s), and steps again. Once 3 bearings agree within 15° (or after 6 steps) it commits to its line.
-   - `ZONE1` (approach): walks the line, and every 1 m **stops for up to 6 s to listen** and turns toward the voice. These stops are normal; do not intervene.
-   - `REFIX` at about 2 m: "Call out again, so I can find you." The survivor calls; Pupper corrects its direction.
-   - `ZONE2` (gauntlet): walks on, with the listening stops.
+   - `ORIENT` / `CONFIRM` (**listen, turn, step**; since the 30 Nov evening the whole search): on the first usable bearing it says "I hear you. Keep calling. I'm coming to you.". Then, over and over: it turns to what it heard, walks 0.3 m, stops and listens (up to 6 s, ending at the first good bearing), and turns to the new bearing. Nothing heard at a stop: it steps on the way it was going. A bearing more than 45° off its way counts only if a second call comes from there too (one alone is taken for an echo). It never commits to a line by itself: no `ZONE1`, no `REFIX`, no stops every metre.
+   - It stops stepping while dodging is armed (step 8), and for good on **`python3 tools/pupper straight`** (T2): no more listening, it walks straight on the way it is heading (`ZONE2`) and still stops for the cardboard. Optional: use it if Pupper is heading for the cardboard and you want it to stop turning. `found` and `end` stop it too.
 
 8. **Projectiles (only with `--dodge`).** As Pupper reaches the **3 m strips** (T4's top line reads about `3.00 m along`), Operator, T2:
 
