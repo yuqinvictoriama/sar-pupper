@@ -584,7 +584,7 @@ tail -f /tmp/sar-demo/robot.log
 
 People: **Operator** at the laptop (STOP, T1, T2, T4, all ssh sessions on the Pupper), behind the start mark; **Survivor** behind the cardboard; **two Throwers** 3 m out on each side, level with the 4 m mark; **Camera**; a **Spotter** near Pupper during stand-up (hands off). There is no gamepad: the operator's stop is `bash robot/relax.sh --now`, typed and unsent in the STOP terminal.
 
-The course (along the line from the start mark): second listen at 2 m; throw strips at 3 m and 5 m; cardboard near face about 5.5 m from the start mark, survivor at about 6 m (about 0.45 m behind the cardboard). Pupper is never told where the survivor is.
+The course (along the line from the start mark): throw strips at 3 m and 5 m; cardboard near face about 5.5 m from the start mark, survivor at about 6 m (about 0.45 m behind the cardboard). Pupper is never told where the survivor is.
 
 1. **Place.** Pupper lying on the start mark, facing any way (a random direction shows the listening). Cardboard standing; the survivor behind it, near its middle, about 0.45 m back. Tape measure removed. Laptop with the operator behind the start mark.
 
@@ -839,7 +839,7 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 - A voice close to Pupper is louder than the survivor's: keep the team away and quiet.
 - Echoes: keep the survivor about 1.5 m from walls and out of corners; do not run the line along a wall.
 - The survivor calls only after Pupper has finished speaking (it does not listen while it talks), and once every 5 s.
-- Pupper stops to listen at every step, every metre and at 2 m. That is the design, not a fault.
+- Pupper stops to listen after every 0.3 m step (up to 6 s, less once it hears a call), all the way to the cardboard, until `python3 tools/pupper straight`. That is the design, not a fault. There are no stops every metre and no second listen at 2 m (since the 30 Nov evening).
 
 **Gemini and the voice**
 - Gemini is off by default (it caused false "found" and language switches). Never add `--gemini`. Never open a browser tab or tunnel to the Pupper's port 8000 during a take: a Gemini app connecting there would start talking.

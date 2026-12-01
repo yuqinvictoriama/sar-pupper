@@ -83,8 +83,8 @@ The layout as measured on the demo floor (29 Nov), along the line from the start
 ```
  start                 2 m        3 m                  5 m ~4.95 m 5.52 m 5.97 m
    X--------------------|----------|--------------------|---P------#####---S   cardboard, survivor S behind it
-   Pupper listens        second     throwers stand level   Pupper
-   (first steps)         listen     with 4 m, 3 m out      stops here
+   Pupper listens, turns,           throwers stand level   Pupper
+   steps 0.3 m, again               with 4 m, 3 m out      stops here
  [laptop and operator behind the start mark, 2 m+ from the line]
 ```
 
@@ -94,7 +94,7 @@ The layout as measured on the demo floor (29 Nov), along the line from the start
 - Nothing within 1 m of the line; nobody within 1.5 m of it. Operator and film camera behind the start mark or behind the throwers.
 - **Nothing on or across the line** up to the cardboard: no tape, cables, rugs or floor seams. Anything tall in the lane stops Pupper; tape strips (about 30 cm) go 1 m to the side.
 - **Floor size, 8 × 7 m:** 0.5 m behind the start, and room to 7.2 m along the line, where Pupper stops whatever happens (`arrive.hard_stop`, a limit for the room, not the survivor's place: on a shorter floor, lower it to where the floor ends). Width: 3 m out to each thrower plus 0.5 m for the basket, on each side.
-- **Why anything with a screen must be 2 m out:** after the second listen, navigation takes any tall thing within 35° of straight ahead and 0.8 m or wider for the cardboard. The camera sees tall things out to 2.5 m, so something 2 m from the line first comes into view 53° off (still 41° off after the worst drift seen in simulation). At 1.5 m it would come into view only 37° off. Keep screens dark or still with no green: the dodge node looks for the balls' green.
+- **Why anything with a screen must be 2 m out:** while Pupper steps toward the voice it stops only for something tall in its lane within 0.6 m, but once the operator sends `python3 tools/pupper straight` navigation takes any tall thing within 35° of straight ahead and 0.8 m or wider for the cardboard, and steers at it. The camera sees tall things out to 2.5 m, so something 2 m from the line first comes into view 53° off (still 41° off after the worst drift seen in simulation). At 1.5 m it would come into view only 37° off. Keep screens dark or still with no green: the dodge node looks for the balls' green.
 - **Arm at the 3 m strips, not later.** Pupper is never armed at the cover: a dodge there can push it into the cardboard (seen in simulation).
 - **At least 2.5 m clear overhead** where they throw: a high lob peaks about 1 m above the hand.
 - **Echoes:** keep the survivor about 1.5 m from walls and out of corners, and do not run the line along a wall. Echoes cause every failure left in simulation.
@@ -210,7 +210,7 @@ The full symptom table is `stripped-run.md` §7.2. The ones most likely on the d
 
 **Survivor**
 - "Help!" once every 5 s, loud and steady, **after Pupper has finished speaking** (it does not listen while it talks), until Pupper stops in front of the cardboard.
-- Keep calling through Pupper's stops: it stops to listen after every step, every metre and at 2 m. After the throws, call straight away: that call re-aims Pupper.
+- Keep calling through Pupper's stops: it stops to listen after every 0.3 m step (up to 6 s, less once it hears a call), all the way to the cardboard. After the throws, call straight away: that call re-aims Pupper.
 - When Pupper stands still in front of the cardboard, call to it (for the film). Saying "You found me, Pupper!" is fine but does nothing: the operator's `found` ends the search.
 - Put the cardboard down slowly, away from Pupper.
 
