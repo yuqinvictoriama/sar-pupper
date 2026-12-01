@@ -131,7 +131,7 @@ class MissionFeed:
             self.last[name] = now
             self.busy_until = now + seconds
         if name == "saved" and by == "gemini":
-            # Only Gemini can ask the questions. If the robot's own voice said steps 1 to 3,
+            # Only Gemini can ask the questions. If the robot's own voice said the comfort line,
             # a Gemini that connects later is not told the steps are done.
             self.saved = True
         return {"success": by != "nobody", "message": message, "line": text, "listeners": listeners,

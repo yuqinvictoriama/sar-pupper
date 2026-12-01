@@ -115,7 +115,7 @@ Rules for the floor:
 | 7 | Walks from the 3.0 m markers to the 5.0 m markers, dodging | "Something flew past me. I'm okay. Still coming." after a dodge | **Throw window.** Throwers follow the throwing rules below |
 | 8 | Stops in front of the cover (it does not decide it has arrived, and says nothing) | – | Throwers stop. Silence |
 | 9 | Holds still and waits for the operator | – | Survivor, still behind the cardboard, calls to Pupper. **The operator sends `found`** (`python3 tools/pupper found`) |
-| 10 | Stops searching and stands still: the comfort state | "I've got you. You're not alone now. I'm staying right here." Then "You did the hard part…", "Breathe with me…", then its questions | **Survivor puts the cardboard down** (slowly, away from Pupper, not onto it), then answers: name, hurt or not, can walk or not, anyone else. The audience may react now |
+| 10 | Stops searching and stands still: the comfort state | "I've got you. You're not alone now. Would you like to play a game with me? It's called Lane Hound, my version of Subway Surfers." (the recorded line; with `--gemini`, "I've got you. You're not alone now." and then its questions) | **Survivor puts the cardboard down** (slowly, away from Pupper, not onto it), then answers: name, hurt or not, can walk or not, anyone else. The audience may react now |
 | 11 | Reports to the team | "Team: survivor found, behind cover…" | Operator sends `end` |
 
 ### The two calls and the end of the search

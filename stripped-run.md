@@ -90,7 +90,7 @@ python3 tools/pupper dodge disarm
 python3 tools/pupper found
 ```
 
-13. Pupper, T2, as soon as the comfort lines have finished (about 10 s): end the run, then motion off.
+13. Pupper, T2, as soon as the comfort line has finished (about 7 s): end the run, then motion off.
 
 ```bash
 python3 tools/pupper end
@@ -401,7 +401,7 @@ bash ~/sar-pupper/projectile-dodging/robot/watch.sh
 
 ### 2.7 Pupper's voice (Gemini off)
 
-The 14 scripted lines are recorded in `sound-navigation/voice-clips/`; `start.sh` copies them into `personality/clips/` with `cp -n` (a recording already on the robot is kept) and prints `voice: N recordings in personality/clips/`. A line with no recording is spoken by espeak-ng, if installed. Pupper:
+The 14 scripted lines are recorded in `sound-navigation/voice-clips/`; `start.sh` copies them into `personality/clips/` (macOS `say`, Samantha: one voice for every line). A different recording already on the robot (an older one, or Gemini's from 29 Nov) is replaced and kept in `personality/clips/replaced/`; `start.sh` says so (`voice: replaced the robot's own saved.wav ...`). Until the 30 Nov night it used `cp -n` and kept them, which is how the comfort line came to play in a deep voice. It prints `voice: N recordings in personality/clips/`. A line with no recording is spoken by espeak-ng, if installed. Pupper:
 
 ```bash
 ls ~/sar-pupper/personality/clips/
@@ -650,9 +650,9 @@ python3 tools/pupper dodge disarm
 python3 tools/pupper found
 ```
 
-   State `RESCUE` (comfort), `/mission/mode` = `comfort`, dodging disarmed. Pupper stands still and says the comfort lines ("I've got you. You're not alone now. ..."). `found` works from any stage of a run, so never send it early by mistake; if you do, `python3 tools/pupper resume` puts the run back where it was (only before `end`).
+   State `RESCUE` (comfort), `/mission/mode` = `comfort`, dodging disarmed. Pupper stands still and says the comfort line, about 7 s: "I've got you. You're not alone now. Would you like to play a game with me? It's called Lane Hound, my version of Subway Surfers." (no breathing exercise since the 30 Nov night). `found` works from any stage of a run, so never send it early by mistake; if you do, `python3 tools/pupper resume` puts the run back where it was (only before `end`).
 
-11. **End the run.** As soon as the comfort lines have finished (about 10 s), Operator, T2:
+11. **End the run.** As soon as the comfort line has finished (about 7 s), Operator, T2:
 
 ```bash
 python3 tools/pupper end
@@ -861,7 +861,7 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 - `tools/pupper` runs only on the Pupper. Each call starts a small ROS node and waits for navigation, so a command takes a moment to answer (expect 1 to 3 s; untimed).
 
 **Power**
-- Battery above 16.5 V before starting (`start.sh` prints it). Time budget for one take: opening line about 5 s; about 1.5 min from `start` to the cover (77 s in a clean simulated take, including about 15 s standing for the throws); comfort lines about 10 s; `play_game.sh` up to about 50 s to open the game page; then the game. If T4 is still in `SEEK` after 60 s with the survivor calling, `end` and restart the take. Keep a charged spare. Changing the battery means `bash stop.sh`, swap, `bash start.sh ...` with homing again.
+- Battery above 16.5 V before starting (`start.sh` prints it). Time budget for one take: opening line about 5 s; about 1.5 min from `start` to the cover (77 s in a clean simulated take, including about 15 s standing for the throws); comfort line about 7 s; `play_game.sh` up to about 50 s to open the game page; then the game. If T4 is still in `SEEK` after 60 s with the survivor calling, `end` and restart the take. Keep a charged spare. Changing the battery means `bash stop.sh`, swap, `bash start.sh ...` with homing again.
 
 ---
 

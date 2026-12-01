@@ -50,7 +50,7 @@ In simulation, with step and listen (360 runs): Pupper's first step comes a medi
 | 6 | At the 3 m strips Pupper **stops and stands still**; the throwers lob about four balls and it dodges each one | Operator: `python3 tools/pupper dodge arm`; throwers throw only once the live view says `ARMED` |
 | 7 | The throws end; the survivor calls "Help!"; Pupper listens once, turns to the voice and walks on | Operator: `python3 tools/pupper dodge disarm` |
 | 8 | Pupper sees the cardboard and stands still about 0.6 m in front of it. It does **not** decide it has arrived and says nothing: the operator decides | Terrain agility sees it; navigation stands still while it is there |
-| 9 | The survivor calls to Pupper (for the film); Pupper says the comfort lines ("I've got you. You're not alone now. ...", about 10 s) | Operator: `python3 tools/pupper found` |
+| 9 | The survivor calls to Pupper (for the film); Pupper says the comfort line, about 7 s, in the same voice as its opening line: "I've got you. You're not alone now. Would you like to play a game with me? It's called Lane Hound, my version of Subway Surfers." | Operator: `python3 tools/pupper found` |
 | 10 | Pupper is laid down and carried to the laptop; the survivor and Pupper play subway surfers (Lane Hound) together | Operator: `end`, `motion off`, `bash robot/relax.sh`, `bash stop.sh` (the demo stack); then on the laptop `sound-navigation/tools/play_game.sh $PUPPER` (the game's own stack: hold Pupper for homing); the survivor presses **Start** on the game's page |
 
 Pupper is **never told where the survivor is**, not the distance and not the direction. It turns to the voice from its own sound fix, and finds the cardboard with its camera at whatever distance it turns up (a tall thing ahead at least 0.8 m wide). The survivor's place in `config/demo.yaml` is only for the simulation and the map.
@@ -130,7 +130,7 @@ All in `stripped-run.md` §2, in this order:
 2. Check GitHub has the code (§2.2); pull on the Pupper (§2.3). **The first pull after the rename is §2.4.**
 3. Tests on the laptop (§2.5).
 4. Hardware (§2.6): battery above 16.5 V; stop `llm-agent`; the DJI receiver in Q mode with all four transmitters linked; **the channel test** (`test_channels.py --device pulse --transmitters 4`; on 29 Nov channel 3 was silent, and then every bearing is rejected); homing; in a new room or light, the dodging colour calibration first (`projectile-dodging/DEPLOY.md`, step C).
-5. The voice (§2.7): `start.sh` copies the 14 recorded lines into `personality/clips/` without overwriting recordings already there. The robot may still hold Gemini's recordings from 29 Nov, which would mix two voices: to use one voice, delete `~/sar-pupper/personality/clips/*.wav` on the robot before starting.
+5. The voice (§2.7): `start.sh` copies the 14 recorded lines into `personality/clips/`, one voice for every line. A different recording already on the robot (Gemini's from 29 Nov, or the old comfort line) is replaced and kept in `personality/clips/replaced/`; nothing needs deleting by hand.
 6. **First session: rehearse** (§2.8): stand up and practise the STOP terminal; the clap test for the sound's direction; a dry run; a walk with no throws (measure where it stops); dodging alone; the game hand-off; then the whole take twice.
 
 ## 6. One take at a glance
@@ -151,7 +151,7 @@ All in `stripped-run.md` §2, in this order:
 | 10 | T2, at the 3 m strips (T4 about `3.00 m along`); answer `y`; throw only once it prints `OK: dodging ARMED` or T4 says `ARMED` | `python3 tools/pupper dodge arm` |
 | 11 | T2, throws over; survivor calls right after | `python3 tools/pupper dodge disarm` |
 | 12 | T2, Pupper stopped in front of the cardboard | `python3 tools/pupper found` |
-| 13 | T2, as soon as the comfort lines have finished (about 10 s) | `python3 tools/pupper end`, then `python3 tools/pupper motion off` |
+| 13 | T2, as soon as the comfort line has finished (about 7 s) | `python3 tools/pupper end`, then `python3 tools/pupper motion off` |
 | 14 | T1: Pupper lies down (wait for `relax: OK ...`), then stop the demo stack; carry Pupper, lying, to the laptop | `bash robot/relax.sh`, then `bash stop.sh` |
 | 15 | T3, laptop, in `/Users/victoriama/Desktop/CS123/pi/sar-pupper`: press Return once someone holds Pupper for homing; then put it down, lying, facing the laptop; Start on the page | `sound-navigation/tools/play_game.sh $PUPPER` |
 | 16 | Stop on the page, Ctrl+C in T3, then T3 | `sound-navigation/tools/play_game.sh $PUPPER --stop` |

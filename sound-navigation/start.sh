@@ -50,10 +50,21 @@ if ! printf '%s' "${PASS[*]:-}" | grep -q -- "--no-sound"; then
     echo "       keeps trying. The cards it sees:"; arecord -l 2>/dev/null | grep "^card" | sed 's/^/         /'
   fi
 fi
-# Pupper's scripted voice (Gemini off): the call-outs recorded on a Mac, for any line the robot has no recording of.
-# cp -n keeps recordings already on the robot (personality/clips/ is not in git).
+# Pupper's scripted voice (Gemini off): the call-outs recorded on a Mac (macOS say, Samantha), one voice for every
+# line. The repo's recordings win (30 Nov night: until then cp -n kept older ones on the robot, and the comfort line played
+# in a different, deep voice). A different recording already on the robot is moved to personality/clips/replaced/,
+# not deleted (personality/clips/ is not in git); lines the repo has no recording of are left alone.
 if [ "${VOICE[0]}" != "--no-voice" ] && [ -d "$HERE/voice-clips" ]; then
-  mkdir -p "$HERE/../personality/clips" && cp -n "$HERE"/voice-clips/*.wav "$HERE/../personality/clips/" 2>/dev/null
+  CLIPS="$HERE/../personality/clips"
+  mkdir -p "$CLIPS"
+  for f in "$HERE"/voice-clips/*.wav; do
+    t="$CLIPS/$(basename "$f")"
+    if [ -f "$t" ] && ! cmp -s "$f" "$t"; then
+      mkdir -p "$CLIPS/replaced" && mv "$t" "$CLIPS/replaced/$(basename "$f" .wav).$(date +%Y%m%d-%H%M%S).wav" \
+        && echo "voice: replaced the robot's own $(basename "$f") (the old one is in personality/clips/replaced/)"
+    fi
+    [ -f "$t" ] || cp "$f" "$t"
+  done
   echo "voice: $(ls "$HERE/../personality/clips/"*.wav 2>/dev/null | wc -l | tr -d ' ') recordings in personality/clips/"
 fi
 echo "sound navigation: robot/start_demo.sh ${VOICE[*]} ${TERRAIN[*]} ${DODGE[*]} ${PASS[*]:-}"

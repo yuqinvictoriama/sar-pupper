@@ -67,11 +67,10 @@ _LIST = [
             refrain=True, interrupts=False, min_gap_s=10.0),
     # Navigation repeats this every 8 s until the survivor answers, so the gap is shorter.
     Callout("arrived", "I'm here. I can't see you. Can you hear me?", status="here", min_gap_s=6.0),
-    # The comfort steps run once. The robot's own voice says steps 1 to 3 (plan: "a recorded
-    # clip of lines 1-3"); the questions need Gemini.
-    Callout("saved", "I've got you. You're not alone now. I'm staying right here. "
-                     "You did the hard part. You kept calling, and that's how I found you. "
-                     "Breathe with me. In. And out. Good.",
+    # The comfort line, said once (30 Nov night: shorter, no breathing exercise, in the same plain voice
+    # as the opening line, and it ends by offering the game). The questions need Gemini.
+    Callout("saved", "I've got you. You're not alone now. "
+                     "Would you like to play a game with me? It's called Lane Hound, my version of Subway Surfers.",
             prompt='do the comfort steps under "When you reach someone".',
             status="here", min_gap_s=120.0),
     Callout("hold", "I've stopped. I need my team. Still here.", min_gap_s=10.0),

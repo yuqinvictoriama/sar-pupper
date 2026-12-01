@@ -23,9 +23,8 @@ FALLBACK_LINES = {
     "no_sound": "I can't hear anyone yet. Call out if you need help. Still searching.",
     "refix": "Call out again, so I can find you.",
     "arrived": "I'm here. I can't see you. Can you hear me?",
-    "saved": "I've got you. You're not alone now. I'm staying right here. "
-             "You did the hard part. You kept calling, and that's how I found you. "
-             "Breathe with me. In. And out. Good.",
+    "saved": "I've got you. You're not alone now. "
+             "Would you like to play a game with me? It's called Lane Hound, my version of Subway Surfers.",
     "hold": "I've stopped. I need my team. Still here.",
     "cancelled": "Team: rescue cancelled. Standing by.",
 }

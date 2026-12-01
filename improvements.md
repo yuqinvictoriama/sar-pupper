@@ -261,7 +261,7 @@ Not changed, by design:
   - Stand up still works.
 - What you lose:
   - the comfort conversation (Pupper's questions to the survivor), free chat, and voice commands;
-  - the three comfort lines ("I've got you. You're not alone now…") remain, as a recording.
+  - the comfort line remains, as a recording (since the 30 Nov night one shorter line in the opening line's voice, no breathing exercise, ending with the offer of Lane Hound).
 - `start.sh` runs this way by default; `--gemini` brings it back.
 - If you do bring Gemini back, start a fresh session before every take: press the power button, then WAKE
   PUPPER.

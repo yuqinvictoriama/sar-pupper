@@ -172,7 +172,8 @@ def test_prompt() -> None:
               refrain in section(p, "Who you are") and refrain in listed)
     reach = section(p, "When you reach someone")
     check("the comfort steps are there, and are done once",
-          all(w in reach for w in ("I've got you", "Breathe with me", "Are you hurt?", "Team: survivor found")) and "once" in reach)
+          all(w in reach for w in ("I've got you", "Are you hurt?", "Team: survivor found", "Lane Hound")) and "once" in reach
+          and "Breathe with me" not in reach)
     # Every quoted line in the prompt is something Pupper may say, except the rule that names the phrase.
     rule = next((line for line in p.splitlines() if f'"{PHRASE}"' in line.lower()), "")
     spoken = re.findall(r'"([^"]*)"', p.replace(rule, ""))
