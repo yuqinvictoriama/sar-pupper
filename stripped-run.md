@@ -502,7 +502,7 @@ The live view of everything (Pupper, T4, in `~/sar-pupper/sound-navigation`; Ctr
 python3 tools/pupper watch
 ```
 
-At the top: the stage, the cue (who does what now), Pupper's last line, the `sound` line (listening or not, the last bearing, marked `(not used: moving or unsure)` when navigation ignored it, the fix and how many bearings it came from, and while turning `going N deg left/right (step N)`), the `terrain` line (the nearest tall obstacle, and the cover's range once seen), the `dodge` line (armed or not, and `(cannot arm: ...)` with the reason) and `systems`. Below: the log, built from navigation's snapshots: the commands sent from any terminal, events, Pupper's lines and stage changes. Lines from before `watch` started are tagged `earlier`. If navigation stops answering, the top line says `NAVIGATION SILENT FOR N s` (or `NO DATA` if it never answered): see section 7.2.
+At the top: the stage, the cue (who does what now), Pupper's last line, the `sound` line (listening or not, the last bearing, marked `(not used: moving or unsure)` when navigation ignored it (since the 30 Nov evening only while Pupper moves or talks: `sound.min_confidence` is 0, so every bearing above the script's loudness threshold is used, whatever its check), the fix and how many bearings it came from, and while turning `going N deg left/right (step N)`), the `terrain` line (the nearest tall obstacle, and the cover's range once seen), the `dodge` line (armed or not, and `(cannot arm: ...)` with the reason) and `systems`. Below: the log, built from navigation's snapshots: the commands sent from any terminal, events, Pupper's lines and stage changes. Lines from before `watch` started are tagged `earlier`. If navigation stops answering, the top line says `NAVIGATION SILENT FOR N s` (or `NO DATA` if it never answered): see section 7.2.
 
 One look instead (Pupper, T2):
 
@@ -542,7 +542,7 @@ Then the bearings, one message per located sound (Pupper):
 ros2 topic echo /sound/bearing
 ```
 
-Clap once 1 m in front of Pupper, then once 1 m to its left. **`bearing` is in degrees, 0 = nose, positive to the RIGHT**, so the front clap reads near 0 and the left clap near −90. `check` other than `ok` means the four delays disagree; navigation will not use that bearing. (In `tools/pupper` the same sound is shown as "N deg left/right", already converted.) The sign has never been checked on the hardware: do this test.
+Clap once 1 m in front of Pupper, then once 1 m to its left. **`bearing` is in degrees, 0 = nose, positive to the RIGHT**, so the front clap reads near 0 and the left clap near −90. `check` other than `ok` means the four delays disagree or the fit is off; since the 30 Nov evening navigation uses that bearing anyway (`sound.min_confidence: 0`), the check is only a label. (In `tools/pupper` the same sound is shown as "N deg left/right", already converted.) The sign has never been checked on the hardware: do this test.
 
 **What Pupper hears, live** (optional, T5 or any spare Pupper terminal; no ROS set-up needed). The sound module writes every bearing it computes to the robot log, with its check (`ok`, `fit` or `inconsistent`), its fit and its loudness (`rms`). The bearings so far (Pupper):
 

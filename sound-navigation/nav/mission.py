@@ -435,7 +435,8 @@ class Mission:
         self.new_used = []
         for b in inp.bearings:
             bearing, conf = float(b[0]), (float(b[1]) if len(b) > 1 else 1.0)
-            used = ok and conf >= cfg.min_confidence
+            # min_confidence 0 (the demo, 30 Nov evening): every bearing is used, whatever the dji checks said
+            used = ok and (cfg.min_confidence <= 0.0 or conf >= cfg.min_confidence)
             heading = wrap(inp.yaw + bearing)
             self.heard.append([inp.t, heading, used])
             if used:

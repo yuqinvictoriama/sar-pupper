@@ -253,3 +253,27 @@ def test_sound_node_publishes_bearings_and_status(monkeypatch):
     assert status["bearings"] == 1 and status["uncertain"] == 1 and status["device"] == "Wireless Mic Rx"
     assert status["alive"] is False                 # no process is running in this test
     assert SoundAdapter(Topics()).from_text(bus.sent["/sound/bearing"][0].data)[0] == pytest.approx(math.radians(-11.2))
+
+
+def test_an_inconsistent_bearing_reaches_navigation_and_is_used(monkeypatch):
+    """30 Nov evening: sound.min_confidence 0. A call above the threshold whose delays do not add up (check
+    "inconsistent", confidence 0) is published by the sound node with its check, and navigation acts on it."""
+    from nav import mission as M
+    bus = fake_ros.install()
+    monkeypatch.setattr(dji_bearing.Localizer, "start", lambda self: None)
+    sys.modules.pop("sound_node", None)
+    sound_node = importlib.import_module("sound_node")
+    node = sound_node.SoundNode()
+    node.localizer.feed(LINE.replace("CH4= +28.70", "CH4=  +0.19"))
+    sent = [json.loads(m.data) for m in bus.sent.get("/sound/bearing", [])]
+    assert len(sent) == 1 and sent[0]["check"] == "inconsistent" and sent[0]["confidence"] == 0.0
+    rad, conf = SoundAdapter(Topics()).from_text(bus.sent["/sound/bearing"][0].data)
+    m = M.Mission(DemoConfig())
+    inp = dict(yaw=0.0, cmd_vel=(0.0, 0.0, 0.0), mux_source="/nav_cmd_vel", terrain={"alive": True},
+               obstacles=[], dodge={}, alive={"imu": True, "walking": True, "sound": True, "terrain": True},
+               walking=True)
+    m.motion = True
+    m.state, m.still_since, m.quiet_until = M.SEEK, 0.0, -1e9
+    m.t_state = 0.0
+    m._listen(M.Inputs(t=5.0, bearings=[(rad, conf)], **inp))
+    assert m.heard[-1][2] is True and m.new_used                   # used, not only logged

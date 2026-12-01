@@ -35,7 +35,8 @@ Each bearing gets a confidence from two checks made here (his numbers are not ch
                                 microphone pair locked onto a wrong peak (SOUND_INTEGRATION.md)
     uncertain      no bearing   his script said "uncertain"
 
-sound.min_confidence (0.5) then decides which are used; all of them are logged.
+sound.min_confidence then decides which are used; all of them are logged. It is 0 in the demo since the
+30 Nov evening: every bearing his script gives (every sound above dji.threshold) is used, whatever its check.
 
 No ROS here: robot/sound_node.py publishes what this returns, and the tests run it on a laptop.
 """

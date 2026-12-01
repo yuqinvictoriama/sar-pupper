@@ -64,7 +64,7 @@ nav/mission.py                             uses a bearing only if Pupper is stil
 | `fit` | 0.3 | fit outside 0.5 … 1.25 | Fit is cos(elevation). On this course the survivor is at most about 35° above the microphones, so a real call fits above 0.8. His own warning starts at 0.15 |
 | (no bearing) | – | his script said "uncertain" | Section 5.7 |
 
-`sound.min_confidence` is 0.5, so only `ok` bearings are used. All of them are logged in `data/runs/*.jsonl` and shown by `tools/pupper watch` (marked "not used" if not used).
+`sound.min_confidence` is **0** since the 30 Nov evening (the team's decision: any sound above `dji.threshold` is good enough to act on), so every bearing is used, `fit` and `inconsistent` ones included; the check is only a label. (From 29 Nov to then it was 0.5: only `ok` bearings were used.) All of them are logged in `data/runs/*.jsonl` and shown by `tools/pupper watch` (marked "not used" if not used: now only while Pupper moves or talks).
 
 ## 3. Files
 

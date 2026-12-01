@@ -986,3 +986,22 @@ def test_straight_from_seek_walks_the_way_its_nose_points():
     r.to_seek()
     r.tick(0.2, commands=["straight"])
     assert r.m.state == M.ZONE2 and abs(diff(r.m.reck.line.heading, D(50))) < D(1)
+
+
+def test_every_bearing_above_the_threshold_is_acted_on_whatever_its_check():
+    """30 Nov evening, the team's decision: sound.min_confidence 0. A bearing the dji checks marked
+    inconsistent (confidence 0) or off in fit (0.3) still turns Pupper and starts a step in the stripped run."""
+    assert DemoConfig().sound.min_confidence == 0.0
+    for conf in (0.0, 0.3):
+        r = Rig(cfg=DemoConfig())                                           # the stripped run's own settings
+        r.to_seek()
+        r.tick(bearings=[(D(40.0), conf)])
+        r.tick(0.5)
+        assert r.m.state == M.ORIENT and "heard" in r.events, conf
+        assert r.m.heard and r.m.heard[-1][2] is True                         # marked used
+    # the old rule still works when asked for (config): a confidence-0 bearing is then only logged
+    r = Rig(cfg=apply(DemoConfig(), {"sound": {"min_confidence": 0.5}}))
+    r.to_seek()
+    r.tick(bearings=[(D(40.0), 0.0)])
+    r.tick(0.5)
+    assert r.m.state == M.SEEK and r.m.heard[-1][2] is False

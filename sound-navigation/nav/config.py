@@ -44,7 +44,8 @@ class Sound:
     min_bearings: int = 3           # bearings that must agree before Pupper commits to its line
     spread_deg: float = 15.0        # they agree if they are within this of one another
     window_s: float = 30.0          # bearings older than this are forgotten (one bearing per call: SOUND_INTEGRATION.md)
-    min_confidence: float = 0.5     # bearings reported with less confidence are logged, not used (dji checks)
+    # 0 since 30 Nov evening: every bearing above the script's RMS threshold is acted on; the dji checks only label it
+    min_confidence: float = 0.0     # bearings reported with less confidence are logged, not used (0 = use all)
     still_s: float = 0.6            # Pupper must have stood still this long for a bearing to count
     no_sound_after_s: float = 20.0  # say "I can't hear anyone yet"
     turn_after_s: float = 60.0      # then turn a quarter and listen again
@@ -86,7 +87,8 @@ class Dji:
     threshold: float = 0.01         # RMS (0..1, all four channels) a sound must reach to be located
     frame_seconds: float = 0.35
     deadband_samples: float = 1.5
-    # Checks made on his numbers (robot/dji_bearing.py): a bearing failing one gets a lower confidence
+    # Checks made on his numbers (robot/dji_bearing.py): a bearing failing one gets a lower confidence (logged;
+    # rejected only when sound.min_confidence is above it)
     fit_low: float = 0.5            # fit magnitude is cos(elevation); his script warns below 0.15, the course never goes below 0.8
     fit_high: float = 1.25          # his script's own limit
     caution_confidence: float = 0.3  # confidence of a bearing whose fit is outside fit_low..fit_high
