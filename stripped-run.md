@@ -103,11 +103,11 @@ python3 tools/pupper motion off
 14. Pupper, T1: lay Pupper down. Wait for `relax: OK ...`. Then stop the demo stack (the game needs its own; section 4, step 12):
 
 ```bash
-bash stop.sh
+bash robot/relax.sh
 ```
 
 ```bash
-bash robot/relax.sh
+bash stop.sh
 ```
 
 15. Laptop, T3, from the repo folder (`cd /Users/victoriama/Desktop/CS123/pi/sar-pupper`): the game. It starts the game's own robot stack: **hold Pupper off the floor for homing** when it asks, then put it down, lying, facing the laptop. Press **Start** on the game page to play.

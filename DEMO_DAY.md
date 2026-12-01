@@ -42,7 +42,7 @@ In simulation, with step and listen (360 runs): Pupper's first step comes a medi
 
 | # | What happens | What makes it happen |
 |---|---|---|
-| 1 | Pupper stands on the start mark, facing any way | Operator: `bash robot/stand_up.sh` (T1), then `motion on` and `start` (T2) |
+| 1 | Pupper stands on the start mark, facing any way | Operator: the stop typed in STOP, then `bash robot/stand_up.sh` (T1), then `motion on` and `start` (T2) |
 | 2 | Pupper: "Pupper, on duty. If you need help, call out. I will come to your voice." | The recorded voice |
 | 3 | The survivor, behind the cardboard, calls **"Help!" every 5 s**, starting once Pupper has finished speaking | Max's sound script |
 | 4 | Pupper: "I hear you. Keep calling. I'm coming to you." Then, over and over: it **turns to the voice, walks 0.3 m, stops and listens** (up to 6 s), and turns again (since the 30 Nov evening: no line, no stops every metre, no second call at 2 m) | Navigation's listen, turn, step |
@@ -118,8 +118,9 @@ The operator's terminals (`stripped-run.md` §1):
 | **STOP** | Laptop, ssh to the Pupper | Only the e-stop, `bash robot/relax.sh --now`, typed and not sent |
 | **T1** | Laptop, ssh to the Pupper | `start.sh`, `stand_up.sh`, `relax.sh`, `stop.sh` |
 | **T2** | Laptop, ssh to the Pupper | `python3 tools/pupper ...`: motion, start, dodge, found, end, pause, resume |
-| **T3** | Laptop | The game: `sound-navigation/tools/play_game.sh $PUPPER` |
+| **T3** | Laptop, in `/Users/victoriama/Desktop/CS123/pi/sar-pupper` | The game: `sound-navigation/tools/play_game.sh $PUPPER` |
 | **T4** | Laptop, ssh to the Pupper | The live view: `python3 tools/pupper watch` |
+| **T5** (optional) | Laptop, ssh to the Pupper | What Pupper hears: `tail -n 20 -f /tmp/sar-demo/robot.log \| grep --line-buffered "bearing"` (degrees positive to the RIGHT; `stripped-run.md` §3.3) |
 
 ## 5. Set-up, once per session
 
@@ -134,24 +135,27 @@ All in `stripped-run.md` §2, in this order:
 
 ## 6. One take at a glance
 
-`stripped-run.md` §0 is the cheat sheet and §4 the full steps. On the Pupper, every terminal is in `~/sar-pupper/sound-navigation`.
+`stripped-run.md` §0 is the cheat sheet and §4 the full steps; the numbers below are the cheat sheet's. On the Pupper, every terminal is in `~/sar-pupper/sound-navigation`.
 
 | # | Who, where | Command |
 |---|---|---|
-| 1 | T1 (Pupper), spotter holds Pupper for homing | `bash start.sh --dodge --no-view` (once per session) |
-| 2 | T4 (Pupper) | `python3 tools/pupper watch` |
-| 3 | T1, floor clear: **Pupper stands up** | `bash robot/stand_up.sh` |
-| 4 | STOP: type, do **not** press Return | `bash robot/relax.sh --now` |
-| 5 | T2, answer `y` | `python3 tools/pupper motion on` |
-| 6 | T2, room silent | `python3 tools/pupper start` |
-| 7 | T2, at the 3 m strips; throw once T4 says `ARMED` | `python3 tools/pupper dodge arm` |
-| 8 | T2, throws over; survivor calls right after | `python3 tools/pupper dodge disarm` |
-| 9 | T2, Pupper stopped in front of the cardboard | `python3 tools/pupper found` |
-| 10 | T2, after the comfort lines | `python3 tools/pupper end`, then `python3 tools/pupper motion off` |
-| 11 | T1: Pupper lies down; stop the demo stack; carry Pupper to the laptop | `bash robot/relax.sh`, then `bash stop.sh` |
-| 12 | T3 (laptop): hold Pupper for homing when asked; then Start on the page | `sound-navigation/tools/play_game.sh $PUPPER` |
-| 13 | Stop on the page, Ctrl+C in T3, then T3 | `sound-navigation/tools/play_game.sh $PUPPER --stop` |
-| 14 | T1, end of the session | `bash stop.sh` |
+| 1 | Laptop, every terminal you open (the address of the day) | `export PUPPER=<address>` |
+| 2 | Laptop, STOP, T1, T2 and T4: log in to the Pupper | `ssh -i ~/.ssh/id_ed25519_pupper -o IdentitiesOnly=yes pi@$PUPPER` |
+| 3 | Pupper, STOP, T1, T2 and T4 | `cd ~/sar-pupper/sound-navigation` |
+| 4 | T1; **hold Pupper off the floor** from `HOMING:` until `homing finished in ... s` and `Look at the legs now`; then lay it on the start mark (1 to 4 min) | `bash start.sh --dodge --no-view` (once per session) |
+| 5 | T4: the live view; leave it running | `python3 tools/pupper watch` |
+| 6 | **STOP: type, do NOT press Return** | `bash robot/relax.sh --now` |
+| 7 | T1, floor clear, nobody touching it: **Pupper stands up** | `bash robot/stand_up.sh` |
+| 8 | T2, answer `y` | `python3 tools/pupper motion on` |
+| 9 | T2, room silent | `python3 tools/pupper start` |
+| 10 | T2, at the 3 m strips (T4 about `3.00 m along`); answer `y`; throw only once it prints `OK: dodging ARMED` or T4 says `ARMED` | `python3 tools/pupper dodge arm` |
+| 11 | T2, throws over; survivor calls right after | `python3 tools/pupper dodge disarm` |
+| 12 | T2, Pupper stopped in front of the cardboard | `python3 tools/pupper found` |
+| 13 | T2, as soon as the comfort lines have finished (about 10 s) | `python3 tools/pupper end`, then `python3 tools/pupper motion off` |
+| 14 | T1: Pupper lies down (wait for `relax: OK ...`), then stop the demo stack; carry Pupper, lying, to the laptop | `bash robot/relax.sh`, then `bash stop.sh` |
+| 15 | T3, laptop, in `/Users/victoriama/Desktop/CS123/pi/sar-pupper`: press Return once someone holds Pupper for homing; then put it down, lying, facing the laptop; Start on the page | `sound-navigation/tools/play_game.sh $PUPPER` |
+| 16 | Stop on the page, Ctrl+C in T3, then T3 | `sound-navigation/tools/play_game.sh $PUPPER --stop` |
+| 17 | T1, end of the session | `bash stop.sh` |
 
 `dodge arm` printing `REQUESTED: ...` (or T4's dodge line showing `(cannot arm: ...)`) means **not armed yet**: the request is kept and arms by itself once the reason clears. Armed too early (for example before Pupper set off), send `dodge disarm` and arm again at the strips. Never use `projectile-dodging/robot/watch.sh arm` during the demo: navigation sets the dodge node's arm state itself, every second.
 
@@ -162,7 +166,7 @@ All in `stripped-run.md` §2, in this order:
 Ruikuan's player (`subway-surfers/`) plays **Lane Hound**: two runners side by side, the survivor's on the left (the laptop's webcam, or the arrow keys) and Pupper's on the right. Pupper plays with its body: a 0.25 m sidestep changes lane, and it jumps and squats.
 
 - After the run, Pupper is laid down (`relax.sh`) and carried, lying, to about 1 m in front of the laptop, facing it, with **0.5 m of clear floor on each side** and room to jump. Nobody between Pupper and the laptop.
-- `play_game.sh` (laptop, T3) needs the demo stack stopped (`bash stop.sh`; it refuses otherwise and says so). It starts the game on the Pupper with `subway-surfers/surfer/start.sh` (its own robot stack, so the legs home: hold Pupper off the floor when it asks), opens the ssh tunnel and opens `http://localhost:8770`. Until 1 Dec it started the player on the demo's stack, which did not work (30 Nov). On the page: allow the camera, **Use webcam**, **Calibrate** (the survivor's hips and shoulders in view), pick the level. **Start stands Pupper up and it plays**; **Stop** stands it still.
+- `play_game.sh` (laptop, T3) needs the demo stack stopped (`bash stop.sh`; it refuses otherwise and says so). It starts the game on the Pupper with `subway-surfers/surfer/start.sh` (its own robot stack, so the legs home: it asks you to press Return once someone holds Pupper off the floor by its body), opens the ssh tunnel and opens `http://localhost:8770`. Do not use `python3 tools/pupper game start` here: it starts the player on the demo's stack, which did not work on 30 Nov. On the page: allow the camera, **Use webcam**, **Calibrate** (the survivor's hips and shoulders in view), pick the level. **Start stands Pupper up and it plays**; **Stop** stands it still.
 - During the game the terminals are behind the page: keep the STOP terminal reachable (Cmd+Tab), or keep a second STOP session on another device.
 - The player has never run on the real Pupper. Rehearse the hand-off first (`stripped-run.md` §2.8, step 6).
 
@@ -174,8 +178,8 @@ Without the game the stack stays up: no restart, no homing (`stripped-run.md` §
 2. If the run has not ended: `end`, then `motion off` (T2).
 3. If Pupper is standing: `bash robot/relax.sh` (T1).
 4. Carry Pupper, lying, back to the start mark, facing a new random direction (it shows the listening). Stand the cardboard up, collect the balls, clear the line.
-5. Check `python3 tools/pupper` (T2) shows `IDLE`, `dry run (motion off)`, dodge not armed; check STOP still has the stop typed.
-6. Start again from stand up (section 6, step 3).
+5. Check `python3 tools/pupper` (T2) shows `IDLE`, `dry run (motion off)`, dodge not armed. Check T4's `watch` is still running (restart it with `python3 tools/pupper watch` if its ssh dropped). Check STOP still has `bash robot/relax.sh --now` typed and unsent (type it again if it was used).
+6. Start again by typing the stop, then stand up (section 6, steps 6 and 7).
 
 Restart the stack only after a `git pull`, a config change, a battery change or a crash: `bash stop.sh`, then `bash start.sh --dodge --no-view`, holding Pupper for homing.
 
@@ -185,8 +189,8 @@ The full symptom table is `stripped-run.md` §7.2. The ones most likely on the d
 
 | What happens | What to do |
 |---|---|
-| Anything unsafe | **Return in STOP** (the typed `relax.sh --now`); then type it again. Faster but softer: `python3 tools/pupper pause` (T2). Everything: `bash stop.sh` (T1): it should end `6/6 all stopped`; if it lists something still running, run it again |
-| Pupper says "I can't hear anyone yet" | Survivor louder, steady 5 s rhythm, after Pupper finishes talking; everyone else silent. If every bearing's `check` is not `ok`, a transmitter is silent: the channel test. Last resort, a direction by hand: `python3 tools/pupper bearing 30` (degrees, **positive to the left** here) |
+| Anything unsafe | **Return in STOP** (the typed `relax.sh --now`); then type it again. Faster but softer: `python3 tools/pupper pause` (T2). Everything: `bash stop.sh` (T1): it should end `6/6 all stopped`; if it lists something still running, run it again; if that stays, `sudo reboot` with Pupper lying down |
+| Pupper says "I can't hear anyone yet" | Survivor louder, steady 5 s rhythm, after Pupper finishes talking; everyone else silent. If every bearing's `check` is not `ok`, a transmitter is silent: the channel test. Last resort, a direction by hand: `python3 tools/pupper bearing 30` (degrees, **positive to the left** here, the opposite of the robot log; refused unless the stage is `SEEK` to `ZONE2`) |
 | Pupper turns the wrong way at the start | `end`, put it back, `start`. Again: check the sound's sign with the clap test (`stripped-run.md` §3.3) |
 | Pupper stops in front of something that is not the cardboard | Remove it: it walks on by itself 1 s after the lane is clear (since the 30 Nov evening; before, that stop was final and dodging could not be armed) |
 | Pupper walks towards the cardboard and does not stop | **Return in STOP now.** Then check terrain agility was up and the cardboard is at least 0.8 m wide, tall and matte |
@@ -198,6 +202,8 @@ The full symptom table is `stripped-run.md` §7.2. The ones most likely on the d
 | T4 suddenly `IDLE`, `dry run` mid-session | Navigation restarted itself and motion is off again: `motion on` before the next `start` |
 | Pupper talks like Gemini | A browser is connected to the robot's port 8000: close that tab and tunnel |
 | Pupper is silent | Its lines still appear in T4. `python3 ~/sar-pupper/personality/doctor.py`; `ls ~/sar-pupper/personality/clips/` |
+| `play_game.sh` says "ANOTHER ROBOT STACK IS STILL RUNNING" | Lay Pupper down and stop the demo stack (T1 `bash robot/relax.sh`, then `bash stop.sh`), then run `play_game.sh` again |
+| After the game, `start.sh` refuses or the demo misbehaves | The game's stack is still up: `sound-navigation/tools/play_game.sh $PUPPER --stop` (T3), then `bash start.sh --dodge --no-view` (T1, homing) |
 | `play_game.sh` says "cannot reach" | Wrong `$PUPPER`, another network, or the host key was never accepted: log in once by hand |
 
 ## 10. Rules for the people in the room
