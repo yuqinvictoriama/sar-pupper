@@ -18,7 +18,7 @@ What is real and what is a stand-in:
               the dodge node (sees a ball late in its flight, bursts across its path, then recovers)
               the survivor, the throwers and the operator (the script in "Demo instructions"): when Pupper
               has stopped at the cover the operator presses Found; stopped at anything else, they take it
-              away and press Resume
+              away (Pupper walks on by itself once the lane is clear)
 
 So it checks the logic that strings the components together: zones, the line, step and listen, the
 second listen, who has the legs, when the reflexes are switched on. It says nothing about perception,
@@ -260,11 +260,14 @@ class CourseSim:
             self.board.bearing(self.t, b, 1.0)
 
     def _operator(self) -> None:
-        """The operator's stand-in: Pupper has stopped (ARRIVE). At the cover: Found. In front of anything else
-        (an obstacle laid in the way): take it away and Resume. Stopped by the end of the floor: Found if the
-        survivor is close by, else wait (Pupper tells the team)."""
+        """The operator's stand-in: Pupper is standing still for something in its way (lane_wait) or at the end
+        of the floor. At the cover: Found. In front of anything else (an obstacle laid in the way): take it away
+        (Pupper walks on by itself once the lane is clear). At the end of the floor: Found if the survivor is
+        close by, else wait. (Before the 30 Nov evening these stops were ARRIVE.)"""
         m = self.mission
-        if not self.opt.operator or m.state != "ARRIVE" or self.t - m.t_state < self.opt.operator_wait_s:
+        stopped = m.state == "ARRIVE" or (m.lane_wait or m.blocked_why) and m.blocked_since is not None
+        since = m.t_state if m.state == "ARRIVE" else (m.blocked_since if m.blocked_since is not None else self.t)
+        if not self.opt.operator or not stopped or self.t - since < self.opt.operator_wait_s:
             return
         p = self.pose[:2]
         near = [k for k, r in enumerate(self.rects) if r.distance(p) < 1.0]
@@ -278,7 +281,8 @@ class CourseSim:
                 del self.laid[k]
             self.found_by = "cleared"
             self.cleared += 1
-            self.command("resume")
+            if m.state == "ARRIVE":
+                self.command("resume")
 
     # ------------------------------------------------------------------ terrain agility
     def _terrain(self, nav_cmd):

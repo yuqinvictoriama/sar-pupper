@@ -469,8 +469,9 @@ def test_dry_run_reports_but_never_moves_or_switches_a_reflex_on():
     assert r.out.arm_dodge is False and r.out.terrain_mode == "report"
 
 
-def test_a_tall_thing_in_the_lane_stops_it_for_good_and_it_never_walks_around():
-    """30 Nov: no walk-around, no back-off. Something tall in the lane: stop, stay stopped, wait for the operator."""
+def test_a_tall_thing_in_the_lane_stops_it_until_it_is_gone_and_it_never_walks_around():
+    """30 Nov: no walk-around, no back-off. Since the 30 Nov evening: something tall in the lane makes Pupper stand
+    still in its stage (never "arrived"), and it walks on by itself once the lane has been clear for a second."""
     r = Rig()
     r.to_zone1()
     r.tick(0.5)
@@ -480,16 +481,17 @@ def test_a_tall_thing_in_the_lane_stops_it_for_good_and_it_never_walks_around():
     assert r.out.cmd[0] > 0.2 and "blocked" not in r.events
     r.obstacles = [cover(0.55, width=0.3)]          # a real thing in the lane
     r.tick(0.1)
-    assert r.m.state == M.ARRIVE and "blocked" in r.events and r.out.cmd == M.ZERO
-    assert "tall" in r.m.arrive_why and r.m.status()["cue"]["who"] == "Operator"
+    assert r.m.state == M.ZONE1 and "blocked" in r.events and r.out.cmd == M.ZERO and "arrived" not in r.events
+    assert "tall" in r.m.blocked_why and r.m.status()["cue"]["who"] == "Operator"
+    assert r.m.status()["blocked"] == r.m.blocked_why
     r.tick(60.0)
-    assert r.m.state == M.ARRIVE and r.out.cmd == M.ZERO and r.out.terrain_mode == "report"   # stays stopped
-    r.tick(commands=["resume"])                     # not the cover, but still there: it waits, stopped
-    r.tick(2.0)
-    assert r.m.state == M.ZONE1 and r.out.cmd == M.ZERO and "lane_blocked" in r.events
-    r.obstacles = []                                # taken away: it walks on
+    assert r.m.state == M.ZONE1 and r.out.cmd == M.ZERO and r.out.terrain_mode == "report"   # stays stopped
+    assert "hold" not in r.events and r.events.count("blocked") == 1   # standing on purpose is not being stuck
+    r.obstacles = []                                # taken away: it walks on, a second later
     r.tick(0.5)
-    assert "lane_clear" in r.events and r.out.cmd[0] > 0.2
+    assert r.out.cmd == M.ZERO and "lane_clear" not in r.events
+    r.tick(0.7)
+    assert "lane_clear" in r.events and r.out.cmd[0] > 0.2 and r.m.status()["blocked"] == ""
     seen = set()
     for state in M.RUN_ORDER:
         rr = Rig()
@@ -505,7 +507,28 @@ def test_a_tall_thing_stops_a_step_too():
     r.tick(0.3)
     r.obstacles = [cover(0.5, width=1.2)]
     r.tick(0.1)
-    assert r.m.state == M.ARRIVE and "cover" in r.m.arrive_why and r.out.cmd == M.ZERO
+    assert r.m.state == M.ORIENT and "cover" in r.m.blocked_why and r.out.cmd == M.ZERO
+
+
+def test_a_stop_on_the_first_step_is_not_arriving_and_dodging_can_be_armed():
+    """The room, 30 Nov 15:46: 0.23 m into the first step a tall thing 0.26 m wide showed 0.56 m ahead. Pupper
+    went to ARRIVE ("I'm here"), stayed there, and the operator's arm was refused (no dodging at the cover)."""
+    r = Rig()
+    r.to_seek()
+    r.cry(-4.0, n=1)
+    r.tick(0.5)
+    assert r.m.state == M.ORIENT and r.out.cmd[0] > 0.2
+    r.obstacles = [cover(0.56, width=0.26)]
+    r.tick(0.2)
+    assert r.m.state == M.ORIENT and r.out.cmd == M.ZERO and "arrived" not in r.events
+    r.tick(0.2, commands=["throws_on"])
+    assert r.out.arm_dodge is True and r.m.status()["arm_blocked"] == ""
+    r.tick(0.2, commands=["throws_off"])
+    r.obstacles = []
+    r.tick(3.0)
+    assert r.m.state in (M.ORIENT, M.CONFIRM, M.ZONE1) and "arrived" not in r.events
+    r.tick(commands=["found"])                      # only the operator ends the search
+    assert r.m.state == M.RESCUE
 
 
 def by_distance():
@@ -553,14 +576,15 @@ def test_it_stops_at_the_cover_and_waits_for_the_operator():
     assert "cover_seen" in r.events and r.m.state == M.ZONE2
     r.obstacles = [cover(0.55)]
     r.tick(0.2)
-    assert r.m.state == M.ARRIVE and "arrived" in r.events and r.out.arm_dodge is False   # never dodge at the cover
-    assert r.m.arrive_why == "the cover is in front of me"
+    # stands in front of it and never decides it has arrived: only the operator's "found" does (30 Nov evening)
+    assert r.m.state == M.ZONE2 and "arrived" not in r.events and r.m.blocked_why == "the cover is in front of me"
     r.tick(1.0)
     assert r.out.cmd == M.ZERO                      # held still at the cover
-    r.tick(11.0)
-    assert r.events.count("arrived") == 2           # says it again while waiting
-    r.tick(25.0)
-    assert "hold" in r.events and r.m.state == M.ARRIVE     # tells the team, keeps waiting
+    r.tick(0.2, commands=["throws_on"])
+    assert r.out.arm_dodge is False and "cover" in r.m.status()["arm_blocked"]   # a dodge could push it in
+    r.tick(0.2, commands=["throws_off"])
+    r.tick(40.0)
+    assert r.m.state == M.ZONE2 and r.out.cmd == M.ZERO and "hold" not in r.events
     r.tick(commands=["found"])                      # the operator: it is the survivor
     assert r.m.state == M.RESCUE and "saved" in r.events and "found" in r.events
 
@@ -687,7 +711,10 @@ def test_the_end_of_the_floor_and_a_quiet_camera():
     r = Rig()
     r.to_zone2()
     r.m.reck.x = 7.25; r.tick(0.1)                             # straight from the start mark
-    assert r.m.state == M.ARRIVE and "floor" in r.m.arrive_why      # a room limit, not the survivor's place
+    assert r.m.state == M.ZONE2 and "floor" in r.m.blocked_why and r.out.cmd == M.ZERO   # a room limit: it waits
+    assert "end_of_floor" in r.events and "arrived" not in r.events
+    r.tick(5.0)
+    assert r.out.cmd == M.ZERO and r.events.count("end_of_floor") == 1
     r2 = Rig(cfg=apply(DemoConfig(), {"relisten": {"enabled": False}}))
     r2.to_zone2()
     r2.terrain["scan_fresh"] = False                # blind: it cannot see the cover, so it stands still

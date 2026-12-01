@@ -160,10 +160,12 @@ class Gauntlet:
     # only dodges; after "projectiles over" it listens once (a relisten stop), turns toward the voice and walks
     # on. False: it keeps walking to the voice while dodging. Only with team_signal.
     stand_for_throws: bool = True
-    # Something tall this close in the lane (the cover, or anything else): Pupper stops and stays stopped until
-    # the operator says "found" (comfort) or "resume" (walks on once the lane is clear). Never walks around it.
+    # Something tall this close in the lane (the cover, or anything else): Pupper stands still where it is, in
+    # the stage it was in, and walks on by itself once the lane has been clear for lane_clear_s. Never walks
+    # around it. It never takes this for arriving (30 Nov evening): only the operator's "found" ends the search.
     obstacle_stop_range: float = 0.60   # m from the lens
     lane_half: float = 0.20
+    lane_clear_s: float = 1.0           # s the lane must stay clear before it walks on
     # Tall things nearer than this to the lens are ignored: part of Pupper (a cable, a microphone) in the
     # camera's view. Anything real in the way is seen further out first, while Pupper walks toward it.
     min_obstacle_range: float = 0.25

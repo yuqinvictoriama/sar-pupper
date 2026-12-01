@@ -49,8 +49,8 @@ In simulation, with step and listen (360 runs): Pupper's first step comes a medi
 | 5 | It walks its line, **stopping every metre for up to 6 s to listen** and turning towards the voice. At about 2 m: "Call out again, so I can find you." | Navigation. These stops are the design, not a fault |
 | 6 | At the 3 m strips Pupper **stops and stands still**; the throwers lob about four balls and it dodges each one | Operator: `python3 tools/pupper dodge arm`; throwers throw only once the live view says `ARMED` |
 | 7 | The throws end; the survivor calls "Help!"; Pupper listens once, turns to the voice and walks on | Operator: `python3 tools/pupper dodge disarm` |
-| 8 | Pupper sees the cardboard and stops about 0.6 m in front of it: "I'm here. I can't see you. Can you hear me?" (every 10 s; after 30 s, once: "I've stopped. I need my team. Still here.") | Terrain agility sees it; navigation stops. It never walks on by itself |
-| 9 | The survivor answers Pupper (for the film); Pupper says the comfort lines ("I've got you. You're not alone now. ...", about 10 s) | Operator: `python3 tools/pupper found` |
+| 8 | Pupper sees the cardboard and stands still about 0.6 m in front of it. It does **not** decide it has arrived and says nothing: the operator decides | Terrain agility sees it; navigation stands still while it is there |
+| 9 | The survivor calls to Pupper (for the film); Pupper says the comfort lines ("I've got you. You're not alone now. ...", about 10 s) | Operator: `python3 tools/pupper found` |
 | 10 | Pupper is laid down and carried to the laptop; the survivor and Pupper play subway surfers (Lane Hound) together | Operator: `end`, `motion off`, `bash robot/relax.sh`; then on the laptop `sound-navigation/tools/play_game.sh $PUPPER`; the survivor presses **Start** on the game's page |
 
 Pupper is **never told where the survivor is**, not the distance and not the direction. It turns to the voice from its own sound fix, and finds the cardboard with its camera at whatever distance it turns up (a tall thing ahead at least 0.8 m wide). The survivor's place in `config/demo.yaml` is only for the simulation and the map.
@@ -188,7 +188,7 @@ The full symptom table is `stripped-run.md` §7.2. The ones most likely on the d
 | Anything unsafe | **Return in STOP** (the typed `relax.sh --now`); then type it again. Faster but softer: `python3 tools/pupper pause` (T2). Everything: `bash stop.sh` (T1) |
 | Pupper says "I can't hear anyone yet" | Survivor louder, steady 5 s rhythm, after Pupper finishes talking; everyone else silent. If every bearing's `check` is not `ok`, a transmitter is silent: the channel test. Last resort, a direction by hand: `python3 tools/pupper bearing 30` (degrees, **positive to the left** here) |
 | Pupper turns the wrong way at the start | `end`, put it back, `start`. Again: check the sound's sign with the clap test (`stripped-run.md` §3.3) |
-| Pupper stops in front of something that is not the cardboard | Remove it, then `python3 tools/pupper resume` (it walks on once the lane is clear) |
+| Pupper stops in front of something that is not the cardboard | Remove it: it walks on by itself 1 s after the lane is clear (since the 30 Nov evening; before, that stop was final and dodging could not be armed) |
 | Pupper walks towards the cardboard and does not stop | **Return in STOP now.** Then check terrain agility was up and the cardboard is at least 0.8 m wide, tall and matte |
 | `start` does nothing; T4 says `preflight failed: missing ...` | The named part is down. `walking`: stand Pupper up first. `terrain`: restart the stack; never start without it |
 | `dodge arm` gives `(cannot arm: ...)` | Not armed yet; it arms by itself once the reason clears (motion off, paused, Pupper not set off yet, or at the cover) |
@@ -205,7 +205,7 @@ The full symptom table is `stripped-run.md` §7.2. The ones most likely on the d
 **Survivor**
 - "Help!" once every 5 s, loud and steady, **after Pupper has finished speaking** (it does not listen while it talks), until Pupper stops in front of the cardboard.
 - Keep calling through Pupper's stops: it stops to listen after every step, every metre and at 2 m. After the throws, call straight away: that call re-aims Pupper.
-- When Pupper says "I'm here", answer it (for the film). Saying "You found me, Pupper!" is fine but does nothing: the operator's `found` ends the search.
+- When Pupper stands still in front of the cardboard, call to it (for the film). Saying "You found me, Pupper!" is fine but does nothing: the operator's `found` ends the search.
 - Put the cardboard down slowly, away from Pupper.
 
 **Throwers**

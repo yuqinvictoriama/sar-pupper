@@ -7,7 +7,7 @@
     python3 tools/soak_sim.py --repro 1234 --keep a,b      the same seed with only the named faults
 
 Each seed draws a course (open floor, as in the demo, or a carton laid in the way on the first
-stretch: Pupper stops in front of it, and the simulated operator takes it away and presses Resume) and a set of faults, then runs sim/course_sim.py's CourseSim with the faults injected between the simulated
+stretch: Pupper stops in front of it, and the simulated operator takes it away; Pupper walks on by itself) and a set of faults, then runs sim/course_sim.py's CourseSim with the faults injected between the simulated
 components and the Board, exactly where the ROS callbacks would deliver them on the robot:
 
     sound     the first cry late, never, noisy (big margin of error, many echoes), sign flipped,
@@ -313,7 +313,7 @@ class SoakSim(CourseSim):
         if self.mark is None or self.mark[0] != key or math.hypot(x - self.mark[2], y - self.mark[3]) > 0.05 \
                 or abs(wrap(th - self.mark[4])) > math.radians(10.0) or abs(m.reck.s - self.mark[5]) > 0.05:
             self.mark = (key, t, x, y, th, m.reck.s)
-        elif m.state in WATCHED and m.motion and not m.lane_wait and t - self.mark[1] > self.deadlock_s:
+        elif m.state in WATCHED and m.motion and not m.lane_wait and not m.blocked_why and t - self.mark[1] > self.deadlock_s:
             # (lane_wait: resumed by the operator with something still in its way; it waits, stopped, by design)
             self.problem("deadlock", f"{m.state} for {t - self.mark[1]:.0f} s, terrain={self.board.terrain.get('state')} "
                                      f"s={m.reck.s:.2f} x={x:.2f}")
@@ -323,9 +323,10 @@ class SoakSim(CourseSim):
                 self.problem("walked_through", f"obstacle {k} ({self.laid[k]['name']}) at x={x:.2f}")
         if self.min_clear["body"] < 0.01 and not self.jumped:
             self.problem("touched_cover", f"at x={x:.2f} y={y:.2f} in {m.state}")
-        if m.state == S.ARRIVE and m.arrive_why == "the cover is in front of me" and self._just(S.ARRIVE):
-            if not self.in_front(0.10):
-                self.problem("false_finish", f"'cover in front' at x={x:.2f} y={y:.2f}")
+        cover_now = (m.state == S.ARRIVE and m.arrive_why or m.blocked_why) == "the cover is in front of me"
+        if cover_now and not getattr(self, "cover_before", False) and not self.in_front(0.10):
+            self.problem("false_finish", f"'cover in front' at x={x:.2f} y={y:.2f}")
+        self.cover_before = cover_now
 
     def _just(self, state: str) -> bool:
         return self.transitions and self.transitions[-1][2] == state and self.transitions[-1][0] >= self.t - 0.06
@@ -363,6 +364,9 @@ class SoakSim(CourseSim):
                 break
             if not self.cmds and st == S.ARRIVE and self.t - self.mission.t_state > 60.0:
                 break
+            since = self.mission.blocked_since
+            if not self.cmds and self.mission.blocked_why and since is not None and self.t - since > 60.0:
+                break                               # standing in front of something for a minute: waiting for the operator
             if not self.cmds and st == S.PAUSED and self.t - self.mission.t_state > 10.0:
                 break
         m = self.mission
@@ -371,9 +375,10 @@ class SoakSim(CourseSim):
             # By distance (hard stop, camera quiet) the mission says "I'm here" without claiming the cover,
             # and the operator's "found" then ends it: the designed fallback, counted apart from a false claim.
             kind = "off_target_finish"
-            if m.arrive_why == "the cover is in front of me":
+            why = m.blocked_why or m.arrive_why
+            if why == "the cover is in front of me":
                 kind = "false_finish" if not self.in_front(0.10) else "cover_edge_finish"
-            self.problem(kind, f"RESCUE at x={self.pose[0]:.2f} y={self.pose[1]:.2f}, arrived '{m.arrive_why}'")
+            self.problem(kind, f"RESCUE at x={self.pose[0]:.2f} y={self.pose[1]:.2f}, stopped for '{why}'")
         return {"state": m.state, "reason": m.reason, "t": round(self.t, 1), "x": round(float(self.pose[0]), 2),
                 "y": round(float(self.pose[1]), 2), "reached": m.state == S.RESCUE and self.in_front()}
 

@@ -119,10 +119,12 @@ gauntlet:
   arm_dodge: true
   team_signal: true               # dodging armed only between the team's "projectiles" and "projectiles over"
   stand_for_throws: true          # and Pupper stands still to dodge until "projectiles over", then listens and walks on
-  # Something tall this close in the lane (the cover or anything else): Pupper stops and stays stopped until the
-  # operator says "found" (comfort) or "resume" (walks on once the lane is clear). It never walks around it.
+  # Something tall this close in the lane (the cover or anything else): Pupper stands still where it is and walks
+  # on by itself once the lane has been clear for lane_clear_s. It never walks around it, and never takes it for
+  # arriving (30 Nov evening): only the operator's "found" ends the search, and dodging can still be armed.
   obstacle_stop_range: 0.6        # m from the lens
   lane_half: 0.2
+  lane_clear_s: 1.0               # s the lane must stay clear before it walks on
   min_obstacle_range: 0.25        # m: tall things nearer than this to the lens are part of Pupper in view, ignored
 
 # Stopping at the cover and waiting for the operator. The search ends only with the operator's "found"

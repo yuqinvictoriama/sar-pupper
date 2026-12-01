@@ -91,7 +91,7 @@ Rules for the floor:
 - **No neon green or yellow-green** near the course, clothes included. The balls are the only green thing.
 - **Same floor and lighting as the calibration.** If the room or the lights change, redo the floor and ball colours.
 
-**Nothing on the first 2 m (since 2026-11-27).** The step-over bar and the slab are no longer part of the demo. If something tall is in the way anyway (a bag, a chair leg), Pupper stops in front of it (within 0.6 m) and stays stopped; it never walks around anything (since 2026-11-30). Clear it away, then send `python3 tools/pupper resume`: Pupper walks on once its lane is clear.
+**Nothing on the first 2 m (since 2026-11-27).** The step-over bar and the slab are no longer part of the demo. If something tall is in the way anyway (a bag, a chair leg), Pupper stands still in front of it (within 0.6 m) and walks on by itself once its lane has been clear for 1 s (`gauntlet.lane_clear_s`). It never walks around anything, and never takes a stop for arriving: only the operator's `found` ends the search (since the 30 Nov evening; before, the first such stop was final, "I'm here", and dodging could not be armed). Clear it away.
 
 ### Who does what
 
@@ -113,8 +113,8 @@ Rules for the floor:
 | 5 | Stops at the 2 m markers | **"Call out again, so I can find you."** | **Second call.** Survivor waits for the sentence to end, then calls **"Help! Help me!"** twice, 2 s apart, then stays quiet. Everyone else silent |
 | 6 | Turns a little toward the voice and walks on, slowly | – | Throwers get ready |
 | 7 | Walks from the 3.0 m markers to the 5.0 m markers, dodging | "Something flew past me. I'm okay. Still coming." after a dodge | **Throw window.** Throwers follow the throwing rules below |
-| 8 | Stops in front of the cover | **"I'm here. I can't see you. Can you hear me?"** | Throwers stop. Silence |
-| 9 | Holds still and waits for the operator (it says "I'm here" again every 10 s; after 30 s it tells the team) | – | Survivor, still behind the cardboard, answers Pupper. **The operator sends `found`** (`python3 tools/pupper found`) |
+| 8 | Stops in front of the cover (it does not decide it has arrived, and says nothing) | – | Throwers stop. Silence |
+| 9 | Holds still and waits for the operator | – | Survivor, still behind the cardboard, calls to Pupper. **The operator sends `found`** (`python3 tools/pupper found`) |
 | 10 | Stops searching and stands still: the comfort state | "I've got you. You're not alone now. I'm staying right here." Then "You did the hard part…", "Breathe with me…", then its questions | **Survivor puts the cardboard down** (slowly, away from Pupper, not onto it), then answers: name, hurt or not, can walk or not, anyone else. The audience may react now |
 | 11 | Reports to the team | "Team: survivor found, behind cover…" | Operator sends `end` |
 
@@ -124,7 +124,7 @@ Rules for the floor:
 |---|---|---|---|
 | **First call** | After Pupper's opening line ends | "Help! Help me!" every 4 s | Pupper walks its line (after its short steps) |
 | **Second call**, about 2 m in | After Pupper says "Call out again, so I can find you." | "Help! Help me!" **twice, 2 s apart** | Done after two |
-| **The end of the search** | After Pupper says "I'm here. I can't see you. Can you hear me?" | Answers Pupper; the operator sends `found` | Pupper says "I've got you" |
+| **The end of the search** | Pupper stands in front of the cardboard | Calls to Pupper; the operator sends `found` | Pupper says "I've got you" |
 
 - **Wait for Pupper to stop talking before calling.** While it speaks it cannot listen; it waits about a second after its own line before it trusts what it hears. The cue in `tools/pupper watch` says when it is the survivor's turn.
 - **Why the second call:** the sound module is taken to be good to about ±5°. One fix at the start would put Pupper up to 0.5 m to one side of the survivor after 6 m; a second fix with about 4 m to go brings that to about 0.3 m, inside a 1.2 m cover. If Pupper hears nothing within 6 s it carries on along its first line.
@@ -140,7 +140,7 @@ Rules for the floor:
 - **From the marked spots**, 3 m to the side. Balls then arrive from Pupper's side, where it dodges best, and its escape is forward or back along its own line.
 - **One ball in the air at a time, at least 3 s apart.** Throwers alternate: left, right, left. Expect four to eight throws.
 - **Never before the 3 m markers.** The dodge reflex is switched off until the second call is done.
-- **Stop at "I'm here".**
+- **Stop when Pupper stands still in front of the cardboard.**
 - Balls that land stay where they are until the run ends.
 
 ### Before every run
@@ -162,7 +162,7 @@ Rules for the floor:
 | The sound module is not giving bearings | Operator sends the direction of the cover by hand: `python3 tools/pupper bearing 30` (degrees, **left positive**). That bearing is used as the fix. Afterwards: the last line in `ros2 topic echo /sound/status`, or "SOUND MODULE PROBLEM" in `/tmp/sar-demo/robot.log`, says why (receiver not found, not in Q mode, or calls flagged) |
 | Pupper turns the wrong way | Operator sends `end`, puts Pupper back, starts again |
 | Pupper settles onto the floor | That is a safe abort. `tools/pupper watch` says "Pupper has stopped". Stand it up (`bash robot/stand_up.sh`), then `python3 tools/pupper resume` |
-| Pupper stops in front of something that is not the cover | It stays stopped: it never walks around anything or backs off. Clear it away, then `python3 tools/pupper resume`; it walks on once its lane is clear |
+| Pupper stops in front of something that is not the cover | It stands still: it never walks around anything or backs off. Clear it away; it walks on by itself 1 s after its lane is clear. It is not "arrived": dodging can still be armed |
 | Pupper stops at the cover and waits | It is waiting for the operator: `python3 tools/pupper found` |
 | A ball knocks Pupper over | It pauses. Set it on its feet (`bash robot/stand_up.sh --again`), then `python3 tools/pupper resume` |
 | Pupper stops for the second call and hears nothing | It carries on along its first line after 6 s. Nothing to do |
@@ -240,12 +240,12 @@ any state of a run → RESCUE (the operator's "found")               ARRIVE → 
 |---|---|---|---|---|
 | PREFLIGHT | Says the opening line | The line has finished | off | off |
 | SEEK | Stands still, publishes zeros (holding the legs), listens. Nothing for 20 s: "I can't hear anyone yet"; 60 s: turns a quarter and listens again | The first usable bearing (to ORIENT), or a bearing sent by hand (`tools/pupper bearing`; the line at once, ZONE1) | off | off |
-| ORIENT (shown as "Step") | Turns towards what it believes and walks one step of 0.3 m (`seek.step_m`). Something tall in the lane: stops (ARRIVE) | The step is walked, or it times out (to CONFIRM) | team's signal | report |
+| ORIENT (shown as "Step") | Turns towards what it believes and walks one step of 0.3 m (`seek.step_m`). Something tall in the lane: stands still in ORIENT until it is gone | The step is walked, or it times out (to CONFIRM) | team's signal | report |
 | CONFIRM (shown as "Listen") | Stands still and listens, up to 6 s (`seek.listen_s`). A bearing within 35° of the estimate (`seek.accept_deg`) moves it (a running mean, the newest weighing at least `seek.blend`, 0.25); one further off is an echo unless it repeats | 3 bearings agree within 15° (`sound.min_bearings`, `sound.spread_deg`) or 6 steps taken (`seek.max_steps`): the line is set (ZONE1). Otherwise another step (ORIENT) | team's signal | report |
 | ZONE1 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor). Every 1.0 m a listening stop (`relisten`): one bearing within 25° of the line turns it, two that agree turn it from up to 120° off, at most 45° a stop. Something tall in the lane within 0.6 m: stops (ARRIVE). Terrain agility quiet with motion on: HOLD | Past 2.0 m | team's signal | report |
 | REFIX | Stops, asks for the second call, redraws the line from where it stands | A bearing within 20° of where the survivor should be, or 6 s | team's signal | report |
-| ZONE2 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor), steering at the cover once it is seen | The cover within 0.45 m (wherever it is seen), something tall in the lane within 0.6 m, or the end of the floor (7.2 m from the start mark, a room limit): ARRIVE. The operator's `found`: RESCUE | team's signal | report |
-| ARRIVE (shown as "At the cover") | Stands in front of the cover (or whatever stopped it) and stays stopped: never walks around anything, never backs off. Says "I'm here" every 10 s; after 30 s tells the team | The operator's `found` (RESCUE), or `resume`: back to the walking state, which walks on only once the lane is clear | team's signal | report |
+| ZONE2 | Walks the line, commanded 0.30 m/s (about 0.16 m/s on the floor), steering at the cover once it is seen | The cover within 0.45 m (wherever it is seen) or something tall in the lane within 0.6 m: stands still in ZONE2 until it is gone. The end of the floor (7.2 m from the start mark, a room limit): stands still there. The operator's `found`: RESCUE | team's signal | report |
+| ARRIVE (shown as "At the cover") | Only from the operator's `goto ARRIVE` since the 30 Nov evening: Pupper never goes there by itself. Stands still; says "I'm here" every 10 s; after 30 s tells the team | The operator's `found` (RESCUE), or `resume`: back to the walking state, which walks on only once the lane is clear | team's signal | report |
 | RESCUE (shown as "Comfort") | The search is over. Stands still; the voice does the comfort steps while the survivor puts the cardboard down | Operator ends the run (`resume` goes back if `found` was pressed by mistake) | off | off |
 
 "Team's signal": with `gauntlet.team_signal` (the demo's setting) the dodge node is armed only between the operator's `dodge arm` and `dodge disarm`, and while it is armed Pupper stands still (`gauntlet.stand_for_throws`); after `dodge disarm` it listens once and walks on.
@@ -367,7 +367,7 @@ Tests, on a laptop: `python3 -m pytest sound-navigation/tests -q` (needs pytest,
 
 **Known limits**
 
-- **No walk-arounds or back-offs** (since 2026-11-30). Navigation asks terrain agility only to report, and stops for anything tall in its lane until the operator says (`found`, or `resume` once the lane is clear). (The simulation here once found terrain agility's walk-around stopping beside a tall obstacle; the terrain work fixed that, and the walk-around is no longer used by the demo.)
+- **No walk-arounds or back-offs** (since 2026-11-30). Navigation asks terrain agility only to report, and stands still for anything tall in its lane until it is gone (since the 30 Nov evening it then walks on by itself; only `found` ends the search). (The simulation here once found terrain agility's walk-around stopping beside a tall obstacle; the terrain work fixed that, and the walk-around is no longer used by the demo.)
 - **Nothing for crossing is left in navigation** (removed 2026-11-28, with the step-over node). It no longer listens to `/terrain/crossing_status`, has no `course.obstacles`, and asks terrain agility only for `report` (or `off`); the crossing code is in git history before that date. Stage jumps (`goto:`) are taken only while idle.
 - **The camera on the robot is not yet calibrated** (terrain agility found it about 165 mm up and looking 11° up, not 250 mm and level). Until `terrain-agility/deploy.md` step 4.3 is done, no distance terrain agility measures on the robot is right, and where Pupper stops in front of the cover rests on that distance.
 - **Distance is an estimate.** It rests on one 5-second measurement of the walking speed; expect 10–20 % error until that is re-measured over 4 m. That is why distance alone never stops Pupper short of the floor's end: the cover does, and the operator's `found` ends the run.

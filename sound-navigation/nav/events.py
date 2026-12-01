@@ -80,7 +80,8 @@ def is_spoken(event: str) -> bool:
 
 
 def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
-        reason: str = "", motion: bool = True, throws: bool | None = None, arrive_why: str = "") -> dict:
+        reason: str = "", motion: bool = True, throws: bool | None = None, arrive_why: str = "",
+        blocked: str = "") -> dict:
     """The one thing the people in the room should be doing now: {"who", "text", "tone"}.
 
     tone: go (do this now), wait (be silent, keep clear), stop, done.
@@ -97,6 +98,12 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
         if quiet:
             return c("Survivor", "Wait for Pupper to stop talking.")
         return c("Survivor", "CALL: \"Help!\" loudly toward Pupper, once every 5 seconds. Keep going until Pupper reaches you.", "go")
+    if blocked and not throws and state in ("ORIENT", "CONFIRM", "ZONE1", "REFIX", "ZONE2"):
+        if blocked == "the end of the floor":
+            return c("Operator", "Pupper has stopped at the end of the floor. At the survivor? `pupper found`. "
+                                 "Otherwise `pupper end`.", "go")
+        return c("Operator", f"Pupper is standing still: {blocked}. It walks on by itself once that is gone. "
+                             "At the survivor? `pupper found`. Something else? Clear it away.", "go")
     if state in ("ORIENT", "CONFIRM"):
         return c("Survivor", "Keep calling \"Help!\" every 5 seconds. Pupper steps toward you and stops to listen.",
                  "go")

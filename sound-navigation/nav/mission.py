@@ -14,9 +14,12 @@ walks on with the listening stops (relisten). Before 2026-11-30 it stood still u
 bearings in a row often never came, and it stood there.
 
 Something tall in the lane in front, within gauntlet.obstacle_stop_range (or the cover within
-arrive.stop_range): Pupper stops, stays stopped, and waits for the operator (ARRIVE, "At the cover").
-It never walks around anything and never backs off. The operator's "found" ends the search (comfort);
-"resume" walks on, once the lane is clear. There is no phrase detector in the mission any more.
+arrive.stop_range): Pupper stands still where it is, in the stage it was in ("blocked"), and walks on by
+itself once the lane has been clear for gauntlet.lane_clear_s. It never walks around anything and never
+backs off. It never decides it has arrived: only the operator's "found" ends the search (comfort), and
+dodging can be armed while it stands. (Until the 30 Nov evening such a stop was ARRIVE, "I'm here": in
+the room a tall thing 0.56 m ahead stopped the first step for good, and dodging could not be armed.)
+ARRIVE is now only reached by the operator's `goto ARRIVE`. There is no phrase detector in the mission any more.
 
 It decides which zone Pupper is in, where the line is, and which reflexes are switched on. It never
 decides a dodge or a footstep: projectile dodging and terrain agility sit above it in the velocity mux.
@@ -136,8 +139,10 @@ class Mission:
         self.cover_range = None
         self.blind_noted = False                # "camera_quiet" noted once per run
         self.blind_since = None                 # walking with no fresh obstacle scan since then (standing still)
-        self.lane_wait = False                  # resumed after a stop for something tall: walk on once it is gone
-        self.lane_wait_noted = False
+        self.lane_wait = False                  # standing still for something tall in the lane: walks on once it is gone
+        self.blocked_why = ""                   # what it is standing still for ("" = nothing)
+        self.blocked_since = None
+        self.clear_since = None                 # the lane has been clear since then
         self.throws = False                     # the team has said projectiles are coming (team_signal)
         # arrive
         self.arrived_said = -1e9
@@ -216,9 +221,7 @@ class Mission:
                 self._go(back)
                 self._note("resumed", state=back)
             elif self.state == ARRIVE and self.arrive_from:
-                # It stopped for something tall that was not the cover: walk on, once the lane is clear
                 back, self.arrive_from = self.arrive_from, None
-                self.lane_wait, self.lane_wait_noted = True, False
                 self._go(back)
                 self._note("resumed", state=back)
             elif self.state == RESCUE and self.resume_state:
@@ -382,9 +385,14 @@ class Mission:
             return bool(g.arm_dodge), "off"         # armed by hand outside a run: dodging only, nothing else moves
         if g.team_signal:
             # armed exactly while the team says projectiles are coming, wherever Pupper is on the way
-            # Never at the cover (ARRIVE): a dodge there can push Pupper into the cardboard (simulation, 30 Nov).
-            return bool(g.arm_dodge and self.throws and self.state in (ORIENT, CONFIRM, ZONE1, REFIX, ZONE2)), report
-        return bool(g.arm_dodge) and self.state == ZONE2, report
+            # Never at the cover (ARRIVE, or standing in front of it): a dodge there can push Pupper into the
+            # cardboard (simulation, 30 Nov). Standing for anything narrower does not stop it.
+            return bool(g.arm_dodge and self.throws and self.state in (ORIENT, CONFIRM, ZONE1, REFIX, ZONE2)
+                        and not self._at_cover()), report
+        return bool(g.arm_dodge) and self.state == ZONE2 and not self._at_cover(), report
+
+    def _at_cover(self) -> bool:
+        return self.lane_wait and self.blocked_why == "the cover is in front of me"
 
     def arm_blocked(self) -> str:
         """Why dodging is not armed although the team said projectiles ("" when it is, or nobody asked)."""
@@ -396,7 +404,7 @@ class Mission:
             return "the run is paused" if self.state == PAUSED else "Pupper has stopped (hold)"
         if self.state in (PREFLIGHT, SEEK):
             return "Pupper has not set off yet"
-        if self.state == ARRIVE:
+        if self.state == ARRIVE or self._at_cover():
             return "Pupper is at the cover: no dodging there (a dodge could push it into the cardboard)"
         return ""
 
@@ -802,8 +810,9 @@ class Mission:
 
     def _lane(self, inp: Inputs):
         """Something tall in the lane in front, within gauntlet.obstacle_stop_range, or the cover within
-        arrive.stop_range: stop and stay stopped (ARRIVE) until the operator says. ZERO, or None (walk on).
-        Pupper never walks around anything (2026-11-30): it must never walk into the cardboard."""
+        arrive.stop_range: stand still where it is (same stage) until the lane has been clear for
+        gauntlet.lane_clear_s. ZERO, or None (walk on). Pupper never walks around anything (2026-11-30): it must
+        never walk into the cardboard. It never takes this for arriving: only the operator's "found" does."""
         g, a = self.cfg.gauntlet, self.cfg.arrive
         why = ""
         hit = self._tall_ahead(inp, 25.0)
@@ -815,17 +824,22 @@ class Mission:
             hit, why = cover, "the cover is in front of me"
         if not why:
             if self.lane_wait:
-                self.lane_wait = False
-                self._note("lane_clear", s=round(self.reck.s, 2))
+                if self.clear_since is None:
+                    self.clear_since = inp.t
+                if inp.t - self.clear_since < g.lane_clear_s:
+                    return ZERO
+                self._note("lane_clear", waited=round(inp.t - self.blocked_since, 1), s=round(self.reck.s, 2))
+                self.lane_wait, self.blocked_why, self.blocked_since, self.clear_since = False, "", None, None
+                self.t_state = inp.t                # a step's timer starts again
+                self.progress_mark = None
             return None
-        if self.lane_wait:
-            # resumed by the operator: wait here (still stopped) until the lane is clear
-            if not self.lane_wait_noted:
-                self.lane_wait_noted = True
-                self._note("lane_blocked", range=round(hit[0], 2), s=round(self.reck.s, 2))
-            return ZERO
-        self._note("blocked", range=round(hit[0], 2), width=round(hit[2], 2), s=round(self.reck.s, 2))
-        return self._arrived(why, inp)
+        self.clear_since = None
+        if not self.lane_wait:
+            self.lane_wait, self.blocked_since = True, inp.t
+            self._note("blocked", range=round(hit[0], 2), width=round(hit[2], 2), why=why, s=round(self.reck.s, 2))
+        self.blocked_why = why
+        self.progress_mark = None                   # standing on purpose is not being stuck
+        return ZERO
 
     def _zone2(self, inp: Inputs):
         cfg = self.cfg
@@ -841,7 +855,11 @@ class Mission:
         # The end of the floor: a limit of the room, for safety, not where the survivor is. Measured straight
         # from the start mark: the steps before the line was set may have zig-zagged.
         if math.hypot(self.reck.x, self.reck.y) >= cfg.arrive.hard_stop:
-            return self._arrived("the end of the floor", inp)
+            if self.blocked_why != "the end of the floor":
+                self.blocked_why, self.blocked_since = "the end of the floor", inp.t
+                self._note("end_of_floor", s=round(s, 2))
+            self.relisten_until = None
+            return ZERO                             # stands there until the operator: "found" or end
         if self._operator_line(inp):
             return None
         # Pupper is told nothing about where the survivor is. It finds the cover by seeing it: a tall
@@ -889,15 +907,6 @@ class Mission:
     def mux_dodging(inp: Inputs) -> bool:
         return inp.mux_source == "/dodge_cmd_vel"
 
-    def _arrived(self, why: str, inp: Inputs):
-        self.arrive_why = why
-        self.arrive_from = self.state if self.state in WALKING else None
-        self.gave_up = False
-        self._go(ARRIVE)
-        self._say("arrived", distance_m=int(round(self.reck.s)))
-        self.arrived_said = inp.t
-        return ZERO
-
     def _arrive(self, inp: Inputs):
         """Stopped in front of the cover (or something tall), and it stays stopped: the operator decides.
         "found" starts the comfort state; "resume" walks on once the lane is clear."""
@@ -921,7 +930,8 @@ class Mission:
         zone = {ORIENT: "turn and step", CONFIRM: "listen", ZONE1: "approach", REFIX: "second listen",
                 ZONE2: "gauntlet", ARRIVE: "at the cover", RESCUE: "comfort"}.get(self.state, "")
         cue = EV.cue(self.state, quiet=self.quiet, s=r.s, course=c, reason=self.reason, motion=self.motion,
-                     throws=self.throws if self.cfg.gauntlet.team_signal else None, arrive_why=self.arrive_why)
+                     throws=self.throws if self.cfg.gauntlet.team_signal else None, arrive_why=self.arrive_why,
+                     blocked=self.blocked_why if self.state in (ORIENT, CONFIRM, ZONE1, REFIX, ZONE2) else "")
         would = getattr(self, "would", None)
         return {
             "state": self.state, "in_state_s": round(self.t - self.t_state, 1),
@@ -943,7 +953,7 @@ class Mission:
             "would_cmd": None if would is None else [round(v, 3) for v in would],
             "reason": self.reason if self.state in (PAUSED, HOLD) else "",
             "resume_state": self.resume_state, "arrive_why": self.arrive_why, "arrive_from": self.arrive_from,
-            "lane_wait": self.lane_wait,
+            "lane_wait": self.lane_wait, "blocked": self.blocked_why,
             "checks": self.checks, "missing": self.missing,
             "cover_seen": self.cover_seen,
             "cover_range": self.cover_range, "dodges": self.dodges,
