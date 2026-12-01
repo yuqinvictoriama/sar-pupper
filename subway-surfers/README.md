@@ -163,20 +163,28 @@ moves (that takes 4 seconds):
 
 - *Run in place*: with no forward speed and a small command, the policy steps
   on the spot (its own "lift" gait, one step cycle every 0.75 s). A sideways
-  speed of 0.1 m/s that flips sign once a step cycle keeps the feet stepping and
-  the body still. It is the walking policy's stepping, not a run: a policy
-  trained to run on the spot would be needed for that.
-- *Sidestep*: the same gait with a real sideways speed, for a fixed time.
-- *Jump*: the jump the policy was trained on, with every joint's swing cut to
-  0.6 (`jump_reference.py`). It goes straight from running in place, with no
-  stop first. The full trained jump goes 22 cm up and lands nose-down (it fell
-  over on the robot on 30 Nov, and 1 jump in 10 in simulation); at 0.6 it goes
-  14 cm up and lands level.
-- *Squat*: the first 0.08 s of the same jump (`squat_reference.py`): down the
-  wind-up, held, and back up. The policy never holds a crouch: it dips about
-  4 cm, quickly. Deeper and it hops (row 12, the old squat, did every time).
-  A crouch built from scratch with inverse kinematics (still there as `--ik`)
-  made no squat on the robot or in simulation.
+  speed of 0.08 m/s that swings sign once a step cycle, eased across over
+  0.3 s rather than flipped, keeps the feet stepping and the body still
+  (simulation, 30 Nov: 35% less sway and 12% less tilt than the old instant
+  0.1 m/s flip).
+- *Sidestep*: the same gait with a real sideways speed for a fixed time, eased
+  in and out over 0.15 s (15% less bounce).
+- *Jump* is now a **bob**: knees bend 3.5 cm and spring straight back up in
+  0.32 s; the feet never leave the floor. The real jump was hard on the joints
+  and tipped Pupper over on 30 Nov.
+- *Squat*: knees bend 3 cm, hold, and come back up (0.85 s).
+- *How the bob and squat work*: a reference table only *shows* the policy a
+  motion, and it ignores a crouch it was not trained on, so the old squat was a
+  4.7 cm dip that hopped one time in three. Now the controller adds a small
+  joint offset (`surfer/pose_offsets.py`) straight on top of the policy's
+  command, eased in and out, holds the speed command at zero meanwhile, and
+  shows the policy its legs where it put them so it does not fight the bend.
+  That needs a patched controller: on the Pupper run
+  `bash pupper/controller/install_pose_offset.sh` once (it patches
+  `~/pupper_gait_deploy` and rebuilds), then restart the stack. Without the
+  patch the game falls back to the old tables (`jump_reference.py`,
+  `squat_reference.py`). The patch also stops the controller logging every
+  20 ms tick at INFO level.
 - *In time with the game*: the policy decides a jump when the hurdle is as far
   away as the dog needs to reach the top of its jump (0.48 s), and the game's
   runner is told so that it is in the air at that same moment. The server
@@ -197,16 +205,12 @@ export PUPPER_POLICY=<pupperv3-monorepo>/ros2_ws/src/neural_controller/launch/de
 .venv/bin/python sim/moves_sim.py --seeds 40
 ```
 
-| 40 simulated robots | jump, before 30 Nov | jump now | squat now |
-|---|---|---|---|
-| decided -> top of the jump (bottom of the dip) | 0.80 s | 0.48 s | 0.40 s |
-| height (depth) | 22 cm | 14 cm | 4.6 cm |
-| tilt on a typical landing | 44 deg | 8 deg | 6 deg |
-| falls | 1 in 10 | 0 | 0 |
-- *Heading*: the controller's own heading hold lets go while Pupper stands
-  still for a jump, so a jump could leave it turned. Pupper remembers its
-  heading from the IMU when the game starts and turns back to it while it runs
-  in place.
+| 40 simulated robots | old jump (table) | bob now | old squat (table) | squat now |
+|---|---|---|---|---|
+| how deep / high | 14 cm up | 2.3 cm down | 4.7 cm dip | 3.0 cm, held 0.5 s |
+| feet off the floor | 0.28 s | never | hopped 4 in 12 | never |
+| tilt on a typical move | 7 deg (up to 19) | 3 deg (up to 6) | 5 deg | 3 deg (up to 6) |
+| falls | 0 | 0 | 0 | 0 |
 
 **Two ways for Pupper to see** (`--source`):
 

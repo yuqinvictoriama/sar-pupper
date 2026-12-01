@@ -29,6 +29,7 @@ import policy  # noqa: E402
 import screen_finder as S  # noqa: E402
 import jump_reference  # noqa: E402
 import squat_reference  # noqa: E402
+import pose_offsets  # noqa: E402
 from robot_io import SimRobot, load_reference  # noqa: E402
 
 FAILED = []
@@ -226,9 +227,11 @@ def test_moves() -> None:
     surfer.start(clock.now)
     run_surfer(surfer, robot, clock, 1.6)
     vy = [c[2] for c in robot.commands]
-    check("running in place: a sideways speed of at least 0.1 (the lift gait is on), no forward speed",
-          all(abs(c[2]) >= 0.1 and c[1] == 0 and c[3] == 0 for c in robot.commands), sorted(set(vy)), "|vy| >= 0.1, vx = wz = 0")
-    check("... that flips sign, and adds up to nowhere", abs(sum(vy)) * 0.05 < 0.02 and min(vy) < 0 < max(vy), round(sum(vy) * 0.05, 3), "0 m (within one tick)")
+    check("running in place: a sideways speed of at most RUN_VY, no forward speed",
+          all(abs(c[2]) <= moves.RUN_VY + 1e-9 and c[1] == 0 and c[3] == 0 for c in robot.commands), sorted(set(vy)), "|vy| <= RUN_VY, vx = wz = 0")
+    steps = [abs(b - a) for a, b in zip(vy, vy[1:])]
+    check("... that swings sign smoothly (no jump of 2 x RUN_VY in one tick)", max(steps) < 1.5 * moves.RUN_VY, round(max(steps), 3), "< 1.5 x RUN_VY")
+    check("... and adds up to nowhere", abs(sum(vy)) * 0.05 < 0.03 and min(vy) < 0 < max(vy), round(sum(vy) * 0.05, 3), "0 m (within one tick)")
 
     robot.commands.clear()
     check("shuffle left is accepted", surfer.begin("left", clock.now), False, True)
@@ -236,10 +239,11 @@ def test_moves() -> None:
           sent[-1] == {"type": "move", "move": "left", "duration": moves.SHUFFLE_S, "lane": 0}, sent[-1], "move left, lane 0")
     check("... and nothing else can start meanwhile", not surfer.begin("jump", clock.now), True, False)
     run_surfer(surfer, robot, clock, moves.SHUFFLE_S + 0.15)
-    travelled = sum(c[2] for c in robot.commands if c[2] == moves.SHUFFLE_VY) * 0.05
-    check("... +vy (left) for SHUFFLE_S, then running in place again in lane 0",
-          surfer.state == moves.State.RUN and surfer.lane == 0 and abs(travelled - moves.SHUFFLE_VY * moves.SHUFFLE_S) < 0.03,
-          (surfer.state.name, surfer.lane, round(travelled, 2)), ("RUN", 0, moves.SHUFFLE_VY * moves.SHUFFLE_S))
+    travelled = sum(c[2] for c in robot.commands if c[2] > moves.RUN_VY + 1e-9) * 0.05
+    expected = moves.SHUFFLE_VY * (moves.SHUFFLE_S - moves.SHUFFLE_RAMP_S)   # eased in and out
+    check("... +vy (left) for SHUFFLE_S, eased in and out, then running in place again in lane 0",
+          surfer.state == moves.State.RUN and surfer.lane == 0 and abs(travelled - expected) < 0.04,
+          (surfer.state.name, surfer.lane, round(travelled, 2)), ("RUN", 0, round(expected, 2)))
     check("no lane left of the left lane", not surfer.begin("left", clock.now), True, False)
 
     robot.commands.clear()
@@ -247,19 +251,19 @@ def test_moves() -> None:
     surfer.begin("jump", clock.now)
     started = clock.now
     moves_before = len(sent)
-    run_surfer(surfer, robot, clock, 0.05)
-    check("jump: the table goes at once, straight from running (no stop first), at zero speed",
+    run_surfer(surfer, robot, clock, moves.JUMP_SETTLE_S + 0.1)
+    check("jump (the bob): a short stop at zero speed, then the knee bend goes",
           [r[1] for r in robot.references] == ["jump"] and all(c[1:] == (0, 0, 0) for c in robot.commands),
-          ([r[1] for r in robot.references], robot.commands[-1][1:]), "one jump table, zero speed")
+          ([r[1] for r in robot.references], robot.commands[-1][1:]), "one bob, zero speed")
     check("... the game is not told yet: the dog is still winding up", len(sent) == moves_before, sent[moves_before:], "nothing yet")
     run_surfer(surfer, robot, clock, moves.JUMP_APEX_S)
-    check("... then it is, so the runner is in the air around the dog's apex (SHOW_S centred on JUMP_APEX_S)",
-          sent[-1]["move"] == "jump" and abs(sent[-1]["duration"] - moves.SHOW_S) < 1e-6,
-          sent[-1], {"move": "jump", "duration": moves.SHOW_S})
+    check("... then it is, so the runner is in the air around the bob (SHOW_S centred on JUMP_APEX_S, from now if sooner)",
+          sent[-1]["move"] == "jump" and abs(sent[-1]["duration"] - min(moves.SHOW_S, 2 * moves.JUMP_APEX_S)) < 1e-6,
+          sent[-1], {"move": "jump", "duration": min(moves.SHOW_S, 2 * moves.JUMP_APEX_S)})
     run_surfer(surfer, robot, clock, 3.0)
     busy = next(c[0] for c in robot.commands if c[2] != 0) - started
-    check("... and leaves the policy alone until it has landed (zero speed, at least 1.0 s after the table)",
-          busy - moves.JUMP_SETTLE_S >= 1.0 and [r[1] for r in robot.references] == ["jump"], round(busy - moves.JUMP_SETTLE_S, 2), ">= 1.0 s")
+    check("... and leaves the legs alone until the bob is over (zero speed for its length + RECOVER_S)",
+          busy - moves.JUMP_SETTLE_S >= robot.move_seconds("jump") + moves.JUMP_RECOVER_S - 0.06 and [r[1] for r in robot.references] == ["jump"], round(busy - moves.JUMP_SETTLE_S, 2), ">= 1.0 s")
 
     surfer.begin("squat", clock.now)
     started = clock.now
@@ -338,7 +342,7 @@ def test_jump() -> None:
           "in limits", "in limits")
     seconds, data = load_reference(jump_reference.OUT)
     check("the saved file is this jump, and the game plays it", np.allclose(np.array(data[3:]).reshape(-1, 12), table, atol=1e-4)
-          and seconds + moves.JUMP_RECOVER_S + moves.JUMP_SETTLE_S >= 1.0, (len(data), data[:3]), "the table above")
+          and seconds + moves.TABLE_TIMING['jump'][1] + moves.TABLE_TIMING['jump'][0] >= 1.0, (len(data), data[:3]), "the table above")
 
 
 def test_squat() -> None:
@@ -360,9 +364,26 @@ def test_squat() -> None:
     check("no joint is asked to move faster than 5 rad/s", step < 5.0, f"{step:.1f} rad/s", "< 5")
     seconds, data = load_reference(squat_reference.OUT)
     check("the saved file is this squat, and the message the controller wants: 3 numbers, then n x 12",
-          (len(data) - 3) % 12 == 0 and data[0] == seconds >= data[1] and seconds + moves.SQUAT_RECOVER_S + moves.SQUAT_SETTLE_S >= 1.0
+          (len(data) - 3) % 12 == 0 and data[0] == seconds >= data[1] and seconds + moves.TABLE_TIMING['squat'][1] + moves.TABLE_TIMING['squat'][0] >= 1.0
           and np.allclose(np.array(data[3:]).reshape(-1, 12), table, atol=1e-4),
           (len(data), data[:3]), "3 + n*12 values; playback >= active; the table above")
+
+    print("knee bends: the bob and the squat as pose offsets (pose_offsets.py)")
+    for name in ("jump", "squat"):
+        msg = pose_offsets.message(name)
+        off = np.array(msg[3:])
+        bend = pose_offsets.BENDS[name]
+        pose = squat_reference.STANDING + off
+        check(f"{name}: 3 times then 12 offsets, each time 0.02..3 s, every offset within 0.8 rad (the controller's checks)",
+              len(msg) == 15 and all(0.02 <= t <= 3.0 for t in msg[:3]) and np.abs(off).max() <= 0.8, msg[:3], "valid")
+        check(f"{name}: inside the joint limits", np.all(pose >= squat_reference.JOINT_LOW) and np.all(pose <= squat_reference.JOINT_HIGH),
+              "in limits", "in limits")
+        sink = squat_reference.body_height(squat_reference.STANDING) - squat_reference.body_height(pose)
+        check(f"{name}: the body comes down {100 * bend.drop_m:.1f} cm (a little, not a crouch)",
+              abs(sink - bend.drop_m) < 2e-3 and bend.drop_m <= 0.04, f"{100 * sink:.1f} cm", f"{100 * bend.drop_m:.1f} cm")
+        check(f"{name}: the knees bend (the biggest change is a knee)", int(np.abs(off).argmax()) % 3 == 2, int(np.abs(off).argmax()), "a knee")
+    check("the bob is quicker than the squat", pose_offsets.seconds("jump") < pose_offsets.seconds("squat"),
+          (pose_offsets.seconds("jump"), pose_offsets.seconds("squat")), "jump < squat")
 
     print("squat: the kinematic one (--ik)")
     ref = squat_reference.build_ik()

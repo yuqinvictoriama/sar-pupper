@@ -30,6 +30,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "surfer"))
 
 import moves  # noqa: E402
+import pose_offsets  # noqa: E402
 from pupper_sim import PupperSim, SimCfg, randomized  # noqa: E402
 from robot_io import REFERENCES, load_reference  # noqa: E402
 
@@ -49,21 +50,30 @@ class SimLegs:
     def send_speed(self, vx, vy, wz_deg):
         self.sim.send_speed(vx, vy, math.radians(wz_deg))
 
-    def play_reference(self, name):
-        ok = self.sim.play_reference(self.messages[name])
+    poses = True   # False: the old reference tables (--tables)
+
+    def uses_poses(self):
+        return self.poses
+
+    def play_move(self, name):
+        if self.poses:
+            ok = self.sim.play_pose(pose_offsets.message(name))
+        else:
+            ok = self.sim.play_reference(self.messages[name])
         self.sent.append((self.sim.t, name, ok))
 
-    def reference_seconds(self, name):
-        return self.seconds[name]
+    def move_seconds(self, name):
+        return pose_offsets.seconds(name) if self.poses else self.seconds[name]
 
     def yaw_deg(self):
         return math.degrees(self.sim.yaw())
 
 
-def run_trial(move: str, cfg: SimCfg, run_s: float = 2.0, after_s: float = 2.5, surfer_cls=None):
+def run_trial(move: str, cfg: SimCfg, run_s: float = 2.0, after_s: float = 2.5, surfer_cls=None, poses=True):
     """One move on one simulated robot. Returns the measurements (dict)."""
     sim = PupperSim(cfg)
     legs = SimLegs(sim)
+    legs.poses = poses
     shown = []   # (time, message) the game would get
     surfer = (surfer_cls or moves.Surfer)(legs, lambda m: shown.append((sim.t, m)))
     surfer.start(sim.t)
@@ -91,7 +101,8 @@ def run_trial(move: str, cfg: SimCfg, run_s: float = 2.0, after_s: float = 2.5, 
     before = [s for s in tr if s.t < decided_at]
     out["stand_h"] = stand_h
     out["run_sway"] = float(np.std([s.y for s in before[-50:]])) if len(before) > 10 else 0.0
-    if move == "jump":
+    out["min_feet"] = min(s.feet_down for s in after)
+    if move == "jump" and not poses:
         off = [s for s in after if s.feet_down == 0]
         apex = max(after, key=lambda s: s.height)
         out["liftoff"] = (off[0].t - decided_at) if off else None
@@ -109,6 +120,7 @@ def run_trial(move: str, cfg: SimCfg, run_s: float = 2.0, after_s: float = 2.5, 
         down = [s for s in after if stand_h - s.height >= 0.5 * out["depth"]]
         out["down_from"] = (down[0].t - decided_at) if down else None
         out["down_to"] = (down[-1].t - decided_at) if down else None
+        out["down_to_from_table"] = (down[-1].t - emit_t) if (down and emit_t is not None) else None
     out["max_tilt"] = max(s.tilt for s in after)
     yaw0 = statistics.mean(s.yaw for s in before[-5:]) if before else after[0].yaw
     out["turn"] = after[-1].yaw - yaw0
@@ -117,7 +129,7 @@ def run_trial(move: str, cfg: SimCfg, run_s: float = 2.0, after_s: float = 2.5, 
     return out
 
 
-def summarise(move, results):
+def summarise(move, results, poses=True):
     n = len(results)
     falls = sum(r["fell"] for r in results)
     print(f"\n{move}: {n} robots, falls {falls}")
@@ -132,12 +144,14 @@ def summarise(move, results):
         lead = [r["emit"] - r["decide"] for r in results if r.get("emit")]
         print("  table sent after deciding (s):", "%.2f" % statistics.median(lead))
     keys = (["liftoff", "apex_t", "liftoff_from_table", "apex_from_table", "air_s", ("apex_h", 100, "%.1f")]
-            if move == "jump" else ["down_from", "low_t", "low_from_table", "down_to", ("depth", 100, "%.1f")])
+            if move == "jump" and not poses else
+            ["down_from", "low_t", "low_from_table", "down_to", "down_to_from_table", ("depth", 100, "%.1f")])
     for k in keys + [("max_tilt", 1, "%.0f"), ("turn", 1, "%.0f"), ("drift", 100, "%.0f"), ("end_tilt", 1, "%.0f")]:
         key, scale, fmt = (k, 1.0, "%.2f") if isinstance(k, str) else k
         print(f"  {key:10s} {stat(key, scale, fmt)}")
-    if move == "squat":
+    if move == "squat" or poses:
         print("  hopped (a foot-off):", sum(r.get("hop", False) for r in results))
+    print("  fewest feet down:", min(r.get("min_feet", 4) for r in results))
 
 
 def main():
@@ -145,10 +159,12 @@ def main():
     ap.add_argument("--seeds", type=int, default=20)
     ap.add_argument("--run", type=float, default=2.0, help="s of running in place before the move")
     ap.add_argument("--moves", default="jump,squat")
+    ap.add_argument("--tables", action="store_true", help="the old reference tables instead of knee bends")
     args = ap.parse_args()
+    poses = not args.tables
     for move in args.moves.split(","):
-        results = [run_trial(move, randomized(s), args.run + 0.037 * s % 0.75) for s in range(args.seeds)]
-        summarise(move, results)
+        results = [run_trial(move, randomized(s), args.run + 0.037 * s % 0.75, poses=poses) for s in range(args.seeds)]
+        summarise(move, results, poses)
 
 
 if __name__ == "__main__":

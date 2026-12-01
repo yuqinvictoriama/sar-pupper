@@ -74,7 +74,18 @@ RETRIES = 2
 LOADED = {"inactive", "active"}  # loaded and configured: ready to switch to
 
 
-def walk_params(base: dict, references: bool = True) -> dict:
+def pose_offsets_installed(ws: Path | None = None) -> bool:
+    """Does the built controller have pose offsets (pupper/controller/pose_offset.patch)?"""
+    import os
+
+    ws = ws or Path(os.environ.get("PUPPER_ROS_WS", Path.home() / "pupperv3-monorepo" / "ros2_ws"))
+    try:
+        return "pose_offsets:" in (ws / "src" / "neural_controller" / "src" / "neural_controller_parameters.yaml").read_text()
+    except OSError:
+        return False
+
+
+def walk_params(base: dict, references: bool = True, pose_offsets: bool = False) -> dict:
     """sar_walk's parameters, from the platform instance's (``base``).
 
     references: the platform's controller supports reference tricks (and the
@@ -91,6 +102,8 @@ def walk_params(base: dict, references: bool = True) -> dict:
             max_vx_backward=WALK_SPEED_CAP,
             reference_tricks=True,
         )
+    if pose_offsets:
+        params["pose_offsets"] = True   # the squat and the bob (surfer/pose_offsets.py)
     return params
 
 
@@ -100,6 +113,14 @@ def choose_platform_controller(blocks: dict) -> tuple[str, bool]:
         if name in blocks:
             return name, name == PLATFORM_CONTROLLERS[0]
     raise KeyError(f"no walking-policy controller ({' or '.join(PLATFORM_CONTROLLERS)}) in the platform config")
+
+
+def pose_offsets_supported(path: Path = PARAM_FILE) -> bool:
+    """Does the sar_walk this robot loaded take pose offsets (the squat and the bob)?"""
+    try:
+        return "pose_offsets: true" in path.read_text()
+    except OSError:
+        return False
 
 
 def references_supported(path: Path = PARAM_FILE) -> bool:
@@ -152,7 +173,10 @@ def write_param_file(path: Path = PARAM_FILE) -> Path:
     config = Path(get_package_share_directory(PLATFORM_PACKAGE)) / "launch" / "config.yaml"
     blocks = yaml.safe_load(config.read_text())
     source, references = choose_platform_controller(blocks)
-    params = walk_params(blocks[source]["ros__parameters"], references)
+    params = walk_params(blocks[source]["ros__parameters"], references, pose_offsets_installed())
+    if not params.get("pose_offsets"):
+        print("walk_controller: no pose offsets in this controller build: the game's squat and bob fall back to "
+              "reference tables (pupper/controller/install_pose_offset.sh adds them)", flush=True)
     if not references:
         print(f"walk_controller: {config} has only {source}: walking works, the jump and squat will be skipped", flush=True)
     controllers = {WALK_CONTROLLER: params}

@@ -141,6 +141,42 @@ class Slot:
                     np.asarray(data[3:], float).reshape(n, 12), max(busy_s, float(data[1])))
 
 
+POSE_HIDE_FROM_POLICY = True
+
+
+def smoothstep(x: float) -> float:
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3.0 - 2.0 * x)
+
+
+class PoseOffset:
+    """A joint offset the controller adds to the policy's command (neural_controller.cpp, pose_offsets):
+    message = down_s, hold_s, up_s, then 12 offsets (rad); eased in, held, eased out."""
+
+    def __init__(self, down, hold, up, offsets, start):
+        self.down, self.hold, self.up = float(down), float(hold), float(up)
+        self.offsets = np.asarray(offsets, float)
+        self.start = start
+        self.total = self.down + self.hold + self.up
+
+    @staticmethod
+    def from_message(data, start):
+        d = list(data)
+        if len(d) != 15:
+            raise ValueError("pose offset: expected 3 + 12 values")
+        return PoseOffset(d[0], d[1], d[2], d[3:], start)
+
+    def envelope(self, t) -> float:
+        x = t - self.start
+        if x <= 0.0 or x >= self.total:
+            return 0.0
+        if x < self.down:
+            return smoothstep(x / self.down)
+        if x < self.down + self.hold:
+            return 1.0
+        return 1.0 - smoothstep((x - self.down - self.hold) / self.up)
+
+
 def wrap_to_pi(a):
     w = math.fmod(a + math.pi, 2 * math.pi)
     if w < 0:
@@ -309,6 +345,7 @@ class PupperSim:
         self.k = 0
         self.t = 4.0            # the policy's clock (time since fade-in); the controller fades in over 4 s
         self.slot_start = math.inf
+        self.pose: PoseOffset | None = None   # /sar_walk/pose_offset playing, if any
         self.prev_imu = None
         self.estop = False
         self.cmd = (0.0, 0.0, 0.0)
@@ -355,6 +392,14 @@ class PupperSim:
         mujoco.mju_quat2Mat(R, q)
         self.desired_z = tuple(R.reshape(3, 3).T @ np.array([0.0, 0.0, 1.0]))
 
+    def play_pose(self, data) -> bool:
+        """/sar_walk/pose_offset: refused while one is still playing (as on the robot)."""
+        if self.pose is not None and self.t < self.pose.start + self.pose.total:
+            self.refused += 1
+            return False
+        self.pose = PoseOffset.from_message(data, self.t)
+        return True
+
     def play_reference(self, data) -> bool:
         """/sar_walk/reference_trick: refused while a slot is busy (as on the robot)."""
         if math.isfinite(self.slot_start) and self.t <= self.slot_start + self.slot.busy_s:
@@ -372,6 +417,11 @@ class PupperSim:
             vx = min(max(vx, self.clip[0][0]), self.clip[0][1])
             vy = min(max(vy, self.clip[1][0]), self.clip[1][1])
             wz = min(max(wz, self.clip[2][0]), self.clip[2][1])
+            u = self.pose.envelope(self.t) if self.pose is not None else 0.0
+            if self.pose is not None and self.t >= self.pose.start + self.pose.total:
+                self.pose = None
+            if u > 0.0:
+                vx = vy = wz = 0.0   # the controller stands the policy still while the legs bend
             vx = min(max(vx, -SPEED_CAP), SPEED_CAP)
             vy = min(max(vy, -SPEED_CAP), SPEED_CAP)
             if math.isfinite(self.slot_start) and self.t > self.slot_start + self.slot.busy_s:
@@ -386,6 +436,8 @@ class PupperSim:
                 wz = self.hold.apply(self.yaw(), vx, vy, wz)
                 ang = self.d.sensordata[self.gyro_adr:self.gyro_adr + 3].copy()
                 jp = self.d.qpos[self.qadr] - self.default
+                if u > 0.0 and POSE_HIDE_FROM_POLICY:
+                    jp = jp - u * self.pose.offsets   # the policy sees the legs where it put them
                 if cfg.obs_noise:
                     ang = ang + self.rng.uniform(-0.1, 0.1, 3)
                     grav = grav + self.rng.uniform(-0.05, 0.05, 3)
@@ -407,7 +459,10 @@ class PupperSim:
                 self.obs = np.roll(o, self.F)
                 la = a + (self.rng.uniform(-0.01, 0.01, 12).astype(np.float32) if cfg.obs_noise else 0)
                 self.obs[f["last_action"]:f["last_action"] + 12] = la
-                target = np.clip(a * self.action_scale + self.default, self.lo, self.hi)
+                target = a * self.action_scale + self.default
+                if u > 0.0:
+                    target = target + u * self.pose.offsets
+                target = np.clip(target, self.lo, self.hi)
                 self.pending.append((self.k + self.lat_steps, target))
         for _ in range(self.decim):
             while self.pending and self.pending[0][0] <= self.k:

@@ -5,8 +5,10 @@ Both have the same few methods, which is all moves.py and server.py use:
     await robot.stand_up()            -> (ok, message)   the walking policy takes the legs
     await robot.lie_down()            -> (ok, message)   motors relaxed
     robot.send_speed(vx, vy, wz_deg)  one speed command (+vy left, +wz counter-clockwise)
-    robot.play_reference(name)        send the "jump" or "squat" table to the walking policy
-    robot.reference_seconds(name)     how long that table plays
+    robot.play_move(name)             play the "jump" (a quick bob) or the "squat"
+    robot.move_seconds(name)          how long that move plays
+    robot.uses_poses()                True: moves are knee bends (pose_offsets.py); False: the
+                                      old reference tables (a controller without the patch)
     robot.yaw_deg()                   heading from the IMU (degrees, counter-clockwise +), or None
     robot.frame()                     the newest camera picture (BGR), or None
     robot.problem()                   why it can't play right now ("" if it can)
@@ -28,6 +30,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+
+import pose_offsets
 
 HERE = Path(__file__).resolve().parent
 PUPPER_DIR = HERE.parent / "pupper"
@@ -66,8 +70,7 @@ class SimRobot:
         self.standing = False
         self.left = 0.0
         self.commands: list[tuple[float, float, float, float]] = []  # (time, vx, vy, wz_deg)
-        self.references: list[tuple[float, str]] = []                # (time, name)
-        self.seconds = {name: load_reference(path)[0] for name, path in REFERENCES.items()}
+        self.references: list[tuple[float, str]] = []                # (time, name): moves played
         self._last = None
         self.yaw: float | None = None   # no IMU; the tests set this to try the heading hold
 
@@ -89,11 +92,14 @@ class SimRobot:
         self.commands.append((now, vx, vy, wz_deg))
         del self.commands[:-2000]
 
-    def play_reference(self, name: str) -> None:
+    def play_move(self, name: str) -> None:
         self.references.append((time.monotonic(), name))
 
-    def reference_seconds(self, name: str) -> float:
-        return self.seconds[name]
+    def move_seconds(self, name: str) -> float:
+        return pose_offsets.seconds(name)
+
+    def uses_poses(self) -> bool:
+        return True
 
     def yaw_deg(self) -> float | None:
         return self.yaw
@@ -132,11 +138,17 @@ class RealRobot:
     def send_speed(self, vx: float, vy: float, wz_deg: float) -> None:
         self.pupper.send_speed(vx, vy, wz_deg)  # /llm_cmd_vel: the joystick still outranks it
 
-    def play_reference(self, name: str) -> None:
-        self.pupper.play_reference(self.messages[name])  # /sar_walk/reference_trick
+    def uses_poses(self) -> bool:
+        return self.pupper.pose_offsets()   # the controller was built with pupper/controller/pose_offset.patch
 
-    def reference_seconds(self, name: str) -> float:
-        return self.seconds[name]
+    def play_move(self, name: str) -> None:
+        if self.uses_poses():
+            self.pupper.play_pose(pose_offsets.message(name))     # /sar_walk/pose_offset
+        else:
+            self.pupper.play_reference(self.messages[name])       # /sar_walk/reference_trick
+
+    def move_seconds(self, name: str) -> float:
+        return pose_offsets.seconds(name) if self.uses_poses() else self.seconds[name]
 
     def yaw_deg(self) -> float | None:
         return self.pupper.yaw_deg()   # the IMU, unwrapped

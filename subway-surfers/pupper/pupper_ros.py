@@ -178,6 +178,7 @@ class Pupper:
         self.list_client = self.node.create_client(ListControllers, "/controller_manager/list_controllers")
         self.cmd_pub = self.node.create_publisher(Twist, "/llm_cmd_vel", 10)
         self.ref_pub = self.node.create_publisher(Float32MultiArray, f"/{WALK_CONTROLLER}/reference_trick", 10)
+        self.pose_pub = self.node.create_publisher(Float32MultiArray, f"/{WALK_CONTROLLER}/pose_offset", 10)
 
         self.state = IDLE
         self.fallen: str | None = None        # the controller that latched a tilt e-stop
@@ -188,6 +189,7 @@ class Pupper:
         self.heading = Unwrap()
         self.images: queue.Queue = queue.Queue(maxsize=1)
         self.references = walk_controller.references_supported()
+        self.poses = walk_controller.pose_offsets_supported()
         self._warned_references = False
 
         self.node.create_subscription(CompressedImage, "/camera/image_raw/compressed", self._on_image, 1)
@@ -226,6 +228,16 @@ class Pupper:
                 self._warned_references = True
             return
         self.ref_pub.publish(Float32MultiArray(data=data))
+
+    def pose_offsets(self) -> bool:
+        """Does sar_walk take pose offsets (the squat and the bob)? Re-read until it does."""
+        if not self.poses:
+            self.poses = walk_controller.pose_offsets_supported()
+        return self.poses
+
+    def play_pose(self, data: list[float]) -> None:
+        """down_s, hold_s, up_s, then 12 joint offsets (surfer/pose_offsets.py)."""
+        self.pose_pub.publish(Float32MultiArray(data=data))
 
     def camera_jpeg(self) -> bytes | None:
         try:

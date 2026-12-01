@@ -4,8 +4,8 @@
     ---------------------  ---------------------------------------------------
     nothing                RUN      run in place, in one of three spots
     swipe left / right     SHUFFLE  sidestep one lane (LANE_SPACING_M)
-    swipe up               JUMP     the walking policy's trained jump, made smaller
-    swipe down             SQUAT    a quick dip, from the start of the same jump
+    swipe up               JUMP     a quick bob: knees bend and spring back, feet stay down
+    swipe down             SQUAT    knees bend a little, hold, come back up
 
 Everything goes through the walking policy (the sar_walk controller,
 pupper/walk_controller.py), which is what makes the moves fast enough for a
@@ -17,10 +17,12 @@ game: no controller switch, so no 4-second stand-up between moves.
     a small sideways speed that flips sign once a step cycle (RUN_VY,
     RUN_SWITCH_S): the feet keep stepping and the body stays put. A shuffle is
     the same gait with a real sideways speed.
-  - JUMP and SQUAT are *reference tricks*: a table of
-    joint angles sent once to the running policy, which follows it and keeps
-    its balance. The jump table is the trained jump made smaller
-    (jump_reference.py); the squat is the start of that jump (squat_reference.py).
+  - JUMP and SQUAT are *knee bends* (pose_offsets.py): the controller adds a
+    small joint offset on top of the policy's command, eased in and out, and
+    stands the policy still meanwhile. Pupper never leaves the floor: a real
+    jump was hard on the joints and tipped it over once. A controller without
+    the patch (pupper/controller/) gets the old reference tables instead
+    (jump_reference.py, squat_reference.py), with their own timings below.
 
 The timings below were measured on the simulated Pupper (sim/moves_sim.py: the
 same policy, controller and physics it was trained in, 40 robots with the spread
@@ -51,27 +53,44 @@ SHUFFLE_S = 0.80        # s one shuffle takes: LANE_SPACING_M / SHUFFLE_VY, plus
 # Tune SHUFFLE_S on the floor: put tape at the three spots, shuffle left and
 # right a few times, and change it until Pupper lands on the tape.
 
+SHUFFLE_RAMP_S = 0.15   # s to ease the sideways speed in and out (sim: 15% less bounce)
+
 # --- running in place ---------------------------------------------------------
-RUN_VY = 0.10           # m/s: the 0.1 where the lift gait is fully on
+RUN_VY = 0.08           # m/s: still steps (57% of the time in sim) with 35% less sway than 0.10
 RUN_SWITCH_S = 0.75     # s between sign flips: one step cycle each way, so Pupper steps instead of wiggling.
+RUN_RAMP_S = 0.30       # s to swing from +RUN_VY to -RUN_VY: a smooth flip, not a jolt
 # Until 30 Nov: 0.12 m/s flipped every 0.4 s, out of step with the gait: in simulation it swayed and wandered
 # twice as far (10 cm in 5 s against 5 cm).
 
-# --- jump and squat -----------------------------------------------------------
-# Send the table (after SETTLE_S of standing still), then leave the policy alone
-# while it plays and for a moment after. The controller refuses a new table for
-# 1.0 s after the last one started, so playback + recover + settle must stay above 1.0.
-# The jump goes straight from running in place: the 0.25 s stop it used to make
-# first only made it late (simulation: no less stable without it).
-JUMP_SETTLE_S = 0.0
-JUMP_RECOVER_S = 0.30
-SQUAT_SETTLE_S = 0.10   # a short stop first keeps the dip from turning into a hop
-SQUAT_RECOVER_S = 0.20
-# Measured in simulation (sim/moves_sim.py), from the moment the table is sent:
-JUMP_APEX_S = 0.48      # the top of the jump (lift-off at about 0.34 s)
-SQUAT_LOW_S = 0.28      # the bottom of the dip
+# --- jump (the bob) and squat ---------------------------------------------------
+# Stand still for SETTLE_S, send the move, leave the legs alone while it plays
+# and for RECOVER_S after. PEAK_S is the moment the game's runner is shown up
+# (or down), measured in simulation (sim/moves_sim.py) from the moment the move
+# is sent: for the bob, when it springs back up; for the squat, the middle of the hold.
+JUMP_SETTLE_S = 0.10
+JUMP_RECOVER_S = 0.15
+JUMP_APEX_S = 0.26
+SQUAT_SETTLE_S = 0.10
+SQUAT_RECOVER_S = 0.15
+SQUAT_LOW_S = 0.50
+# The old reference tables, for a controller without pose offsets. The controller
+# refuses a new table for 1.0 s after the last one started, so playback + recover
+# + settle must stay above 1.0 there.
+TABLE_TIMING = {   # name: (settle, recover, peak)
+    "jump": (0.0, 0.30, 0.48),     # the trained jump at 0.6: top of the jump
+    "squat": (0.10, 0.20, 0.28),   # the jump's wind-up: bottom of the dip
+}
 # The game's runner jumps (or ducks) for SHOW_S, centred on that moment.
 SHOW_S = 0.6
+
+
+def move_timing(name: str, poses: bool) -> tuple[float, float, float]:
+    """(settle, recover, peak) of the jump or squat, for knee bends (poses) or the old tables."""
+    if not poses:
+        return TABLE_TIMING[name]
+    if name == "jump":
+        return JUMP_SETTLE_S, JUMP_RECOVER_S, JUMP_APEX_S
+    return SQUAT_SETTLE_S, SQUAT_RECOVER_S, SQUAT_LOW_S
 
 # --- keeping its heading (the IMU) --------------------------------------------
 # The walking controller holds a heading of its own, but only while it is told
@@ -82,7 +101,7 @@ SHOW_S = 0.6
 # no turn, and the controller's own hold takes over from there.
 HEADING_KP = 1.5           # deg/s of turn per degree off the starting heading
 HEADING_DEADBAND_DEG = 4.0
-HEADING_MIN_DEG_S = 8.0    # the controller treats a turn under 0.1 rad/s (5.7 deg/s) as no turn
+HEADING_MIN_DEG_S = 6.0    # the controller treats a turn under 0.1 rad/s (5.7 deg/s) as no turn
 HEADING_MAX_DEG_S = 30.0
 
 # --- holding the spot with the camera (off unless --hold) ----------------------
@@ -99,6 +118,23 @@ KP_YAW = 1.0            # deg/s of turn per degree of facing error
 YAW_DEADBAND_DEG = 6.0
 YAW_MAX_DEG_S = 25.0
 SHUFFLE_TIMEOUT = 1.8   # x SHUFFLE_S: give up steering to the lane after this long
+
+
+def ramp(t: float, total: float, ramp_s: float) -> float:
+    """0..1: eased up over the first ramp_s of total, down over the last ramp_s (1 throughout if ramp_s is 0)."""
+    if ramp_s <= 0.0:
+        return 1.0
+    return max(0.0, min(1.0, t / ramp_s, (total - t) / ramp_s))
+
+
+def run_vy(elapsed: float) -> float:
+    """Running in place: +RUN_VY for RUN_SWITCH_S, then -RUN_VY, swinging across over RUN_RAMP_S."""
+    phase = elapsed % (2.0 * RUN_SWITCH_S)
+    sign = 1.0 if phase < RUN_SWITCH_S else -1.0
+    into = phase if phase < RUN_SWITCH_S else phase - RUN_SWITCH_S   # time since the last flip
+    if RUN_RAMP_S > 0.0 and elapsed >= RUN_SWITCH_S and into < RUN_RAMP_S:
+        return sign * RUN_VY * (2.0 * into / RUN_RAMP_S - 1.0)
+    return sign * RUN_VY
 
 
 class State(Enum):
@@ -124,8 +160,8 @@ def clamp(value: float, limit: float) -> float:
 
 class Surfer:
     def __init__(self, robot, emit: Callable[[dict], None], hold: bool = False):
-        """robot: send_speed(vx, vy, wz_deg), play_reference(name) and
-        reference_seconds(name) (robot_io.py). emit: called with each move's
+        """robot: send_speed(vx, vy, wz_deg), play_move(name), move_seconds(name)
+        and uses_poses() (robot_io.py). emit: called with each move's
         message for the game, the moment the move starts. hold: steer to the
         lane with the camera (Position) instead of by the clock."""
         self.robot = robot
@@ -144,11 +180,17 @@ class Surfer:
     # -------------------------------------------------------------- timing
     def timing(self) -> Timing:
         """How long the moves take, for the policy: when must it decide?"""
+        poses = self.poses()
+        jump, squat = move_timing("jump", poses), move_timing("squat", poses)
         return Timing(
             shuffle_s=SHUFFLE_S,
-            jump_lead_s=JUMP_SETTLE_S + JUMP_APEX_S,
-            squat_lead_s=SQUAT_SETTLE_S + SQUAT_LOW_S,
+            jump_lead_s=jump[0] + jump[2],
+            squat_lead_s=squat[0] + squat[2],
         )
+
+    def poses(self) -> bool:
+        uses = getattr(self.robot, "uses_poses", None)
+        return bool(uses()) if uses else True
 
     # -------------------------------------------------------------- start, stop
     def start(self, now: float) -> None:
@@ -242,7 +284,7 @@ class Surfer:
 
         if self.state == State.RUN:
             # Left, right, left, right: stepping without going anywhere.
-            vy = RUN_VY if int(elapsed / RUN_SWITCH_S) % 2 == 0 else -RUN_VY
+            vy = run_vy(elapsed)
             wz = turn
             if steer and any(steer):
                 vx, vy, wz = steer
@@ -255,23 +297,21 @@ class Surfer:
                 if done or elapsed >= SHUFFLE_TIMEOUT * SHUFFLE_S:
                     self.state, self.since = State.RUN, now
             else:
-                vy = self.direction * SHUFFLE_VY
+                vy = self.direction * SHUFFLE_VY * ramp(elapsed, SHUFFLE_S, SHUFFLE_RAMP_S)
                 wz = turn
                 if elapsed >= SHUFFLE_S:
                     self.state, self.since = State.RUN, now
                     vy = 0.0
 
-        else:  # JUMP or SQUAT: stand still, send the table once, wait for it
+        else:  # JUMP or SQUAT: stand still, send the move once, wait for it
             name = "jump" if self.state == State.JUMP else "squat"
-            settle = JUMP_SETTLE_S if name == "jump" else SQUAT_SETTLE_S
-            recover = JUMP_RECOVER_S if name == "jump" else SQUAT_RECOVER_S
-            seconds = self.robot.reference_seconds(name)
+            settle, recover, peak = move_timing(name, self.poses())
+            seconds = self.robot.move_seconds(name)
             if not self.sent_table and elapsed >= settle:
-                self.robot.play_reference(name)
+                self.robot.play_move(name)
                 self.sent_table = True
-                # The runner on screen is up (or down) when the dog is: SHOW_S around the top of the jump
-                # (the bottom of the dip), or from now if that is sooner.
-                peak = JUMP_APEX_S if name == "jump" else SQUAT_LOW_S
+                # The runner on screen is up (or down) when the dog is: SHOW_S around the peak, or from
+                # now if that is sooner.
                 start = max(0.0, peak - 0.5 * SHOW_S)
                 duration = 2.0 * (peak - start)
                 self.show = (now + start, {"type": "move", "move": name, "duration": round(duration, 3), "lane": self.lane})
