@@ -720,13 +720,13 @@ Restart the stack (`bash stop.sh`, then `bash start.sh --dodge --no-view`, holdi
 
 ## 6. Stopping everything
 
-Pupper, T1, in `~/sar-pupper/sound-navigation`. It relaxes the legs first (Pupper settles onto the floor), then stops the game player, navigation, the voice, the robot stack and any Gemini kiosk, and lists anything still running:
+Pupper, T1, in `~/sar-pupper/sound-navigation`. It relaxes the legs first (Pupper settles onto the floor), then stops the game player, the launch (navigation, the sound node, terrain, dodging, the robot stack), the sound script (`localize_angle.py`), the voice, the robot server, any Gemini kiosk and the sound-nav side demo. It prints each step (`[stop] 1/6` to `6/6`) and takes about 10 to 40 s:
 
 ```bash
 bash stop.sh
 ```
 
-It should end with `sound navigation: all stopped`. Never pass it an option. Since the commit after `e4f8436` it refuses any option but `--help`, and refuses to run on a Mac; at `e4f8436` itself even `--help` stopped everything. Ctrl+C in T4 (and T5) on the Pupper, and in T3 on the laptop; clear the typed line in STOP (Ctrl+U) or close it.
+It should end with `[stop] 6/6 all stopped: nothing of the demo is running` (exit 0). If it ends with `6/6 NOT everything stopped:`, it lists exactly what is still running and exits 1: run it again; if that stays, `sudo reboot` with Pupper lying down. (Since the 30 Nov evening; before, it often left nodes running and still said all stopped.) Never pass it an option. Since the commit after `e4f8436` it refuses any option but `--help`, and refuses to run on a Mac; at `e4f8436` itself even `--help` stopped everything. Ctrl+C in T4 (and T5) on the Pupper, and in T3 on the laptop; clear the typed line in STOP (Ctrl+U) or close it.
 
 To switch the robot off afterwards, shut the Pi down before removing the battery (Pupper):
 

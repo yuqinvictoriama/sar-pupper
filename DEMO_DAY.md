@@ -185,7 +185,7 @@ The full symptom table is `stripped-run.md` §7.2. The ones most likely on the d
 
 | What happens | What to do |
 |---|---|
-| Anything unsafe | **Return in STOP** (the typed `relax.sh --now`); then type it again. Faster but softer: `python3 tools/pupper pause` (T2). Everything: `bash stop.sh` (T1) |
+| Anything unsafe | **Return in STOP** (the typed `relax.sh --now`); then type it again. Faster but softer: `python3 tools/pupper pause` (T2). Everything: `bash stop.sh` (T1): it should end `6/6 all stopped`; if it lists something still running, run it again |
 | Pupper says "I can't hear anyone yet" | Survivor louder, steady 5 s rhythm, after Pupper finishes talking; everyone else silent. If every bearing's `check` is not `ok`, a transmitter is silent: the channel test. Last resort, a direction by hand: `python3 tools/pupper bearing 30` (degrees, **positive to the left** here) |
 | Pupper turns the wrong way at the start | `end`, put it back, `start`. Again: check the sound's sign with the clap test (`stripped-run.md` §3.3) |
 | Pupper stops in front of something that is not the cardboard | Remove it: it walks on by itself 1 s after the lane is clear (since the 30 Nov evening; before, that stop was final and dodging could not be armed) |

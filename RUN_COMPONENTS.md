@@ -63,6 +63,7 @@ Before starting, plug the DJI receiver into the Pupper in Q mode and switch the 
    ```bash
    bash stop.sh
    ```
+   It prints `[stop] 1/6` to `6/6` (about 10 to 40 s) and ends with `all stopped` (exit 0), or lists what is still running (exit 1): then run it again.
 
 To test without the microphones, add `--no-sound` to the start command and send bearings by hand, for example `python3 tools/pupper bearing 30`. Logs are in `/tmp/sar-demo/`.
 
