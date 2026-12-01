@@ -100,13 +100,17 @@ python3 tools/pupper end
 python3 tools/pupper motion off
 ```
 
-14. Pupper, T1: lay Pupper down. Wait for `relax: OK ...`, then carry it, lying, to the laptop (section 4, step 12).
+14. Pupper, T1: lay Pupper down. Wait for `relax: OK ...`. Then stop the demo stack (the game needs its own; section 4, step 12):
+
+```bash
+bash stop.sh
+```
 
 ```bash
 bash robot/relax.sh
 ```
 
-15. Laptop, T3, from the repo folder (`cd /Users/victoriama/Desktop/CS123/pi/sar-pupper`): the game. Press **Start** on the game page to play.
+15. Laptop, T3, from the repo folder (`cd /Users/victoriama/Desktop/CS123/pi/sar-pupper`): the game. It starts the game's own robot stack: **hold Pupper off the floor for homing** when it asks, then put it down, lying, facing the laptop. Press **Start** on the game page to play.
 
 ```bash
 sound-navigation/tools/play_game.sh $PUPPER
@@ -135,7 +139,7 @@ bash stop.sh
 | **STOP "e-stop"** | Laptop, ssh to the Pupper, in `~/sar-pupper/sound-navigation` | Only the e-stop: `bash robot/relax.sh --now`, typed and not sent; press Return to stop Pupper, then type it again. **Nothing else is ever typed here** (anything typed after it is added to the same line, and then nothing relaxes) | `bash robot/relax.sh --now` typed, not sent |
 | **T1 "robot"** | Laptop, ssh to the Pupper, in `~/sar-pupper/sound-navigation` | `start.sh`, `stand_up.sh`, `relax.sh` (laying Pupper down on purpose), `stop.sh`, and any other Pupper command | a prompt |
 | **T2 "control"** | Laptop, ssh to the Pupper, in `~/sar-pupper/sound-navigation` | `python3 tools/pupper ...`: motion, start, dodge, found, end, pause, resume | a prompt |
-| **T3 "game"** | Laptop, in `/Users/victoriama/Desktop/CS123/pi/sar-pupper` | `sound-navigation/tools/play_game.sh` (starts the player on the Pupper, opens the tunnel and the game page) | the tunnel while the game runs |
+| **T3 "game"** | Laptop, in `/Users/victoriama/Desktop/CS123/pi/sar-pupper` | `sound-navigation/tools/play_game.sh` (starts the game on the Pupper with `subway-surfers/surfer/start.sh`, opens the tunnel and the game page) | the tunnel while the game runs |
 | **T4 "watch"** (recommended) | Laptop, ssh to the Pupper, in `~/sar-pupper/sound-navigation` | `python3 tools/pupper watch`: stage, cue, what Pupper says, sound, terrain, dodge, systems, and the log | the live view |
 | **T5 "hearing"** (optional) | Laptop, ssh to the Pupper | `tail -n 20 -f /tmp/sar-demo/robot.log \| grep --line-buffered "bearing"` (section 3.3): every bearing the sound module computes, degrees positive to the RIGHT | the raw hearing |
 
@@ -151,7 +155,7 @@ bash stop.sh
 | `terrain-agility/robot/terrain_node.py` | Only reports what is in front (it never steers in the demo). This is how Pupper sees the cardboard and stops; without it Pupper cannot stop at the cover |
 | `projectile-dodging/robot/dodge_node.py` (only with `--dodge`) | The dodge reflex, started **disarmed**. Uses the USB cameras |
 | The voice: the lab's robot server on port 8000 (mission prompt and mission feed), `personality/event_bridge.py` | Pupper's scripted lines: a recording from `personality/clips/`, else espeak-ng. **Gemini is off** (no kiosk) |
-| The subway-surfers player, `subway-surfers/surfer/server.py`, port 8770 | **Not** started by `start.sh`: only by `play_game.sh` on the laptop, after `found`. Or on the Pupper by `python3 tools/pupper game start`, which works only in comfort (`RESCUE`, before `end`) and opens nothing on the laptop |
+| The subway-surfers player, `subway-surfers/surfer/server.py`, port 8770 | **Not** started by `start.sh`: only by `play_game.sh` on the laptop, after the run, once the demo stack is stopped. It runs `subway-surfers/surfer/start.sh`, the game's own robot stack (RUN_COMPONENTS.md §3). (`python3 tools/pupper game start` starts the player on the demo's stack instead; on 30 Nov that was unreliable: no `sar_walk` there, refused switches and 60 s timeouts. Do not use it in the take) |
 
 `tools/pupper` is not among them: it is the terminal tool for the mission, run by hand on the Pupper (T2, T4).
 
@@ -159,7 +163,7 @@ bash stop.sh
 
 | Program | What it does |
 |---|---|
-| `sound-navigation/tools/play_game.sh` | ssh to the Pupper to run `robot/start_game.sh`, an ssh tunnel `localhost:8770` to the Pupper, and opens `http://localhost:8770` in the browser |
+| `sound-navigation/tools/play_game.sh` | ssh to the Pupper: refuses while another robot stack runs there, else runs `subway-surfers/surfer/start.sh` (the game's own robot stack, homing, and the player); an ssh tunnel `localhost:8770` to the Pupper; opens `http://localhost:8770` in the browser. `--stop` runs `surfer/stop.sh` (Pupper lies down, the game's stack stops) |
 | The browser page `http://localhost:8770` | Lane Hound: the survivor's view (laptop webcam) and Pupper's view, streamed to the player on the Pupper |
 
 ---
@@ -434,7 +438,7 @@ In this order; stop at the first that fails and use section 7.
 3. **Dry run**, motion off: `python3 tools/pupper start`; the survivor calls. T4 shows `SEEK` then `ORIENT` with a turn the right way; nothing walks. Then `python3 tools/pupper end`.
 4. **Walking**, motion on, no throws: the whole walk to the cardboard and the stop in front of it. Measure where it stops. If Pupper's distance in T4 differs from the tape by more than 0.5 m, `reckon.forward_factor` in `sound-navigation/config/demo.yaml` needs changing (commit, push, pull, restart).
 5. **Dodging alone**: Pupper on open floor, no run, floor clear, STOP ready. T2: `python3 tools/pupper dodge arm`. It asks once (answer `y`), stands Pupper up if it is lying down, allows motion if it is off, then arms and waits for the dodge node to say `ARMED`. One thrower, three lobs from 2.5 m, then `python3 tools/pupper dodge disarm` and `python3 tools/pupper motion off`.
-6. **The game hand-off**, motion off: `python3 tools/pupper goto comfort`, then `sound-navigation/tools/play_game.sh $PUPPER` on the laptop; check the game page opens; do not press Start; `sound-navigation/tools/play_game.sh $PUPPER --stop`; `python3 tools/pupper end`.
+6. **The game hand-off**, Pupper lying: T1 `bash stop.sh` (the demo stack), then `sound-navigation/tools/play_game.sh $PUPPER` on the laptop (hold Pupper for homing when it asks); check the game page opens; do not press Start; `sound-navigation/tools/play_game.sh $PUPPER --stop`; then T1 `bash start.sh --dodge --no-view` again (homing) for the next take.
 7. The whole take twice.
 
 ---
@@ -658,7 +662,7 @@ python3 tools/pupper end
 python3 tools/pupper motion off
 ```
 
-   T4: `IDLE`, `dry run (motion off)`. Navigation sends nothing to the legs in comfort or after `end`, and the game does not need comfort (`play_game.sh` and the player never look at the mission's state), so ending here changes nothing for the game. Pupper is still standing.
+   T4: `IDLE`, `dry run (motion off)`. Navigation sends nothing to the legs in comfort or after `end`, and the game does not need comfort (`play_game.sh` and the player never look at the mission's state), so ending here changes nothing for the game. The demo stack is stopped before the game (step 12). Pupper is still standing.
 
 12. **To the game.** To move Pupper to the laptop, lay it down first (never lift a standing Pupper). Operator, T1 (not STOP):
 
@@ -666,7 +670,13 @@ python3 tools/pupper motion off
 bash robot/relax.sh
 ```
 
-   Wait for `relax: OK ...`. Carry Pupper, lying, to about 1 m in front of the laptop, facing it, with **0.5 m of clear floor on each side** (it sidesteps) and room to jump. The survivor stands in front of the laptop's webcam.
+   Wait for `relax: OK ...`. Then stop the demo stack, T1. The game runs on its own robot stack (`subway-surfers/surfer/start.sh`, the way it works in RUN_COMPONENTS.md §3), which refuses to start beside the demo's; `play_game.sh` checks and stops with this command if you forget:
+
+```bash
+bash stop.sh
+```
+
+   Carry Pupper, lying, to about 1 m in front of the laptop, facing it, with **0.5 m of clear floor on each side** (it sidesteps) and room to jump. The survivor stands in front of the laptop's webcam.
 
 13. **Start the game.** Laptop, T3, in the repo folder:
 
@@ -674,7 +684,7 @@ bash robot/relax.sh
 sound-navigation/tools/play_game.sh $PUPPER
 ```
 
-   It starts the player on the Pupper (`robot/start_game.sh`), opens the tunnel and opens the game page `http://localhost:8770` (if laptop port 8770 is taken it picks another and says so). (`python3 tools/pupper game start` on the Pupper also starts the player, but only in comfort, before `end`, and it opens nothing on the laptop; after step 11 use `play_game.sh`.) It also prints the player's own hint "ready. Laptop: ssh -N -L 8770:..."; ignore that line: `play_game.sh` opens the tunnel itself. On the game page: allow the camera, press **Use webcam**, then **Calibrate** (the survivor's hips and shoulders in view); pick the Level. **Pressing Start stands Pupper up and it plays** (its own controller, `sar_walk`, takes the legs). The left runner is the survivor's (webcam, or arrow keys), the right is Pupper's.
+   It checks that no other robot stack runs on the Pupper, then starts the game's robot stack. **That homes the legs: it asks you to press Return once someone holds Pupper off the floor by its body**, and says when homing is over (about a minute); then put Pupper down, lying, facing the laptop. It starts the player, opens the tunnel and opens the game page `http://localhost:8770` (if laptop port 8770 is taken it picks another and says so). Do not use `python3 tools/pupper game start` here: it starts the player on the demo's stack, which did not work on 30 Nov. The STOP terminal's `bash robot/relax.sh --now` asks the player to let go and switches the leg controllers off (not yet tried on the game's stack); `play_game.sh $PUPPER --stop` also lays Pupper down. On the game page: allow the camera, press **Use webcam**, then **Calibrate** (the survivor's hips and shoulders in view); pick the Level. **Pressing Start stands Pupper up and it plays** (its own controller, `sar_walk`, takes the legs). The left runner is the survivor's (webcam, or arrow keys), the right is Pupper's.
 
 14. **End the game.** Press **Stop** on the game page: Pupper stands still. Then Ctrl+C in T3 (closes the tunnel; the player keeps running), and Laptop, T3:
 
@@ -682,7 +692,7 @@ sound-navigation/tools/play_game.sh $PUPPER
 sound-navigation/tools/play_game.sh $PUPPER --stop
 ```
 
-   The player lets go of the legs and Pupper lies down; the laptop's tunnels to it are closed.
+   It runs `subway-surfers/surfer/stop.sh` on the Pupper: the player lets go, Pupper lies down, the game's robot stack stops; the laptop's tunnels to it are closed. The next take needs the demo stack again: T1 `bash start.sh --dodge --no-view` (homing: hold Pupper).
 
 **Without the game**: steps 10 and 11 as above, then T1 `bash robot/relax.sh`.
 
@@ -690,7 +700,7 @@ sound-navigation/tools/play_game.sh $PUPPER --stop
 
 ## 5. Between takes
 
-The stack stays up between takes; no restart, no homing.
+Without the game the stack stays up between takes: no restart, no homing. **After the game** the demo stack was stopped (section 4, step 12): `play_game.sh $PUPPER --stop` (if not done yet), then T1 `bash start.sh --dodge --no-view` (hold Pupper for homing), then carry on from step 2.
 
 1. If the game ran and is still up, Laptop, T3: `sound-navigation/tools/play_game.sh $PUPPER --stop`.
 2. If the run has not ended, Operator, T2: `python3 tools/pupper end`, then `python3 tools/pupper motion off`.
@@ -798,10 +808,10 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 | Pupper talks like Gemini, or `Gemini: N app(s) STILL CONNECTED` | A browser is connected to the robot server on port 8000 (a laptop tunnel): close that tab and tunnel |
 | Pupper silent | Lines still appear in T4. `python3 ~/sar-pupper/personality/doctor.py`; `ls ~/sar-pupper/personality/clips/` |
 | Laptop: `play_game.sh` says "cannot reach" | Wrong `$PUPPER`, another network, or the host key was never accepted: log in once by hand (section 2.1) |
-| Laptop: `play_game.sh` says the robot stack is not running | Start it on the Pupper first |
-| Laptop: `play_game.sh` says "start_game.sh is not on the Pupper" | Pull on the Pupper (section 2.3) |
-| The game page does not open or the player did not start | Pupper: `tail /tmp/lane-hound/server.log`. By hand: `bash robot/start_game.sh` on the Pupper, then on the laptop re-run `play_game.sh` (it reuses the running player) |
-| `stand_up.sh` fails after the game | `bash robot/stop_game.sh`, then `bash robot/stand_up.sh` |
+| Laptop: `play_game.sh` says "ANOTHER ROBOT STACK IS STILL RUNNING" | Lay Pupper down and stop it, as printed (the demo's: T1 `bash stop.sh`), then run `play_game.sh` again |
+| Laptop: `play_game.sh` says "surfer/start.sh is not on the Pupper" | Pull on the Pupper (section 2.3) |
+| The game page does not open or the player did not start | Pupper: `tail /tmp/lane-hound/server.log /tmp/lane-hound/robot.log`. By hand, as RUN_COMPONENTS.md §3: `cd ~/sar-pupper/subway-surfers && bash surfer/start.sh` on the Pupper, then on the laptop re-run `play_game.sh` (it reuses the running stack and tunnel) |
+| After the game, `start.sh` refuses or the demo misbehaves | The game's stack is still up: `play_game.sh $PUPPER --stop` (or on the Pupper `bash ~/sar-pupper/subway-surfers/surfer/stop.sh`), then `bash start.sh --dodge --no-view` |
 
 ---
 

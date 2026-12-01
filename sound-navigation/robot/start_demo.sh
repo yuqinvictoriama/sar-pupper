@@ -184,7 +184,7 @@ echo "[4/4] ready."
 [ $DODGE = true ] && [ $VIEW = true ] && echo "      Pupper Dodging View:  http://$(hostname).local:8077"
 echo "      Live view:            python3 $(dirname "$HERE")/tools/pupper watch      (commands: tools/pupper --help)"
 echo "      Stand up / relax:     bash $HERE/stand_up.sh      bash $HERE/relax.sh"
-echo "      Subway surfers:       after tools/pupper found, on the laptop: tools/play_game.sh <address> (stop: --stop)"
+echo "      Subway surfers:       after the run, stop this stack (stop.sh), then on the laptop: tools/play_game.sh <address>"
 echo "      Stop everything:      bash $HERE/stop_demo.sh"
 if [ $STAND = true ]; then
   echo "      --stand: PUPPER STANDS UP NOW"

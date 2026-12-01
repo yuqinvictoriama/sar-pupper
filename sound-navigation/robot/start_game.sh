@@ -1,8 +1,9 @@
 #!/bin/bash
 # Start the subway-surfers player (subway-surfers/surfer/server.py) on the demo's robot stack.
 #
-# tools/pupper game start runs this in comfort (tools/pupper game stop runs stop_game.sh); tools/play_game.sh on
-# the laptop runs it over ssh and opens the game page.
+# tools/pupper game start runs this in comfort (tools/pupper game stop runs stop_game.sh). tools/play_game.sh no longer
+# does (1 Dec): on the demo's stack the player had to load sar_walk on demand, and on 30 Nov the switch was refused and
+# configure timed out. play_game.sh now runs subway-surfers/surfer/start.sh (the game's own stack) instead.
 # Set config comfort.command to "bash robot/start_game.sh" to have navigation run it by itself when comfort starts.
 # By hand, on the Pupper:
 #

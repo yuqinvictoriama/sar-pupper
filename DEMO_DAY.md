@@ -51,7 +51,7 @@ In simulation, with step and listen (360 runs): Pupper's first step comes a medi
 | 7 | The throws end; the survivor calls "Help!"; Pupper listens once, turns to the voice and walks on | Operator: `python3 tools/pupper dodge disarm` |
 | 8 | Pupper sees the cardboard and stands still about 0.6 m in front of it. It does **not** decide it has arrived and says nothing: the operator decides | Terrain agility sees it; navigation stands still while it is there |
 | 9 | The survivor calls to Pupper (for the film); Pupper says the comfort lines ("I've got you. You're not alone now. ...", about 10 s) | Operator: `python3 tools/pupper found` |
-| 10 | Pupper is laid down and carried to the laptop; the survivor and Pupper play subway surfers (Lane Hound) together | Operator: `end`, `motion off`, `bash robot/relax.sh`; then on the laptop `sound-navigation/tools/play_game.sh $PUPPER`; the survivor presses **Start** on the game's page |
+| 10 | Pupper is laid down and carried to the laptop; the survivor and Pupper play subway surfers (Lane Hound) together | Operator: `end`, `motion off`, `bash robot/relax.sh`, `bash stop.sh` (the demo stack); then on the laptop `sound-navigation/tools/play_game.sh $PUPPER` (the game's own stack: hold Pupper for homing); the survivor presses **Start** on the game's page |
 
 Pupper is **never told where the survivor is**, not the distance and not the direction. It turns to the voice from its own sound fix, and finds the cardboard with its camera at whatever distance it turns up (a tall thing ahead at least 0.8 m wide). The survivor's place in `config/demo.yaml` is only for the simulation and the map.
 
@@ -148,8 +148,8 @@ All in `stripped-run.md` §2, in this order:
 | 8 | T2, throws over; survivor calls right after | `python3 tools/pupper dodge disarm` |
 | 9 | T2, Pupper stopped in front of the cardboard | `python3 tools/pupper found` |
 | 10 | T2, after the comfort lines | `python3 tools/pupper end`, then `python3 tools/pupper motion off` |
-| 11 | T1: Pupper lies down; carry it to the laptop | `bash robot/relax.sh` |
-| 12 | T3 (laptop); Start on the page | `sound-navigation/tools/play_game.sh $PUPPER` |
+| 11 | T1: Pupper lies down; stop the demo stack; carry Pupper to the laptop | `bash robot/relax.sh`, then `bash stop.sh` |
+| 12 | T3 (laptop): hold Pupper for homing when asked; then Start on the page | `sound-navigation/tools/play_game.sh $PUPPER` |
 | 13 | Stop on the page, Ctrl+C in T3, then T3 | `sound-navigation/tools/play_game.sh $PUPPER --stop` |
 | 14 | T1, end of the session | `bash stop.sh` |
 
@@ -162,13 +162,13 @@ All in `stripped-run.md` §2, in this order:
 Ruikuan's player (`subway-surfers/`) plays **Lane Hound**: two runners side by side, the survivor's on the left (the laptop's webcam, or the arrow keys) and Pupper's on the right. Pupper plays with its body: a 0.25 m sidestep changes lane, and it jumps and squats.
 
 - After the run, Pupper is laid down (`relax.sh`) and carried, lying, to about 1 m in front of the laptop, facing it, with **0.5 m of clear floor on each side** and room to jump. Nobody between Pupper and the laptop.
-- `play_game.sh` (laptop, T3) starts the player on the Pupper, opens the ssh tunnel and opens `http://localhost:8770`. On the page: allow the camera, **Use webcam**, **Calibrate** (the survivor's hips and shoulders in view), pick the level. **Start stands Pupper up and it plays**; **Stop** stands it still.
+- `play_game.sh` (laptop, T3) needs the demo stack stopped (`bash stop.sh`; it refuses otherwise and says so). It starts the game on the Pupper with `subway-surfers/surfer/start.sh` (its own robot stack, so the legs home: hold Pupper off the floor when it asks), opens the ssh tunnel and opens `http://localhost:8770`. Until 1 Dec it started the player on the demo's stack, which did not work (30 Nov). On the page: allow the camera, **Use webcam**, **Calibrate** (the survivor's hips and shoulders in view), pick the level. **Start stands Pupper up and it plays**; **Stop** stands it still.
 - During the game the terminals are behind the page: keep the STOP terminal reachable (Cmd+Tab), or keep a second STOP session on another device.
 - The player has never run on the real Pupper. Rehearse the hand-off first (`stripped-run.md` §2.8, step 6).
 
 ## 8. Between takes
 
-The stack stays up: no restart, no homing (`stripped-run.md` §5).
+Without the game the stack stays up: no restart, no homing (`stripped-run.md` §5). After the game: `play_game.sh $PUPPER --stop` (T3), then `bash start.sh --dodge --no-view` (T1, homing).
 
 1. If the game is still up: `play_game.sh $PUPPER --stop` (T3).
 2. If the run has not ended: `end`, then `motion off` (T2).

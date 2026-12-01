@@ -119,9 +119,9 @@ The recorded throws are at `http://$PUPPER:8077` (Pupper Dodging View). If the l
    - `bash surfer/stop.sh --player` stops only the game.
    - `bash surfer/stop.sh` stops the game and the robot stack, and lays Pupper down.
 
-`sound-navigation/tools/play_game.sh $PUPPER` is a one-command launcher that also opens the tunnel and the page, but it expects the sound-navigation stack to be running already; use the steps above when running the game on its own. If macOS is holding port 8770, use another laptop port, for example `-L 8772:localhost:8770`. Logs are in `/tmp/lane-hound/`.
+`sound-navigation/tools/play_game.sh $PUPPER` does steps 1 to 3 in one command from the laptop: it runs `surfer/start.sh` on the Pupper (asking you to hold Pupper for homing if the stack has to start), opens the tunnel and the page; `play_game.sh $PUPPER --stop` runs `surfer/stop.sh`. It refuses while another robot stack (the demo's, the dodging one) runs on the Pupper. If macOS is holding port 8770, use another laptop port, for example `-L 8772:localhost:8770`. Logs are in `/tmp/lane-hound/`.
 
 ## Not tested on the robot
 
 - The 30 November sound-navigation changes had not been pulled onto the Pupper when this was written. Until they are, the sound-navigation commands above won't exist there.
-- Running Lane Hound standalone from `~/sar-pupper/subway-surfers` comes from the game's original README, which assumed its own clone (`~/pupper-sar`). The demo has only ever run the game through `play_game.sh`, on top of the sound-navigation stack.
+- Running Lane Hound standalone from `~/sar-pupper/subway-surfers` comes from the game's original README, which assumed its own clone (`~/pupper-sar`). The team reports `surfer/start.sh` works on the Pupper (1 Dec); the old `play_game.sh`, which ran the player on top of the sound-navigation stack, did not, so `play_game.sh` now runs `surfer/start.sh`. The new `play_game.sh` has not run on the robot yet.
