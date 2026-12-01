@@ -230,20 +230,31 @@ class Pupper:
         self.ref_pub.publish(Float32MultiArray(data=data))
 
     def pose_offsets(self) -> bool:
-        """Does sar_walk take pose offsets (the squat and the bob)? Re-read until it does."""
+        """Does sar_walk take pose offsets (the squat and the bob) right now?
+
+        The param file says it was asked to; a live subscriber on /sar_walk/pose_offset
+        proves the running controller really listens (a failed rebuild leaves the old
+        one, which doesn't). Otherwise the moves fall back to the reference tables.
+        """
         if not self.poses:
             self.poses = walk_controller.pose_offsets_supported()
-        return self.poses
+        return self.poses and self.pose_pub.get_subscription_count() > 0
 
     def play_pose(self, data: list[float]) -> None:
         """down_s, hold_s, up_s, then 12 joint offsets (surfer/pose_offsets.py)."""
         self.pose_pub.publish(Float32MultiArray(data=data))
 
     def camera_jpeg(self) -> bytes | None:
+        got = self.camera_jpeg_at()
+        return got and got[0]
+
+    def camera_jpeg_at(self) -> tuple[bytes, float] | None:
+        """(the newest camera picture, when it arrived on time.monotonic()), or None."""
         try:
-            return bytes(self.images.get_nowait().data)
+            arrived, msg = self.images.get_nowait()
         except queue.Empty:
             return None
+        return bytes(msg.data), arrived
 
     def yaw_deg(self) -> float | None:
         return self.heading.value
@@ -261,7 +272,7 @@ class Pupper:
             self.images.get_nowait()   # keep only the newest
         except queue.Empty:
             pass
-        self.images.put_nowait(msg)
+        self.images.put_nowait((time.monotonic(), msg))
 
     def _on_imu(self, msg) -> None:
         q, w = msg.orientation, msg.angular_velocity

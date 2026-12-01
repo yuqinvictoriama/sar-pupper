@@ -129,6 +129,10 @@ class Client:
 class Publisher:
     def __init__(self):
         self.sent = []
+        self.subscribers = 0
+
+    def get_subscription_count(self) -> int:
+        return self.subscribers
 
     def publish(self, message) -> None:
         self.sent.append(message)
@@ -461,6 +465,10 @@ async def legs() -> None:
     image(Message(data=b"first"))
     image(Message(data=b"second"))
     check("only the newest picture is kept", pupper.camera_jpeg() == b"second" and pupper.camera_jpeg() is None, "", "")
+    pupper.poses = True   # the param file asked for pose offsets...
+    check("no knee bends while no controller listens (a failed rebuild)", not pupper.pose_offsets(), pupper.pose_offsets(), False)
+    pupper.pose_pub.subscribers = 1
+    check("knee bends once sar_walk listens on /sar_walk/pose_offset", pupper.pose_offsets(), pupper.pose_offsets(), True)
     check("no heading before the IMU speaks", pupper.yaw_deg() is None, pupper.yaw_deg(), None)
     imu = pupper.node.callbacks["/imu_sensor_broadcaster/imu"]
     for angle in (170, 179, -179, -170):

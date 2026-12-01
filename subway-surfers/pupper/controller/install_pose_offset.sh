@@ -8,6 +8,11 @@
 # into the monorepo and rebuilds it (a few minutes). Restart the robot stack
 # afterwards. Safe to run twice: an applied patch is left alone.
 # Undo: cd ~/pupper_gait_deploy && git apply -R <this folder>/pose_offset.patch && python3 install.py
+WS=${PUPPER_ROS_WS:-$HOME/pupperv3-monorepo/ros2_ws}
+if ! grep -rqa pose_offsets "$WS/install/neural_controller/" --include='*.so'; then
+  echo "pose offsets: NOT in the built controller under $WS/install; did the build fail? The game will use the old tables." >&2
+  exit 1
+fi
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=${PUPPER_GAIT_DEPLOY:-$HOME/pupper_gait_deploy}
@@ -19,4 +24,9 @@ else
   echo "pose offsets: patched $REPO"
 fi
 python3 install.py
+WS=${PUPPER_ROS_WS:-$HOME/pupperv3-monorepo/ros2_ws}
+if ! grep -rqa pose_offsets "$WS/install/neural_controller/" --include='*.so'; then
+  echo "pose offsets: NOT in the built controller under $WS/install; did the build fail? The game will use the old tables." >&2
+  exit 1
+fi
 echo "done: restart the robot stack (surfer/stop.sh, then surfer/start.sh)"

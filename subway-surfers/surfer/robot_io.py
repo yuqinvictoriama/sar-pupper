@@ -153,10 +153,13 @@ class RealRobot:
     def yaw_deg(self) -> float | None:
         return self.pupper.yaw_deg()   # the IMU, unwrapped
 
+    frame_at: float | None = None   # when the last frame() picture arrived from the camera (monotonic)
+
     def frame(self) -> np.ndarray | None:
-        jpeg = self.pupper.camera_jpeg()  # /camera/image_raw/compressed
-        if jpeg is None:
+        got = self.pupper.camera_jpeg_at()  # /camera/image_raw/compressed
+        if got is None:
             return None
+        jpeg, self.frame_at = got
         return cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
 
     def problem(self) -> str:

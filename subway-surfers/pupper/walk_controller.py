@@ -75,14 +75,22 @@ LOADED = {"inactive", "active"}  # loaded and configured: ready to switch to
 
 
 def pose_offsets_installed(ws: Path | None = None) -> bool:
-    """Does the built controller have pose offsets (pupper/controller/pose_offset.patch)?"""
+    """Does the *built* controller have pose offsets (pupper/controller/pose_offset.patch)?
+
+    Looks in the installed library, not the sources: if install.py copied the
+    patched sources but the build failed, the old library is still the one that
+    runs, and the game must fall back to the reference tables.
+    """
     import os
 
     ws = ws or Path(os.environ.get("PUPPER_ROS_WS", Path.home() / "pupperv3-monorepo" / "ros2_ws"))
-    try:
-        return "pose_offsets:" in (ws / "src" / "neural_controller" / "src" / "neural_controller_parameters.yaml").read_text()
-    except OSError:
-        return False
+    for lib in (ws / "install" / "neural_controller").glob("lib*/**/*.so"):
+        try:
+            if b"pose_offsets" in lib.read_bytes():
+                return True
+        except OSError:
+            pass
+    return False
 
 
 def walk_params(base: dict, references: bool = True, pose_offsets: bool = False) -> dict:

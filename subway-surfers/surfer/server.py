@@ -112,7 +112,8 @@ class Player:
         self.trips: list[float] = []
         self.ping_id = 0
         self.picture_age = 0.0
-        self.seen_at = 0.0             # when the last picture was read
+        self.seen_at = 0.0             # when the last picture acted on was taken (drawn, or arrived from the camera)
+        self.stale_frames = 0          # pictures skipped because they were older than STALE_S
         self.screen_found: bool | None = None  # camera source: is the green frame in view?
         self.position: Position | None = None
         self.hazards: list = []
@@ -160,6 +161,7 @@ class Player:
             "screen": self.screen_found,
             "fps": round(self.fps, 1),
             "picture_age_ms": round(1000 * self.picture_age),
+            "stale_frames": self.stale_frames,
             "speed": round(self.tracker.speed, 2),
             "rows": [[round(r.z, 1), r.cells] for r in self.tracker.rows],
             "position": position and {"left": round(position.left, 3), "distance": round(position.distance, 3),
@@ -258,7 +260,7 @@ class Player:
                 break     # only lane changes left: the dog must make them all to end up in the right lane
             del queue[tricks[0]]
 
-    async def see_real(self, picture: np.ndarray) -> None:
+    async def see_real(self, picture: np.ndarray, taken_at: float | None = None) -> None:
         """One picture of the real game: read it, and if a move is due, make it in the game at once.
 
         The game's runner moves in a tenth of a second; the dog needs most of a
@@ -274,7 +276,7 @@ class Player:
         if self.clock_read_at is not None:
             self.game_now += (now - self.clock_read_at) * self.clock
         self.clock_read_at = now
-        self.seen_at = now
+        self.seen_at = now if taken_at is None else taken_at   # how old the *picture* is, not when we finished reading it
         if running:
             if not self.run_on:
                 log.info("a run has started")
@@ -320,16 +322,21 @@ class Player:
                 if picture is None:
                     await asyncio.sleep(0.01)
                     continue
+                taken_at = getattr(self.robot, "frame_at", None) or time.monotonic()
             else:
                 await self.new_stream.wait()
                 self.new_stream.clear()
                 # When the page drew it, on our clock.
                 drawn_at = self.stream_received_at - self.one_way_s() - self.stream_encode_s
+                taken_at = drawn_at
                 picture = cv2.imdecode(np.frombuffer(self.stream_jpeg, np.uint8), cv2.IMREAD_COLOR)
                 if picture is None:
                     continue
+            if time.monotonic() - taken_at > STALE_S:
+                self.stale_frames += 1   # too old to act on: wait for a newer one
+                continue
             if self.game == "real":
-                await self.see_real(picture)
+                await self.see_real(picture, taken_at)
                 self.frames += 1
                 now = time.monotonic()
                 if now - last_count_at >= 1.0:
@@ -351,7 +358,7 @@ class Player:
                 self.blend_position(position)
             self.hazards = hazards
             rows = self.tracker.update(hazards, now, self.surfer.lanes)
-            self.seen_at = now
+            self.seen_at = taken_at   # act() goes stale by the picture's age, not by when we read it
             note = f"lane {self.surfer.lane}  {self.surfer.state.name.lower()}"
             self.debug = self.with_camera(perception.draw_debug(view, hazards, rows, self.surfer.lane, note), *extra)
             self.frames += 1
