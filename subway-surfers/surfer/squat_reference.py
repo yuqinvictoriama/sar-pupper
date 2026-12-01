@@ -14,17 +14,21 @@ kind of table: ease down to a crouch, hold, ease back up.
 Which crouch matters. The policy does not copy the table: it acts on what it
 was trained to see, its gaits and its own jump. A crouch it has never seen is
 ignored. On the robot (2026-11-29), the kinematic crouch below (every foot
-4.5 cm straight up) made no visible squat at all. So the squat is now made of
-the jump's own first tenth of a second, the wind-up, where the body sinks
-before take-off: down along the jump's own rows to row DEPTH_ROW, held there,
-then back up the same rows in reverse. The way down is a motion the policy
-knows; holding and coming back up instead of jumping is the new part.
+4.5 cm straight up) made no visible squat at all, and the simulation agrees
+(sim/moves_sim.py: 0.1 cm). So the squat is made of the jump's own wind-up,
+where the body sinks before take-off: down along the jump's own rows to row
+DEPTH_ROW, held there, then back up the same rows in reverse.
+
+How deep (measured in simulation, 30 Nov, 30 robots each). The policy never
+holds a crouch: it dips, and the deeper the dip the more it goes on into a
+hop. Row 12 (the squat until 30 Nov): a 5.9 cm dip, then all four feet off
+the floor for 0.16 s, and falls in sequences with a jump (on the robot it fell
+over just after a squat). Row 9: a 4.1 cm dip, no hop worth the name (at most
+a toe lifting), and no falls in 60 jump-then-squat runs. Row 8: 3.4 cm.
 
 .. warning::
-   The jump goes up from the bottom of that wind-up. Test the squat the way any
-   new motion is tested: on the ground, clear space, a hand on the e-stop. If
-   it jumps instead, use a shallower --depth (the wind-up starts slowly). If it
-   still won't squat, the proper fix is a tracking policy trained on a squat.
+   A real squat (body held low for half a second) needs a policy trained on
+   one. This table is the best the walking policy does: a quick, clean dip.
 
 The kinematic squat (--ik) is kept: forward kinematics of each leg, and
 inverse kinematics that moves every foot straight up toward the body by DROP_M
@@ -47,7 +51,7 @@ OUT = Path(__file__).resolve().parent / "references" / "squat.json"
 JUMP = Path(__file__).resolve().parent.parent / "pupper" / "references" / "jump.json"
 
 # The squat from the jump's wind-up (the default).
-DEPTH_ROW = 12      # of the jump's 100 rows: 0.11 s into the jump, the body about 5.5 cm down
+DEPTH_ROW = 9       # of the jump's 100 rows: 0.08 s into the jump (12 hopped; see above)
 DOWN_S = 0.25       # going down (the jump does it in 0.11 s)
 STAY_S = 0.30       # staying down
 UP_S = 0.25         # coming back up

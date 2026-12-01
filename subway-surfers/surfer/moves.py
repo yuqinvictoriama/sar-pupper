@@ -4,8 +4,8 @@
     ---------------------  ---------------------------------------------------
     nothing                RUN      run in place, in one of three spots
     swipe left / right     SHUFFLE  sidestep one lane (LANE_SPACING_M)
-    swipe up               JUMP     the jump the walking policy was trained on
-    swipe down             SQUAT    a crouch, played the same way as the jump
+    swipe up               JUMP     the walking policy's trained jump, made smaller
+    swipe down             SQUAT    a quick dip, from the start of the same jump
 
 Everything goes through the walking policy (the sar_walk controller,
 pupper/walk_controller.py), which is what makes the moves fast enough for a
@@ -13,16 +13,23 @@ game: no controller switch, so no 4-second stand-up between moves.
 
   - RUN and SHUFFLE are speed commands. With no forward speed and a
     command of at least 0.1, the policy plays the *lift gait*: it steps in
-    place. So "running in place" is a small sideways speed that flips sign a
-    couple of times a second (RUN_VY, RUN_SWITCH_S): the feet keep stepping and
-    the body stays put. A shuffle is the same gait with a real sideways speed.
+    place (its own gait, one step cycle every 0.75 s). So "running in place" is
+    a small sideways speed that flips sign once a step cycle (RUN_VY,
+    RUN_SWITCH_S): the feet keep stepping and the body stays put. A shuffle is
+    the same gait with a real sideways speed.
   - JUMP and SQUAT are *reference tricks*: a table of
     joint angles sent once to the running policy, which follows it and keeps
-    its balance. The jump table is the one the policy was trained on. The squat
-    table is ours (squat_reference.py); see the warning there.
+    its balance. The jump table is the trained jump made smaller
+    (jump_reference.py); the squat is the start of that jump (squat_reference.py).
+
+The timings below were measured on the simulated Pupper (sim/moves_sim.py: the
+same policy, controller and physics it was trained in, 40 robots with the spread
+of real ones). The game is told about a move so that its runner is in the air
+(or down) at the same moment as the dog, not when the table is sent: the dog's
+legs need a few tenths of a second to wind up first.
 
 Surfer is a state machine with a clock: tick() runs
-20 times a second, sends one speed command, and moves on when a phase is over.
+50 times a second, sends one speed command, and moves on when a phase is over.
 It never sleeps, so it never blocks the server (or the stop button).
 
 Signs are the robot's: +vy is LEFT, +wz is counter-clockwise (a left turn).
@@ -45,17 +52,26 @@ SHUFFLE_S = 0.80        # s one shuffle takes: LANE_SPACING_M / SHUFFLE_VY, plus
 # right a few times, and change it until Pupper lands on the tape.
 
 # --- running in place ---------------------------------------------------------
-RUN_VY = 0.12           # m/s: just over the 0.1 where the lift gait is fully on
-RUN_SWITCH_S = 0.4      # s between sign flips: left, right, left, ... adds up to nowhere
+RUN_VY = 0.10           # m/s: the 0.1 where the lift gait is fully on
+RUN_SWITCH_S = 0.75     # s between sign flips: one step cycle each way, so Pupper steps instead of wiggling.
+# Until 30 Nov: 0.12 m/s flipped every 0.4 s, out of step with the gait: in simulation it swayed and wandered
+# twice as far (10 cm in 5 s against 5 cm).
 
 # --- jump and squat -----------------------------------------------------------
-# Stand still for a moment, send the table, then leave the policy alone while it
-# plays and for a moment after. The controller refuses a new table for 1.0 s
-# after the last one started, so playback + recover + settle must stay above 1.0.
-JUMP_SETTLE_S = 0.25
+# Send the table (after SETTLE_S of standing still), then leave the policy alone
+# while it plays and for a moment after. The controller refuses a new table for
+# 1.0 s after the last one started, so playback + recover + settle must stay above 1.0.
+# The jump goes straight from running in place: the 0.25 s stop it used to make
+# first only made it late (simulation: no less stable without it).
+JUMP_SETTLE_S = 0.0
 JUMP_RECOVER_S = 0.30
-SQUAT_SETTLE_S = 0.10
+SQUAT_SETTLE_S = 0.10   # a short stop first keeps the dip from turning into a hop
 SQUAT_RECOVER_S = 0.20
+# Measured in simulation (sim/moves_sim.py), from the moment the table is sent:
+JUMP_APEX_S = 0.48      # the top of the jump (lift-off at about 0.34 s)
+SQUAT_LOW_S = 0.28      # the bottom of the dip
+# The game's runner jumps (or ducks) for SHOW_S, centred on that moment.
+SHOW_S = 0.6
 
 # --- keeping its heading (the IMU) --------------------------------------------
 # The walking controller holds a heading of its own, but only while it is told
@@ -123,14 +139,15 @@ class Surfer:
         self.came_from = 1        # shuffle: the lane it left
         self.home: Position | None = None  # where the centre lane is (set when a game starts)
         self.heading: float | None = None  # IMU heading at the start of the game (degrees)
+        self.show: tuple[float, dict] | None = None  # (when, message): the game hears of a trick then
 
     # -------------------------------------------------------------- timing
     def timing(self) -> Timing:
         """How long the moves take, for the policy: when must it decide?"""
         return Timing(
             shuffle_s=SHUFFLE_S,
-            jump_lead_s=JUMP_SETTLE_S + 0.5 * self.robot.reference_seconds("jump"),
-            squat_lead_s=SQUAT_SETTLE_S + 0.5 * self.robot.reference_seconds("squat"),
+            jump_lead_s=JUMP_SETTLE_S + JUMP_APEX_S,
+            squat_lead_s=SQUAT_SETTLE_S + SQUAT_LOW_S,
         )
 
     # -------------------------------------------------------------- start, stop
@@ -144,6 +161,7 @@ class Surfer:
         if self.state != State.IDLE:
             self.robot.send_speed(0.0, 0.0, 0.0)
         self.state = State.IDLE
+        self.show = None
 
     @property
     def lanes(self) -> tuple[int, ...]:
@@ -210,9 +228,12 @@ class Surfer:
         return wz if abs(wz) >= HEADING_MIN_DEG_S else (HEADING_MIN_DEG_S if wz > 0 else -HEADING_MIN_DEG_S)
 
     def tick(self, now: float, position: Position | None = None) -> None:
-        """Run 20 times a second: send this moment's speed command."""
+        """Run 50 times a second: send this moment's speed command."""
         if self.state == State.IDLE:
             return
+        if self.show and now >= self.show[0] - 1e-6:
+            self.emit(self.show[1])
+            self.show = None
         elapsed = now - self.since
         vx = vy = wz = 0.0
         steer = self.steer(position)
@@ -248,7 +269,12 @@ class Surfer:
             if not self.sent_table and elapsed >= settle:
                 self.robot.play_reference(name)
                 self.sent_table = True
-                self.emit({"type": "move", "move": name, "duration": seconds, "lane": self.lane})
+                # The runner on screen is up (or down) when the dog is: SHOW_S around the top of the jump
+                # (the bottom of the dip), or from now if that is sooner.
+                peak = JUMP_APEX_S if name == "jump" else SQUAT_LOW_S
+                start = max(0.0, peak - 0.5 * SHOW_S)
+                duration = 2.0 * (peak - start)
+                self.show = (now + start, {"type": "move", "move": name, "duration": round(duration, 3), "lane": self.lane})
             if elapsed >= settle + seconds + recover:
                 self.state, self.since = State.RUN, now
 

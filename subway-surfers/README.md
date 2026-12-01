@@ -162,16 +162,47 @@ controller, a learned walking policy, so nothing has to stand up between
 moves (that takes 4 seconds):
 
 - *Run in place*: with no forward speed and a small command, the policy steps
-  on the spot. A small sideways speed that flips sign twice a second keeps the
-  feet stepping and the body still.
+  on the spot (its own "lift" gait, one step cycle every 0.75 s). A sideways
+  speed of 0.1 m/s that flips sign once a step cycle keeps the feet stepping and
+  the body still. It is the walking policy's stepping, not a run: a policy
+  trained to run on the spot would be needed for that.
 - *Sidestep*: the same gait with a real sideways speed, for a fixed time.
-- *Jump*: a table of joint angles the policy was trained to follow. It plays
-  the table once and keeps its own balance while doing it.
-- *Squat*: a table of the same kind, made from the jump's own wind-up
-  (`squat_reference.py`): down the jump's first rows until the body is about
-  5 cm lower, held, and back up. The policy only acts on references it was
-  trained on, so a crouch built from scratch with inverse kinematics (still
-  there as `--ik`) made no squat on the robot; the wind-up is a motion it knows.
+- *Jump*: the jump the policy was trained on, with every joint's swing cut to
+  0.6 (`jump_reference.py`). It goes straight from running in place, with no
+  stop first. The full trained jump goes 22 cm up and lands nose-down (it fell
+  over on the robot on 30 Nov, and 1 jump in 10 in simulation); at 0.6 it goes
+  14 cm up and lands level.
+- *Squat*: the first 0.08 s of the same jump (`squat_reference.py`): down the
+  wind-up, held, and back up. The policy never holds a crouch: it dips about
+  4 cm, quickly. Deeper and it hops (row 12, the old squat, did every time).
+  A crouch built from scratch with inverse kinematics (still there as `--ik`)
+  made no squat on the robot or in simulation.
+- *In time with the game*: the policy decides a jump when the hurdle is as far
+  away as the dog needs to reach the top of its jump (0.48 s), and the game's
+  runner is told so that it is in the air at that same moment. The server
+  allows for how old the picture of the game is (the page's encoding, the trip,
+  timed with pings, and its own reading), and decides 50 times a second.
+
+**Simulation** (`sim/`): `pupper_sim.py` runs the robot's own walking policy in
+MuJoCo, with a port of the controller (jump slot and reference tables included,
+checked against the controller's own test data) and the physics the policy was
+trained in. `moves_sim.py` plays the moves through `moves.py` on 40 simulated
+robots with the spread of real ones and measures them: when the dog leaves the
+floor, the top of the jump, how high, how far it tips, falls.
+
+```bash
+export PUPPER_XML=<pupperv3-monorepo>/ros2_ws/src/pupper_v3_description/description/mujoco_xml/pupper_v3_complete.position.xml
+export PUPPER_POLICY=<pupperv3-monorepo>/ros2_ws/src/neural_controller/launch/default_policy.json
+.venv/bin/pip install mujoco
+.venv/bin/python sim/moves_sim.py --seeds 40
+```
+
+| 40 simulated robots | jump, before 30 Nov | jump now | squat now |
+|---|---|---|---|
+| decided -> top of the jump (bottom of the dip) | 0.80 s | 0.48 s | 0.40 s |
+| height (depth) | 22 cm | 14 cm | 4.6 cm |
+| tilt on a typical landing | 44 deg | 8 deg | 6 deg |
+| falls | 1 in 10 | 0 | 0 |
 - *Heading*: the controller's own heading hold lets go while Pupper stands
   still for a jump, so a jump could leave it turned. Pupper remembers its
   heading from the IMU when the game starts and turns back to it while it runs
@@ -380,7 +411,7 @@ GEMINI_API_KEY=... .venv/bin/python gemini/chat.py
 ## Tests
 
 ```bash
-.venv/bin/python tests/test.py        # vision, policy, moves, squat table, simulated fisheye camera (61 checks)
+.venv/bin/python tests/test.py        # vision, policy, moves, jump and squat tables, simulated fisheye camera (77 checks)
 .venv/bin/python tests/test_echo.py   # chirp, triangulation, map, navigator (106 checks, ~10 s)
 .venv/bin/python tests/test_real.py   # the real game's reader, learned player, recorder, clock (82 checks)
 .venv/bin/python tests/test_pupper.py # the robot layer against a pretend ROS: switches, falls, e-stop (67 checks)
@@ -452,7 +483,7 @@ pupper/               the robot layer, shared by all three parts
   walk_controller.py  our instance of the walking policy and the trick controllers, and how they load
   launch/             the robot stack (pupper.launch.py) and its parameters
   stack.sh            start / stop the robot stack       ros_env.sh  the ROS environment
-  references/         jump.json: the jump the walking policy was trained on
+  references/         jump.json: the jump the walking policy was trained on (the assistant's trick)
   camera_params.yaml  the fisheye model and a fixed white balance
 game/                 Lane Hound, the game page (runs in any browser)
   config.json         shared by the page and the robot: projection, colours, timing
@@ -466,6 +497,8 @@ surfer/               the player: runs on Pupper, or on a laptop with --sim
   moves.py            the five moves; every tuning constant for the body
   screen_finder.py    camera picture -> game view + where Pupper stands
   squat_reference.py  FK + IK -> references/squat.json
+  jump_reference.py   the trained jump at 0.6 -> references/jump_game.json
+sim/                  the walking policy in MuJoCo, and the moves measured on it
   real_*.py           the real game: colour reader, its policy, the learned player
   robot_io.py         the real robot (through pupper/) and the simulated one
 real/                 the real game on the laptop: play.py, clock.js, train.py

@@ -153,7 +153,10 @@ function streamFrame(now) {
   lastFrameAt = now;
   const { width: W, height: H, border: B } = config.view;
   streamCtx.drawImage($("pupper-view"), B, B, W, H, 0, 0, streamCanvas.width, streamCanvas.height);
-  streamCanvas.toBlob((blob) => blob && link.sendFrame(blob), "image/jpeg", 0.8);
+  const drawnAt = performance.now();
+  // The robot allows for how old the picture is when it reads it: the encoding (said here)
+  // and the trip (it times that itself, with pings).
+  streamCanvas.toBlob((blob) => blob && link.sendFrame(blob, (performance.now() - drawnAt) / 1000), "image/jpeg", 0.8);
 }
 
 // ---------------------------------------------------------------- the human

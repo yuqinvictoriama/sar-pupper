@@ -32,7 +32,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 PUPPER_DIR = HERE.parent / "pupper"
 REFERENCES = {
-    "jump": PUPPER_DIR / "references" / "jump.json",   # the table the walking policy was trained on
+    "jump": HERE / "references" / "jump_game.json",    # the trained jump at 0.6: jump_reference.py
     "squat": HERE / "references" / "squat.json",       # ours: squat_reference.py
 }
 SIM_STAND_S = 1.0  # the pretend robot stands up faster than the real one (4.2 s)

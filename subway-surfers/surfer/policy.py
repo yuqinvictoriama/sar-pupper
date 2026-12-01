@@ -44,8 +44,8 @@ class Timing:
     """How long Pupper's moves take, in seconds (moves.py fills this in)."""
 
     shuffle_s: float = 0.8    # one lane change, start to finish
-    jump_lead_s: float = 0.72  # from deciding to jump until the top of the jump
-    squat_lead_s: float = 0.6  # from deciding to squat until the middle of the squat
+    jump_lead_s: float = 0.48  # from deciding to jump until the top of the jump (moves.py, measured in sim/)
+    squat_lead_s: float = 0.38  # from deciding to squat until the bottom of the dip
     margin_s: float = 0.15     # slack on "can this still be done in time?"
 
 

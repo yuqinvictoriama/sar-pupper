@@ -27,6 +27,7 @@ import moves  # noqa: E402
 import perception as P  # noqa: E402
 import policy  # noqa: E402
 import screen_finder as S  # noqa: E402
+import jump_reference  # noqa: E402
 import squat_reference  # noqa: E402
 from robot_io import SimRobot, load_reference  # noqa: E402
 
@@ -245,13 +246,16 @@ def test_moves() -> None:
     robot.references.clear()
     surfer.begin("jump", clock.now)
     started = clock.now
-    run_surfer(surfer, robot, clock, 0.2)
-    check("jump: stands still first, table not sent yet", robot.references == [] and all(c[1:] == (0, 0, 0) for c in robot.commands),
-          (robot.references, robot.commands[-1][1:]), "no table, zero speed")
-    run_surfer(surfer, robot, clock, 0.2)
-    check("... then sends the jump table once, and tells the game",
-          [r[1] for r in robot.references] == ["jump"] and sent[-1]["move"] == "jump" and sent[-1]["duration"] == robot.reference_seconds("jump"),
-          ([r[1] for r in robot.references], sent[-1]), "one jump table")
+    moves_before = len(sent)
+    run_surfer(surfer, robot, clock, 0.05)
+    check("jump: the table goes at once, straight from running (no stop first), at zero speed",
+          [r[1] for r in robot.references] == ["jump"] and all(c[1:] == (0, 0, 0) for c in robot.commands),
+          ([r[1] for r in robot.references], robot.commands[-1][1:]), "one jump table, zero speed")
+    check("... the game is not told yet: the dog is still winding up", len(sent) == moves_before, sent[moves_before:], "nothing yet")
+    run_surfer(surfer, robot, clock, moves.JUMP_APEX_S)
+    check("... then it is, so the runner is in the air around the dog's apex (SHOW_S centred on JUMP_APEX_S)",
+          sent[-1]["move"] == "jump" and abs(sent[-1]["duration"] - moves.SHOW_S) < 1e-6,
+          sent[-1], {"move": "jump", "duration": moves.SHOW_S})
     run_surfer(surfer, robot, clock, 3.0)
     busy = next(c[0] for c in robot.commands if c[2] != 0) - started
     check("... and leaves the policy alone until it has landed (zero speed, at least 1.0 s after the table)",
@@ -265,8 +269,12 @@ def test_moves() -> None:
           [r[1] for r in robot.references], ["jump", "squat"])
 
     timing = surfer.timing()
-    check("the policy is told how early to decide: jump lead = settle + half the jump",
-          abs(timing.jump_lead_s - (moves.JUMP_SETTLE_S + 0.47)) < 0.01, timing.jump_lead_s, moves.JUMP_SETTLE_S + 0.47)
+    check("the policy is told how early to decide: jump lead = settle + the measured time to the apex",
+          abs(timing.jump_lead_s - (moves.JUMP_SETTLE_S + moves.JUMP_APEX_S)) < 0.01, timing.jump_lead_s,
+          moves.JUMP_SETTLE_S + moves.JUMP_APEX_S)
+    check("... squat lead = settle + the measured time to the bottom of the dip",
+          abs(timing.squat_lead_s - (moves.SQUAT_SETTLE_S + moves.SQUAT_LOW_S)) < 0.01, timing.squat_lead_s,
+          moves.SQUAT_SETTLE_S + moves.SQUAT_LOW_S)
 
     surfer.stop()
     robot.commands.clear()
@@ -316,6 +324,23 @@ def test_moves() -> None:
     check("... and ends when the camera says it has arrived", surfer.state == moves.State.RUN, surfer.state.name, "RUN")
 
 
+def test_jump() -> None:
+    print("jump: the game's jump, the trained one made smaller")
+    ref = jump_reference.build()
+    trained = json.loads(jump_reference.TRAINED.read_text())
+    table, full = np.array(ref["table"]), np.array(trained["table"])
+    check("same rows and timing as the trained jump", table.shape == full.shape and ref["playback_s"] == trained["playback_s"]
+          and ref["active_s"] == trained["active_s"], (table.shape, ref["playback_s"]), (full.shape, trained["playback_s"]))
+    stand = jump_reference.STANDING
+    check(f"every joint's offset from standing is {jump_reference.SCALE} of the trained one",
+          np.allclose(table - stand, jump_reference.SCALE * (full - stand), atol=1e-4), "scaled", "scaled")
+    check("inside the joint limits", np.all(table >= squat_reference.JOINT_LOW) and np.all(table <= squat_reference.JOINT_HIGH),
+          "in limits", "in limits")
+    seconds, data = load_reference(jump_reference.OUT)
+    check("the saved file is this jump, and the game plays it", np.allclose(np.array(data[3:]).reshape(-1, 12), table, atol=1e-4)
+          and seconds + moves.JUMP_RECOVER_S + moves.JUMP_SETTLE_S >= 1.0, (len(data), data[:3]), "the table above")
+
+
 def test_squat() -> None:
     print("squat: the reference table, from the jump's wind-up")
     ref = squat_reference.build()
@@ -330,7 +355,7 @@ def test_squat() -> None:
     check("in the middle it holds the jump's own row DEPTH_ROW", np.allclose(low, jump[squat_reference.DEPTH_ROW], atol=1e-4),
           np.round(low, 2).tolist(), np.round(jump[squat_reference.DEPTH_ROW], 2).tolist())
     sink = squat_reference.body_height(table[0]) - squat_reference.body_height(low)
-    check("... where the body is 4 to 7 cm lower", 0.04 <= sink <= 0.07, f"{100 * sink:.1f} cm", "4 to 7 cm")
+    check("... where the legs would put the body 2.5 to 7 cm lower", 0.025 <= sink <= 0.07, f"{100 * sink:.1f} cm", "2.5 to 7 cm")
     step = np.abs(np.diff(table, axis=0)).max() / (ref["playback_s"] / (len(table) - 1))
     check("no joint is asked to move faster than 5 rad/s", step < 5.0, f"{step:.1f} rad/s", "< 5")
     seconds, data = load_reference(squat_reference.OUT)
@@ -467,7 +492,7 @@ def test_camera() -> None:
 
 
 TESTS = {"perception": [test_perception, test_tracker], "policy": [test_policy], "moves": [test_moves],
-         "squat": [test_squat], "camera": [test_camera]}
+         "squat": [test_jump, test_squat], "camera": [test_camera]}
 
 if __name__ == "__main__":
     wanted = sys.argv[1:] or list(TESTS)

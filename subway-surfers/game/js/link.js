@@ -3,8 +3,10 @@
 //
 //   page  -> robot   {"type": "control", "action": "start" | "stop" | "lie_down" | "stand_up", ...}
 //                    {"type": "state", ...}      the game's state, a few times a second
+//                    {"type": "frame", "encode_s": 0.01}   just before each JPEG: how long it took to encode
 //                    binary                      a JPEG of Pupper's view (stream source only)
-//   robot -> page    {"type": "move", "move": "left", "duration": 0.7}   a move Pupper just started
+//                    {"type": "pong", "id": 7}   the answer to a ping, at once
+//   robot -> page    {"type": "ping", "id": 7}   the robot times the trip, to know how old a picture is    {"type": "move", "move": "left", "duration": 0.7}   a move Pupper just started
 //                    {"type": "ready", "ok": true, "message": "..."}     answer to "start"
 //                    {"type": "status", ...}     what the robot is doing
 //                    binary                      a JPEG of what Pupper sees, annotated
@@ -40,7 +42,8 @@ export class RobotLink {
         return;
       }
       const message = JSON.parse(event.data);
-      if (message.type === "move") this.handlers.onMove?.(message);
+      if (message.type === "ping") this.send({ type: "pong", id: message.id });
+      else if (message.type === "move") this.handlers.onMove?.(message);
       else if (message.type === "ready") this.handlers.onReady?.(message);
       else if (message.type === "status") this.handlers.onStatus?.(message);
     };
@@ -50,8 +53,11 @@ export class RobotLink {
     if (this.connected) this.socket.send(JSON.stringify(message));
   }
 
-  sendFrame(blob) {
+  sendFrame(blob, encodeSeconds = 0) {
     // Skip a frame rather than queue it: an old picture is worse than none.
-    if (this.connected && this.socket.bufferedAmount < 200000) this.socket.send(blob);
+    if (this.connected && this.socket.bufferedAmount < 200000) {
+      this.send({ type: "frame", encode_s: encodeSeconds });
+      this.socket.send(blob);
+    }
   }
 }

@@ -57,11 +57,15 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 log = logging.getLogger("surfer")
 
 GAME_DIR = Path(__file__).resolve().parent.parent / "game"
-ACT_RATE = 20.0        # Hz: the speed commands (cmd_vel_mux drops a source quiet for 0.5 s)
+ACT_RATE = 50.0        # Hz: decisions and speed commands, as often as the walking policy runs
+                       # (20 until 30 Nov: a decision could wait up to 50 ms for its tick)
 PAGE_TIMEOUT_S = 1.5   # the game page says something 4 times a second; quiet this long: stop
 STALE_S = 0.4          # a picture older than this is not acted on
 REPORT_S = 0.2         # how often the page hears from us
 POSITION_BLEND = 0.4   # how much a new position measurement counts (the rest is the old one)
+PING_S = 1.0           # how often the trip to the page is timed
+PING_KEEP = 10         # the median of this many trips counts
+MAX_AGE_S = 0.5        # a picture is never taken to be older than this
 # --- the real game (--game real) ---------------------------------------------------
 BODY_QUEUE_MAX = 3     # moves the dog still has to make to catch up with the runner on screen
 RUN_OVER_S = 1.5       # no run on screen for this long: the run is over
@@ -99,6 +103,15 @@ class Player:
         self.last_page_at = 0.0
         self.stream_jpeg: bytes | None = None
         self.new_stream = asyncio.Event()
+        # How old a streamed picture is when it is read: the page's encoding (it says), half the
+        # round trip (pings), and the time here. The rows are moved on by that much (see()).
+        self.stream_received_at = 0.0
+        self.stream_encode_s = 0.0
+        self.next_encode_s = 0.0
+        self.pings: dict[int, float] = {}
+        self.trips: list[float] = []
+        self.ping_id = 0
+        self.picture_age = 0.0
         self.seen_at = 0.0             # when the last picture was read
         self.screen_found: bool | None = None  # camera source: is the green frame in view?
         self.position: Position | None = None
@@ -146,6 +159,7 @@ class Player:
             "source": self.source,
             "screen": self.screen_found,
             "fps": round(self.fps, 1),
+            "picture_age_ms": round(1000 * self.picture_age),
             "speed": round(self.tracker.speed, 2),
             "rows": [[round(r.z, 1), r.cells] for r in self.tracker.rows],
             "position": position and {"left": round(position.left, 3), "distance": round(position.distance, 3),
@@ -183,7 +197,20 @@ class Player:
         self.playing = False
         self.surfer.stop()
 
+    def one_way_s(self) -> float:
+        """Half the median round trip to the page (0 until the page has answered a ping)."""
+        return 0.5 * float(np.median(self.trips)) if self.trips else 0.0
+
     async def on_message(self, message: dict) -> None:
+        kind = message.get("type")
+        if kind == "frame":
+            self.next_encode_s = min(MAX_AGE_S, max(0.0, float(message.get("encode_s", 0.0))))
+            return
+        if kind == "pong":
+            sent = self.pings.pop(message.get("id"), None)
+            if sent is not None:
+                self.trips = (self.trips + [time.monotonic() - sent])[-PING_KEEP:]
+            return
         if message.get("type") == "state" and "clock" in message:
             self.clock = min(4.0, max(0.0, float(message["clock"])))   # how fast real/play.py is running the game
         if message.get("type") != "control":
@@ -282,6 +309,8 @@ class Player:
             else:
                 await self.new_stream.wait()
                 self.new_stream.clear()
+                # When the page drew it, on our clock.
+                drawn_at = self.stream_received_at - self.one_way_s() - self.stream_encode_s
                 picture = cv2.imdecode(np.frombuffer(self.stream_jpeg, np.uint8), cv2.IMREAD_COLOR)
                 if picture is None:
                     continue
@@ -294,6 +323,12 @@ class Player:
                 continue
             hazards, view, position, extra = await asyncio.to_thread(self.read, picture, self.source == "camera")
             now = time.monotonic()
+            if self.source == "stream" and hazards:
+                # The obstacles were where the picture shows them when it was drawn: they have
+                # come on since. Without this every decision was late by the picture's age.
+                self.picture_age = min(MAX_AGE_S, max(0.0, now - drawn_at))
+                for hazard in hazards:
+                    hazard.z -= self.tracker.speed * self.picture_age
             if hazards is None:  # camera: the frame is not in view
                 self.screen_found, self.debug = False, extra
                 continue
@@ -359,10 +394,17 @@ class Player:
 
     # ------------------------------------------------------------ report
     async def report(self) -> None:
+        last_ping = 0.0
         while True:
             await asyncio.sleep(REPORT_S)
             if self.page is None:
                 continue
+            if time.monotonic() - last_ping >= PING_S:
+                last_ping = time.monotonic()
+                self.ping_id += 1
+                self.pings = {k: v for k, v in self.pings.items() if last_ping - v < 5.0}
+                self.pings[self.ping_id] = last_ping
+                await self.send({"type": "ping", "id": self.ping_id})
             await self.send(self.status())
             if self.debug is not None:
                 ok, jpeg = cv2.imencode(".jpg", self.debug, [cv2.IMWRITE_JPEG_QUALITY, 75])
@@ -407,6 +449,8 @@ async def game_page(socket: WebSocket) -> None:
             player.last_page_at = time.monotonic()
             if message.get("bytes") is not None:
                 player.stream_jpeg = message["bytes"]
+                player.stream_received_at = player.last_page_at
+                player.stream_encode_s, player.next_encode_s = player.next_encode_s, 0.0
                 player.new_stream.set()
             elif message.get("text") is not None:
                 await player.on_message(json.loads(message["text"]))
