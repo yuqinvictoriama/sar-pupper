@@ -92,7 +92,8 @@ done
 # Pupper then cannot stand up evenly, or at all.
 [ -f "$HOMING" ] && python3 "$HOMING" --battery-only | sed 's/^/      /'
 echo "HOMING: the legs are about to move to their end stops. Hold Pupper off the floor by its body, or put it on"
-echo "        its stand, so that no leg touches anything, until they stop moving (about 10 s)."
+echo "        its stand, so that no leg touches anything, until this prints \"homing finished in ... s\" and"
+echo "        \"Look at the legs now\" (a minute or more). Then lay it on the floor."
 
 STEP1="robot stack, navigation (motion: $MOTION)"
 [ $DODGE = true ] && STEP1="$STEP1, dodging (not armed)"

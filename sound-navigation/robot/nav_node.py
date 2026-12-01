@@ -71,6 +71,11 @@ from nav.mission import DONE, IDLE, RESCUE, Mission  # noqa: E402
 from sound_adapter import SoundAdapter  # noqa: E402
 
 TICK_HZ = 20.0
+# A tick this late means this process was held up (busy Pi). ROS then runs the timer before the messages that
+# waited, so the inputs would look stale ("the IMU has gone quiet"): that tick is skipped, and the next one, a
+# twentieth of a second later, sees them. Robot recordings show the IMU publishing every 3.9 ms without a gap.
+STALL_S = 0.5
+IMU_GAP_LOG_S = 0.25                                # an IMU gap longer than this is written to the run log
 
 
 def yaw_tilt(o) -> tuple[float, float] | None:
@@ -97,6 +102,8 @@ class NavNode(Node):
         self.adapter = SoundAdapter(topics)
         self.yaw = 0.0
         self._imu_t = None
+        self.imu_gap_max, self.imu_count, self.stalls = 0.0, 0, 0   # IMU gaps and hold-ups, for the run log
+        self.last_tick, self.stall_skipped = None, False
         self.mux_source = None
         self.mode_sent, self.mode_sent_t = None, -1e9
         self.arm_asked_t = -1e9
@@ -165,6 +172,9 @@ class NavNode(Node):
             if self._imu_t is not None:
                 self.yaw += msg.angular_velocity.z * min(0.1, now - self._imu_t)
             tilt = 0.0
+        if self._imu_t is not None and now - self._imu_t > self.imu_gap_max:
+            self.imu_gap_max = now - self._imu_t
+        self.imu_count += 1
         self._imu_t = now
         self.board.imu(now, self.yaw, tilt)
 
@@ -204,6 +214,16 @@ class NavNode(Node):
     # ------------------------------------------------------------------ the loop
     def _tick(self) -> None:
         now = self.now()
+        late = now - self.last_tick if self.last_tick is not None else 0.0
+        self.last_tick = now
+        if late > STALL_S and not self.stall_skipped:
+            self.stall_skipped = True                   # once: read what waited, then decide
+            self.stalls += 1
+            self._log({"k": "stall", "t": round(now, 3), "late_s": round(late, 3),
+                       "imu_age_s": round(now - self._imu_t, 3) if self._imu_t is not None else None})
+            self.get_logger().warning("navigation was held up %.2f s (busy Pi): this tick skipped" % late)
+            return
+        self.stall_skipped = False
         if self.mux_source is not None:
             self.board.mux(now, self.mux_source)        # the mux only reports changes: its last word still stands
         if now - self.last_second >= 1.0:
@@ -283,6 +303,12 @@ class NavNode(Node):
             self.get_logger().error("comfort: could not start %r: %r" % (cmd, exc))
 
     def _each_second(self, now: float) -> None:
+        if self.imu_gap_max > IMU_GAP_LOG_S or (self.imu_count == 0 and self._imu_t is not None):
+            # Which side went quiet: gaps here with ticks on time = the IMU stopped; with "stall" records
+            # next to them = this process was held up.
+            self._log({"k": "imu_gap", "t": round(now, 3), "max_gap_s": round(self.imu_gap_max, 3),
+                       "readings": self.imu_count, "stalls": self.stalls})
+        self.imu_gap_max, self.imu_count = 0.0, 0
         if not self.sound_heartbeat and self.count_publishers(self.sound_topic) > 0:
             self.board.sound_alive(now, dict(self.board.sound_status, publishers=True))
         if self.list_client.service_is_ready() and not self.list_pending:

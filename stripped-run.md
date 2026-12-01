@@ -582,7 +582,7 @@ tail -f /tmp/sar-demo/robot.log
 
 ## 4. One take, step by step
 
-People: **Operator** at the laptop (STOP, T1, T2, T4, all ssh sessions on the Pupper), behind the start mark; **Survivor** behind the cardboard; **two Throwers** 3 m out on each side, level with the 4 m mark; **Camera**; a **Spotter** near Pupper during stand-up (hands off). There is no gamepad: the operator's stop is `bash robot/relax.sh --now`, typed and unsent in the STOP terminal.
+People: **Operator** at the laptop (STOP, T1, T2, T4, all ssh sessions on the Pupper, and T3 on the laptop for the game), behind the start mark; **Survivor** behind the cardboard; **two Throwers** 3 m out on each side, level with the 4 m mark; **Camera**; a **Spotter** near Pupper during stand-up (hands off). There is no gamepad: the operator's stop is `bash robot/relax.sh --now`, typed and unsent in the STOP terminal.
 
 The course (along the line from the start mark): throw strips at 3 m and 5 m; cardboard near face about 5.5 m from the start mark, survivor at about 6 m (about 0.45 m behind the cardboard). Pupper is never told where the survivor is.
 
@@ -634,7 +634,7 @@ python3 tools/pupper dodge arm
    - `REQUESTED: dodging is on, but navigation holds the arm for now: <reason>`: not armed YET (see below).
    - `FAILED: ...` or `Dodging NOT armed: ...` or `Cannot arm dodging: ...`: not armed; it says why. Nobody throws (section 7.2).
 
-   **Throwers throw only once T4's `dodge` line says `ARMED`** (or T2 printed `OK: dodging ARMED`). If T2 printed `REQUESTED` or T4 says `(cannot arm: ...)`, it is not armed YET. The request is kept, and it arms by itself as soon as the reason clears; while armed, Pupper stands still. If you armed too early, send `python3 tools/pupper dodge disarm` now and arm again at the strips. The reasons: "Allow motion is off", "the run is paused", "Pupper has stopped (hold)", "Pupper has not set off yet" (`PREFLIGHT` or `SEEK`), "Pupper is at the cover: no dodging there (a dodge could push it into the cardboard)". (In simulation, an arm sent in `PREFLIGHT` armed itself later and Pupper stood at the start mark until `dodge disarm`.) `start` clears an arm left from before the run. Armed, Pupper **stands still** and only dodges. Underhand lobs, one ball in the air at a time, 3 s apart, from at least 2 m. About four balls. Then, Operator, T2:
+   **Throwers throw only once T4's `dodge` line says `ARMED`** (or T2 printed `OK: dodging ARMED`). If T2 printed `REQUESTED` or T4 says `(cannot arm: ...)`, it is not armed YET. The request is kept, and it arms by itself as soon as the reason clears; from `dodge arm` until `dodge disarm` (once it has set off) Pupper stands still, armed or not. If you armed too early, send `python3 tools/pupper dodge disarm` now and arm again at the strips. The reasons: "Allow motion is off", "the run is paused", "Pupper has stopped (hold)", "Pupper has not set off yet" (`PREFLIGHT` or `SEEK`), "Pupper is at the cover: no dodging there (a dodge could push it into the cardboard)". (In simulation, an arm sent in `PREFLIGHT` armed itself later and Pupper stood at the start mark until `dodge disarm`.) `start` clears an arm left from before the run. Armed, Pupper **stands still** and only dodges. Underhand lobs, one ball in the air at a time, 3 s apart, from at least 2 m. About four balls. Then, Operator, T2:
 
 ```bash
 python3 tools/pupper dodge disarm
@@ -720,7 +720,7 @@ Restart the stack (`bash stop.sh`, then `bash start.sh --dodge --no-view`, holdi
 
 ## 6. Stopping everything
 
-Pupper, T1, in `~/sar-pupper/sound-navigation`. It relaxes the legs first (Pupper settles onto the floor), then stops the game player, the launch (navigation, the sound node, terrain, dodging, the robot stack), the sound script (`localize_angle.py`), the voice, the robot server, any Gemini kiosk and the sound-nav side demo. It prints each step (`[stop] 1/6` to `6/6`) and takes about 10 to 40 s:
+Pupper, T1, in `~/sar-pupper/sound-navigation`. It first makes the game player let go of the legs, then relaxes them (Pupper settles onto the floor), then stops the launch (navigation, the sound node, terrain, dodging, the robot stack), the sound script (`localize_angle.py`), the voice, the robot server, any Gemini kiosk and the sound-nav side demo. It prints each step (`[stop] 1/6` to `6/6`) and takes about 10 to 60 s:
 
 ```bash
 bash stop.sh
@@ -788,7 +788,7 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 | `tools/pupper` prints `--url is gone` or `... was Mission Control's, which is archived` | An old command from before the 30 November change: drop `--url ...` and run it on the Pupper |
 | `python3 tools/pupper watch` on the Pupper fails, or behaves like the old Mission Control client | The Pupper has code from before the 30 November change: pull (2.3) and restart the stack |
 | `start` does nothing; T4's log: `preflight failed: missing ...` | The named part is down. `walking`: stand Pupper up first. `terrain`: do not start; restart the stack. `sound`: see above |
-| `dodge arm` prints `REQUESTED: ...`, or T4 shows `(cannot arm: ...)` | Not armed YET: the request is kept and arms by itself as soon as the reason clears (motion off, run paused, hold, Pupper not set off yet, or at the cover); while armed, Pupper stands still. Armed too early: `python3 tools/pupper dodge disarm`, and arm again at the 3 m strips |
+| `dodge arm` prints `REQUESTED: ...`, or T4 shows `(cannot arm: ...)` | Not armed YET: the request is kept and arms by itself as soon as the reason clears (motion off, run paused, hold, Pupper not set off yet, or at the cover); from `dodge arm` until `dodge disarm` (once it has set off) Pupper stands still, armed or not. Armed too early: `python3 tools/pupper dodge disarm`, and arm again at the 3 m strips |
 | `dodge arm` prints `Cannot arm dodging: ...` | Nothing changed; it says why: the dodge node is not running (stack started without `--dodge`), comfort (`RESCUE`: dodging is not for comfort), or the dodge node cannot dodge |
 | `dodge arm` prints `Dodging NOT armed: ...` | A step failed and it says which: Pupper did not stand up (see the `stand_up.sh` output above it), navigation did not allow motion, or `NOT SENT` (navigation not running, above). Nobody throws |
 | `dodge arm` prints `FAILED: ... does not say ARMED after 6 s` | Nobody throws. `python3 tools/pupper dodge disarm`; check the camera rates (`bash ~/sar-pupper/projectile-dodging/robot/watch.sh`) and `tail -40 /tmp/sar-demo/robot.log` |
@@ -799,7 +799,9 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 | T4: `HOLD`, "terrain agility has gone quiet" | The camera or terrain node stopped: look at the end of `/tmp/sar-demo/robot.log` (`tail -n 80 /tmp/sar-demo/robot.log`). `python3 tools/pupper end`, restart the stack |
 | Pupper stops mid-walk for no visible reason, then walks on | The camera's obstacle scans paused for more than 0.75 s (`safety.scan_stale_s`): it never takes a step it has not looked at. Nothing to do |
 | T4: `HOLD`, "no camera scan of what is in front for 10 s" | Terrain agility is talking but its scans stopped (camera, or a busy Pi). `tail -n 80 /tmp/sar-demo/robot.log`. `python3 tools/pupper resume` is safe to try (with the scans still missing it stands still again and holds after 10 s); if it holds again, `end` and restart the stack |
-| T4: `HOLD`, "no progress along the line for 25 s" | Something blocks it or the legs slip: clear it, `python3 tools/pupper resume` |
+| T4: `HOLD`, "no progress along the line for 25 s" | Not in the take (only without `seek.until_told`). Something blocks it or the legs slip: clear it, `python3 tools/pupper resume` |
+| T4's `systems` line says `IMU missing` for a moment; the log shows `imu_quiet` then `imu_back` | Nothing to do. The IMU itself does not stop (the robot's recordings: a reading every 3.9 ms, never a gap over 17 ms); navigation read it late because the Pi was busy. Pupper stands still where it is and carries on by itself once it reads the IMU again (since 1 Dec; before, any second of it was `HOLD`). The run log (`data/runs/*.jsonl`) records each hold-up as `"k": "stall"` and each IMU gap over 0.25 s as `"k": "imu_gap"` |
+| T4: `HOLD`, "the IMU has gone quiet for 3 s" | The IMU really stopped, or the Pi is overloaded: `tail -40 /tmp/sar-demo/robot.log`; `bash robot/legs.sh status`. If the stack is up, `python3 tools/pupper resume`; else restart the stack |
 | Pupper stopped in front of something that is not the cardboard | Remove it: it walks on by itself 1 s after the lane is clear. Nothing there that you can see (the camera's mistake)? `python3 tools/pupper end`, and note what T4 said (range, width) |
 | Pupper walks toward the cardboard and does not stop | **E-stop now** (Return in STOP). Then check terrain was on (`grep "terrain agility ready" /tmp/sar-demo/robot.log`) and the cardboard is at least 0.8 m wide, tall and matte |
 | `found` sent by mistake | `python3 tools/pupper resume` |
@@ -828,7 +830,7 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 - During the game the laptop's screen shows the game page, and the terminals are behind it. Keep the STOP terminal reachable (Cmd+Tab, or a corner of the screen), or keep a second STOP session with the e-stop typed on another device.
 
 **Throwing**
-- Throw **only while T4 shows `ARMED`** (or `dodge arm` printed `OK: dodging ARMED`). `REQUESTED`, `FAILED` or `NOT armed` after `dodge arm` does not mean armed. If T4 says `(cannot arm: ...)`, it is not armed YET. The request is kept, and it arms by itself as soon as the reason clears; while armed, Pupper stands still. If you armed too early, send `python3 tools/pupper dodge disarm` now and arm again at the strips. If in doubt, do not throw.
+- Throw **only while T4 shows `ARMED`** (or `dodge arm` printed `OK: dodging ARMED`). `REQUESTED`, `FAILED` or `NOT armed` after `dodge arm` does not mean armed. If T4 says `(cannot arm: ...)`, it is not armed YET. The request is kept, and it arms by itself as soon as the reason clears; from `dodge arm` until `dodge disarm` (once it has set off) Pupper stands still, armed or not. If you armed too early, send `python3 tools/pupper dodge disarm` now and arm again at the strips. If in doubt, do not throw.
 - From at least 2 m, underhand lobs, one ball in the air at a time, 3 s apart; front and back throws high. Baskets behind the throwers.
 - Arm at the 3 m strips, disarm when the throws end. `found` and `end` disarm for good. `pause` and `motion off` disarm only for as long as they last: `resume` or `motion on` arms it again if `dodge disarm` was never sent.
 - Use `python3 tools/pupper dodge arm`, never `projectile-dodging/robot/watch.sh arm` during the demo: navigation re-sets the dodge node to its own arm state about once a second, so a hand-armed node is disarmed again (or the reverse).
@@ -850,7 +852,7 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 - The cardboard: at least 1.2 m wide and 0.8 m tall, matte, not green, standing on its own.
 - Nothing on or across the line up to the cardboard: no tape, cables, rugs, floor seams, tape measure.
 - The laptop or a monitor near the course: at least 2 m from the line, screen dark or still with no green during the search (terrain could take it for the cardboard; the dodge node looks for the balls' green).
-- `arrive.hard_stop` is 7.2 m: Pupper stops there whatever happens. On a shorter floor, lower it in `config/demo.yaml` (commit, push, pull, restart).
+- `arrive.hard_stop` is 7.2 m, in a straight line from the start mark: Pupper stops there whatever happens (while stepping toward the voice too, since 1 Dec). On a shorter floor, lower it in `config/demo.yaml` (commit, push, pull, restart).
 
 **Code and network**
 - **After a `git pull`, restart the stack** (`bash stop.sh`, `bash start.sh ...`). The running nodes keep the old code until then.
@@ -861,13 +863,15 @@ All commands on the Pupper in `~/sar-pupper/sound-navigation` unless marked Lapt
 - `tools/pupper` runs only on the Pupper. Each call starts a small ROS node and waits for navigation, so a command takes a moment to answer (expect 1 to 3 s; untimed).
 
 **Power**
-- Battery above 16.5 V before starting (`start.sh` prints it). Time budget for one take: opening line about 5 s; about 1.5 min from `start` to the cover (77 s in a clean simulated take, including about 15 s standing for the throws); comfort line about 7 s; `play_game.sh` up to about 50 s to open the game page; then the game. If T4 is still in `SEEK` after 60 s with the survivor calling, `end` and restart the take. Keep a charged spare. Changing the battery means `bash stop.sh`, swap, `bash start.sh ...` with homing again.
+- Battery above 16.5 V before starting (`start.sh` prints it). Time budget for one take: opening line about 5 s; about 1.5 min from `start` to the cover (77 s in a clean simulated take, including about 15 s standing for the throws); comfort line about 7 s; `play_game.sh` 1 to 2 minutes to open the game page, homing included; then the game. If T4 is still in `SEEK` after 60 s with the survivor calling, `end` and restart the take. Keep a charged spare. Changing the battery means `bash stop.sh`, swap, `bash start.sh ...` with homing again.
 
 ---
 
 ## Not verified
 
 Checked on the laptop on 30 November: every script passes `bash -n`; the `--help` of `start.sh`, `stand_up.sh`, `relax.sh`, `legs.sh` and `play_game.sh`; the sound-navigation tests (96 passed, 1 skipped).
+
+Checked on the laptop on 1 December: the sound-navigation suite, 127 passed, 1 skipped (15 tests in `tests/test_pupper_cli.py`), including the IMU hold-up and end-of-floor changes; 300 randomised simulated runs before and after them, the same results seed for seed.
 
 Checked on the laptop on 30 November: the new `tools/pupper`, against the real navigation node (`robot/nav_node.py`) on a fake ROS: 14 tests in `tests/test_pupper_cli.py`; the whole sound-navigation suite, 123 passed. Then an independent check of every command on this page against the code (about 150), whose findings are fixed here: among them, a command sent while T4's `watch` was open could say "sent" with navigation dead (now `NOT SENT`), and on a Mac `tools/pupper relax` ran the robot script locally (now refused). The checks made on 30 November against the Mission Control simulator no longer apply: Mission Control is archived.
 

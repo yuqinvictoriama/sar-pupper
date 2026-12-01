@@ -11,14 +11,14 @@ What changed from the 29 Nov plan:
 | "You found me, Pupper!" phrase detector ends the search | The operator ends it with `python3 tools/pupper found`. Nothing Pupper hears ends the search |
 | Gemini Live speaks | Gemini off. Pupper says 14 recorded lines (else espeak-ng), the same in every take |
 | Pupper waits for 3 agreeing bearings, then walks | **Step and listen**: it sets off on the first usable "Help!", 0.3 m at a time, listening between steps |
-| Pupper walks around obstacles | Anything tall in its lane **stops** it until the operator says what to do |
-| Pupper walks while dodging | Pupper **stands still** while dodging is armed, then listens once and walks on |
+| Pupper walks around obstacles | Anything tall in its lane **stops** it; it walks on by itself 1 s after the lane is clear |
+| Pupper walks while dodging | Pupper **stands still** from `dodge arm` until `dodge disarm`, then listens once and walks on |
 | Monitor beside the cardboard; game starts at comfort | The laptop is the game's screen. After the run, Pupper is laid down, carried to the laptop, and `play_game.sh` starts the game |
 | Folder `path-navigation/` | `sound-navigation/` (the old name still works as a link) |
 
 ## 0. Read this first
 
-**None of the 30 Nov code has run on the robot yet** (`e4f8436` and later: step and listen, stop for obstacles, `found`, `start.sh`, `stand_up.sh`, `relax.sh`, `play_game.sh`). The Pupper was off the network while it was written. It is tested in simulation and with the test suite (96 passed, 1 skipped). The first session needs the pull in `stripped-run.md` §2.3, and **the first pull after the folder rename needs §2.4** (a plain `git pull` refuses). Then give the rehearsal (§2.8) an hour before filming.
+**None of the 30 Nov code has run on the robot yet** (`e4f8436` and later: step and listen, stop for obstacles, `found`, `start.sh`, `stand_up.sh`, `relax.sh`, `play_game.sh`). The Pupper was off the network while it was written. It is tested in simulation and with the test suite (1 Dec: 127 passed, 1 skipped). The first session needs the pull in `stripped-run.md` §2.3, and **the first pull after the folder rename needs §2.4** (a plain `git pull` refuses). Then give the rehearsal (§2.8) an hour before filming.
 
 | Part | On the robot so far |
 |---|---|
@@ -30,7 +30,7 @@ What changed from the 29 Nov plan:
 | Pupper's voice | 29 Nov: espeak-ng and a recorded line played on the robot's speaker. The 14 lines now in `sound-navigation/voice-clips/` have never played on the robot |
 | Subway surfers (Ruikuan's player) | Only on a laptop against a pretend robot. Never on the real Pupper |
 
-In simulation, with step and listen (360 runs): Pupper's first step comes a median 9.5 s after the first call (before: about 30 s); 84 % of runs reach the cardboard (before: 69–73 %); none walked into it. Every failure is a wrong line from echoes: Pupper stops beside the cover or at the end of the floor. A clean take is about 80–110 s from `start` to the stop.
+In simulation, with step and listen (360 runs): Pupper's first step comes a median 9.5 s after the first call (before: about 30 s); 84 % of runs reach the cardboard (before: 69–73 %); none walked into it. Every failure is a wrong line from echoes: Pupper stops beside the cover or at the end of the floor. A clean take is about 1.5 min from `start` to the cover (77 s in a clean simulated take, including about 15 s standing for the throws).
 
 **Safety, always:**
 - No gamepad, so **the STOP terminal is the e-stop**: `bash robot/relax.sh --now` typed and not sent, whenever Pupper stands. Press Return to drop Pupper to the floor; type it again afterwards; **type nothing else in STOP** (anything after it joins the same line, and then nothing relaxes). It takes a few seconds to act. `python3 tools/pupper pause` (T2) stops the walking faster but leaves Pupper standing.
@@ -73,7 +73,7 @@ Watch the rates with `bash ~/sar-pupper/projectile-dodging/robot/watch.sh` durin
 | Cardboard sheet | At least **1.2 m wide and 0.8 m tall**, matte, standing on its own, not green |
 | Laptop | The operator's terminals, and the game's screen afterwards (its webcam sees the survivor). On the same network as the Pupper. Behind the start mark, **at least 2 m from the line**, screen dark or still with no green during the search |
 | Balls | The neon green foam pickleballs, 6–8, in a basket **behind** each thrower |
-| Tape | Start mark; side strips at **2 m, 3 m and 5 m**; two thrower spots |
+| Tape | Start mark; side strips at **3 m and 5 m**; two thrower spots |
 | Tape measure | 8 m. **Remove it before each take** (Pupper stops for it) |
 | DJI Mic 3 | Receiver in **Q (quadraphonic) mode** on a Pupper USB socket; four transmitters on Pupper's back at the corners of a 120 × 234 mm rectangle (TX1 front-left, TX2 front-right, TX3 back-left, TX4 back-right). All charged, all four linked |
 | Batteries | Pupper's, above 16.5 V, plus a charged spare. A take is 2–3 minutes plus the game; a battery change means a restart with homing |
@@ -93,7 +93,7 @@ The layout as measured on the demo floor (29 Nov), along the line from the start
 - Throwers stand **3 m to each side of the line, level with the 4 m mark**, at least 2 m from Pupper at all times. Baskets about 0.5 m further out, behind them.
 - Nothing within 1 m of the line; nobody within 1.5 m of it. Operator and film camera behind the start mark or behind the throwers.
 - **Nothing on or across the line** up to the cardboard: no tape, cables, rugs or floor seams. Anything tall in the lane stops Pupper; tape strips (about 30 cm) go 1 m to the side.
-- **Floor size, 8 × 7 m:** 0.5 m behind the start, and room to 7.2 m along the line, where Pupper stops whatever happens (`arrive.hard_stop`, a limit for the room, not the survivor's place: on a shorter floor, lower it to where the floor ends). Width: 3 m out to each thrower plus 0.5 m for the basket, on each side.
+- **Floor size, 8 × 7 m:** 0.5 m behind the start, and room to 7.2 m along the line, where Pupper stops whatever happens (`arrive.hard_stop`, measured in a straight line from the start mark, a limit for the room, not the survivor's place: on a shorter floor, lower it to where the floor ends). Width: 3 m out to each thrower plus 0.5 m for the basket, on each side.
 - **Why anything with a screen must be 2 m out:** while Pupper steps toward the voice it stops only for something tall in its lane within 0.6 m, but once the operator sends `python3 tools/pupper straight` navigation takes any tall thing within 35° of straight ahead and 0.8 m or wider for the cardboard, and steers at it. The camera sees tall things out to 2.5 m, so something 2 m from the line first comes into view 53° off (still 41° off after the worst drift seen in simulation). At 1.5 m it would come into view only 37° off. Keep screens dark or still with no green: the dodge node looks for the balls' green.
 - **Arm at the 3 m strips, not later.** Pupper is never armed at the cover: a dodge there can push it into the cardboard (seen in simulation).
 - **At least 2.5 m clear overhead** where they throw: a high lob peaks about 1 m above the hand.
@@ -103,7 +103,7 @@ The layout as measured on the demo floor (29 Nov), along the line from the start
 
 | Person | Job |
 |---|---|
-| **Operator** | At the laptop behind the start mark, with four terminals (below). Stands Pupper up, `motion on`, `start`, `dodge arm` / `dodge disarm`, `found`, `end`, `motion off`, relax; keeps the STOP terminal ready; starts the game. Signals the throwers |
+| **Operator** | At the laptop behind the start mark, with five terminals, plus the optional T5 (below). Stands Pupper up, `motion on`, `start`, `dodge arm` / `dodge disarm`, `found`, `end`, `motion off`, relax; keeps the STOP terminal ready; starts the game. Signals the throwers |
 | **Survivor** | Behind the cardboard: "Help!" every 5 s, after Pupper finishes speaking, until Pupper stops at the cardboard; then answers Pupper. Plays the game in front of the laptop's webcam |
 | **Throwers (2)** | Throw only after the operator's signal that the live view says `ARMED`, and stop at the operator's signal |
 | **Camera** | Films. Out of the line, behind the throwers |
@@ -142,7 +142,7 @@ All in `stripped-run.md` §2, in this order:
 | 1 | Laptop, every terminal you open (the address of the day) | `export PUPPER=<address>` |
 | 2 | Laptop, STOP, T1, T2 and T4: log in to the Pupper | `ssh -i ~/.ssh/id_ed25519_pupper -o IdentitiesOnly=yes pi@$PUPPER` |
 | 3 | Pupper, STOP, T1, T2 and T4 | `cd ~/sar-pupper/sound-navigation` |
-| 4 | T1; **hold Pupper off the floor** from `HOMING:` until `homing finished in ... s` and `Look at the legs now`; then lay it on the start mark (1 to 4 min) | `bash start.sh --dodge --no-view` (once per session) |
+| 4 | T1; **hold Pupper off the floor** from `HOMING:` until `homing finished in ... s` and `Look at the legs now`; then lay it on the start mark (1 to 4 min) | `bash start.sh --dodge --no-view` (once per session; again after every game, §8) |
 | 5 | T4: the live view; leave it running | `python3 tools/pupper watch` |
 | 6 | **STOP: type, do NOT press Return** | `bash robot/relax.sh --now` |
 | 7 | T1, floor clear, nobody touching it: **Pupper stands up** | `bash robot/stand_up.sh` |
@@ -195,7 +195,8 @@ The full symptom table is `stripped-run.md` §7.2. The ones most likely on the d
 | Pupper stops in front of something that is not the cardboard | Remove it: it walks on by itself 1 s after the lane is clear (since the 30 Nov evening; before, that stop was final and dodging could not be armed) |
 | Pupper walks towards the cardboard and does not stop | **Return in STOP now.** Then check terrain agility was up and the cardboard is at least 0.8 m wide, tall and matte |
 | `start` does nothing; T4 says `preflight failed: missing ...` | The named part is down. `walking`: stand Pupper up first. `terrain`: restart the stack; never start without it |
-| `dodge arm` gives `(cannot arm: ...)` | Not armed yet; it arms by itself once the reason clears (motion off, paused, Pupper not set off yet, or at the cover) |
+| `dodge arm` prints `REQUESTED: ...`, or T4 shows `(cannot arm: ...)` | Not armed yet; it arms by itself once the reason clears (motion off, run paused, hold, Pupper not set off yet, or at the cover). Pupper stands still meanwhile |
+| T4's `systems` line says `IMU missing` for a moment | Nothing to do. The IMU itself does not stop (robot recordings: a reading every 3.9 ms); navigation read it late because the Pi was busy. Pupper stands still where it is and walks on by itself once it reads the IMU again (since 1 Dec). Only after 3 s of it: `HOLD`, "the IMU has gone quiet for 3 s": check T1's log, then `python3 tools/pupper resume` |
 | A ball knocks Pupper over | `bash robot/stand_up.sh --again` (T1), then `python3 tools/pupper resume` (T2) |
 | Pupper settles onto the floor mid-run | `bash robot/stand_up.sh`, then `python3 tools/pupper resume` |
 | Dodging slow (camera rates under 15 a second) | Stop `llm-agent`; make sure Dodging View is not running |

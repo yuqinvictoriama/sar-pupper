@@ -231,3 +231,20 @@ def test_comfort_starts_the_game_from_path_navigation_and_then_leaves_the_legs_t
     n = len(r.sent("/nav_cmd_vel"))
     r.run(3.0)
     assert len(r.sent("/nav_cmd_vel")) == n                         # then silence: /llm_cmd_vel (the game) gets the legs
+
+
+def test_a_held_up_node_reads_what_waited_before_it_decides(tmp_path):
+    """1 Dec: the node held up 1.2 s (busy Pi). ROS runs the timer first, before the IMU readings that waited;
+    that tick is skipped, so the run neither holds nor stops for an IMU that was publishing all along."""
+    r = Rig(True, tmp_path)
+    r.run(1.5)
+    r.cmd("start")
+    r.run(10.0)
+    state = r.node.mission.state
+    assert state not in ("IDLE", "HOLD")
+    r.t += 1.2                                    # the process was held up: no callback ran
+    r.tick()                                      # the timer comes first and is skipped
+    assert r.node.stalls == 1 and r.node.mission.state == state
+    r.run(1.0)                                    # the readings that waited arrive, then ticks as usual
+    assert r.node.mission.state not in ("HOLD", "IDLE") and r.node.stalls == 1
+    assert not [e for e in r.events() if e["event"] in ("hold", "imu_quiet")]

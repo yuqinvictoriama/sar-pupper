@@ -58,7 +58,7 @@ SILENT = {
     "blocked", "lane_blocked", "lane_clear", "jumped", "motion", "stand_down", "turning_to_listen", "dodged",
     "no_answer", "throws_on", "throws_off", "relisten", "relisten_quiet", "relisten_rejected",
     "step", "step_timeout", "estimate", "echo_ignored", "listen_quiet", "camera_quiet",
-    "scan_stale", "scan_back",
+    "scan_stale", "scan_back", "imu_quiet", "imu_back",
 }
 
 MIN_SPEAK_S = 3.0
@@ -136,9 +136,10 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
         return c("Operator", f"Pupper has stopped: {arrive_why}. The cover? `pupper found`. "
                              "Something else? Clear it away, then `pupper resume` (it walks on once the lane is clear).", "go")
     if state == "RESCUE":
-        return c("Survivor", "Pupper found you: comfort and subway surfers. Put the cardboard down, answer Pupper, "
-                             "then set Pupper in front of the game monitor. Operator: on the laptop, "
-                             "tools/play_game.sh <address>, then Start on the game's page, and play together.", "done")
+        return c("Survivor", "Pupper found you. Put the cardboard down and answer Pupper. Operator: when its line "
+                             "ends, `pupper end` and `pupper motion off`; T1 `bash robot/relax.sh`, then `bash stop.sh`; "
+                             "carry Pupper to the laptop; T3 `sound-navigation/tools/play_game.sh $PUPPER` "
+                             "(hold Pupper for homing), then Start on the game's page.", "done")
     if state == "PAUSED" and "walking controller" in (reason or ""):
         return c("Operator", "Paused: Pupper is not standing (no walking controller). `bash robot/stand_up.sh`, then `pupper resume`.",
                  "stop")

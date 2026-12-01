@@ -147,6 +147,7 @@ class Mission:
         self.cover_range = None
         self.blind_noted = False                # "camera_quiet" noted once per run
         self.blind_since = None                 # walking with no fresh obstacle scan since then (standing still)
+        self.imu_quiet_since = None             # no IMU reading since then: stand still, HOLD after safety.imu_hold_s
         self.lane_wait = False                  # standing still for something tall in the lane: walks on once it is gone
         self.blocked_why = ""                   # what it is standing still for ("" = nothing)
         self.blocked_since = None
@@ -346,6 +347,16 @@ class Mission:
         for text in inp.commands:
             self._command(text, inp)
 
+        # The IMU: robot recordings show it publishing steadily every 3.9 ms; what goes quiet is the reading of
+        # it here, when this process is held up for a second on a busy Pi. Until 1 Dec any such second was HOLD.
+        if inp.imu_ok:
+            if self.imu_quiet_since is not None:
+                self._note("imu_back", after=round(inp.t - self.imu_quiet_since, 2), state=self.state)
+                self.imu_quiet_since = None
+        elif self.imu_quiet_since is None and self.state in ACTIVE:
+            self.imu_quiet_since = inp.t
+            self._note("imu_quiet", state=self.state)
+
         # what stops an active run
         if inp.mux_source in JOYSTICK:
             self.joystick_last = inp.t
@@ -354,8 +365,11 @@ class Mission:
                 self._pause("e-stop pressed")
             elif inp.mux_source in JOYSTICK:
                 self._pause("joystick")
-            elif not inp.imu_ok:
-                self._hold("the IMU has gone quiet")
+            elif self.imu_quiet_since is not None and inp.t - self.imu_quiet_since > cfg.safety.imu_hold_s:
+                # A short silence (navigation's own process held up on the busy Pi, which then reads the IMU
+                # last) stands Pupper still and it carries on (below); only a lasting one needs a person.
+                self.imu_quiet_since = None
+                self._hold("the IMU has gone quiet for %.0f s" % cfg.safety.imu_hold_s)
             elif inp.tilt_deg > cfg.safety.tilt_deg:
                 self._pause("not standing level (fallen or lifted)")
             elif self.state in WALKING and self.motion and inp.walking is False:
@@ -377,6 +391,8 @@ class Mission:
             cmd = self._stand_for_throws(inp)
         else:
             cmd = handler(inp) if handler else None
+        if self.imu_quiet_since is not None and self.state in ACTIVE and cmd is not None:
+            cmd = ZERO                          # no fresh heading: stand still until the IMU is read again
         if cmd is None and inp.t < self.brake_until and self.state != IDLE:
             cmd = ZERO                          # brake, then go silent
         if cmd is None and cfg.safety.hold_still and self.state in ACTIVE:
@@ -525,6 +541,13 @@ class Mission:
         stop = self._lane(inp)
         if stop is not None:
             return stop
+        # The end of the floor, as in zone 2 (1 Dec: with seek.until_told the whole search is these steps, and
+        # until then nothing stopped them at arrive.hard_stop). Measured straight from the start mark.
+        if math.hypot(self.reck.x, self.reck.y) >= self.cfg.arrive.hard_stop:
+            if self.blocked_why != "the end of the floor":
+                self.blocked_why, self.blocked_since = "the end of the floor", inp.t
+                self._note("end_of_floor", s=round(self.reck.s, 2))
+            return ZERO                             # stands there until the operator: "found" or end
         walk = self.cfg.walk
         limit = self.cfg.orient.timeout_s + self.cfg.seek.step_m / max(0.05, walk.cruise * self.cfg.reckon.forward_factor)
         if self.reck.s - self.step_from >= self.cfg.seek.step_m or inp.t - self.t_state > limit:

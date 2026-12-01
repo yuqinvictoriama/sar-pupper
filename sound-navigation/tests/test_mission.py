@@ -183,6 +183,11 @@ class Rig:
                 self.yaw = wrap(self.yaw + self.out.cmd[2] * 0.05)
         return self.out
 
+    def imu_silent(self, seconds):
+        for _ in range(max(1, int(round(seconds * 20)))):
+            self.tick(imu_ok=False)
+        return self.out
+
     def cry(self, bearing_deg, n=3):
         for _ in range(n):
             self.tick(bearings=[(D(bearing_deg), 1.0)])
@@ -710,7 +715,7 @@ def test_found_ends_the_search_from_any_state_of_a_run():
     assert r.m.state == M.RESCUE
     r.tick(commands=["resume"])                                 # pressed by mistake: back to where it was paused from
     assert r.m.state == M.ZONE2
-    r.tick(0.2, imu_ok=False)
+    r.imu_silent(3.5)                                           # a lasting silence: HOLD
     assert r.m.state == M.HOLD
     r.tick(commands=["found"])
     assert r.m.state == M.RESCUE
@@ -870,7 +875,7 @@ def test_a_stage_cannot_be_jumped_to_from_pause_hold_or_rescue():
     r.tick(commands=["goto:ZONE1"])
     assert r.m.state == M.PAUSED and abs(r.m.reck.s - r.m.cfg.course.refix_at) < 0.5
     r.tick(commands=["resume"])
-    r.tick(0.2, imu_ok=False)
+    r.imu_silent(3.5)                                           # a lasting silence: HOLD
     assert r.m.state == M.HOLD
     r.tick(commands=["goto:ZONE1"])
     assert r.m.state == M.HOLD
@@ -1005,3 +1010,40 @@ def test_every_bearing_above_the_threshold_is_acted_on_whatever_its_check():
     r.tick(bearings=[(D(40.0), 0.0)])
     r.tick(0.5)
     assert r.m.state == M.SEEK and r.m.heard[-1][2] is False
+
+
+def test_a_short_imu_silence_stands_pupper_still_and_it_carries_on():
+    """1 Dec: navigation's process held up on a busy Pi reads the IMU late (robot recordings: the IMU itself
+    publishes every 3.9 ms). A second of silence stands Pupper still in its stage; it carries on by itself."""
+    r = Rig()
+    r.to_zone2()
+    hold = r.m.cfg.safety.imu_hold_s
+    r.imu_silent(hold - 0.5)
+    assert r.m.state == M.ZONE2 and r.out.cmd == M.ZERO and "imu_quiet" in r.events and "hold" not in r.events
+    r.tick(0.5)
+    assert r.m.state == M.ZONE2 and "imu_back" in r.events and r.out.cmd[0] > 0      # walking again
+    r.imu_silent(hold + 0.2)
+    assert r.m.state == M.HOLD and "IMU" in r.m.reason
+    idle = Rig()
+    idle.imu_silent(5.0)
+    assert idle.m.state == M.IDLE and "imu_quiet" not in idle.events                # nothing to stop when idle
+
+
+def test_the_end_of_the_floor_stops_the_steps_too():
+    """1 Dec: in the demo's flow (seek.until_told) the whole search is listen, turn, step; arrive.hard_stop
+    stopped only zone 2, so nothing stopped the steps at the end of the floor."""
+    r = Rig(cfg=DemoConfig())
+    r.to_seek()
+    for _ in range(200):
+        r.tick(bearings=[(D(0.0), 1.0)])
+        if r.m.state == M.ORIENT:
+            break
+    assert r.m.state == M.ORIENT
+    r.m.reck.x, r.m.reck.y = r.m.cfg.arrive.hard_stop + 0.05, 0.0
+    r.tick(0.5)
+    assert r.m.state == M.ORIENT and r.out.cmd == M.ZERO and "end_of_floor" in r.events
+    assert "floor" in r.m.blocked_why and "arrived" not in r.events
+    r.tick(5.0)
+    assert r.out.cmd == M.ZERO and r.events.count("end_of_floor") == 1
+    r.tick(commands=["found"])
+    assert r.m.state == M.RESCUE

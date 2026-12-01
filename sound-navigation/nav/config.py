@@ -222,6 +222,10 @@ class Safety:
     # stopped while terrain agility kept talking let Pupper walk blind into a carton and the cover (soak).
     scan_stale_s: float = 0.75
     scan_hold_s: float = 10.0
+    # No IMU reading for stale_s: Pupper stands still where it is (same stage) and carries on once one comes;
+    # HOLD only after imu_hold_s of it. Until 1 Dec the first stale second was HOLD, and a Pi busy enough to
+    # hold navigation's process up for a second stopped the run although the IMU itself was fine.
+    imu_hold_s: float = 3.0
 
 
 @dataclass
