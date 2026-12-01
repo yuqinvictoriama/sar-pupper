@@ -1,4 +1,4 @@
-"""The sound-navigation side demo's logic (stepper.py) and its simulated room (sim.py).
+"""The sound-navigation side demo's logic (stepper.py) and its simulated room (room_sim.py).
 NOT PART OF THE SEARCH-AND-RESCUE DEMO.   python3 -m pytest sound-nav-demo/tests -q"""
 import math
 import statistics
@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import sim  # noqa: E402
+import room_sim as sim  # noqa: E402
 from stepper import BRAKE, LISTEN, TURN, WALK, ZERO, Settings, Stepper  # noqa: E402
 
 

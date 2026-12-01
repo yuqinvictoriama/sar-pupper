@@ -3,8 +3,8 @@
 that reports noisy bearings (and sometimes echoes), and a Pupper whose legs follow the commands late and slower
 than commanded. NOT PART OF THE SEARCH-AND-RESCUE DEMO.
 
-    python3 sim.py                       one run, printed step by step
-    python3 sim.py --runs 50             many seeds: how close Pupper gets after each move of the source
+    python3 room_sim.py                       one run, printed step by step
+    python3 room_sim.py --runs 50             many seeds: how close Pupper gets after each move of the source
 
 The source sits still, then jumps to a new place every --move-every seconds (someone walks round the room with
 the speaker). Pupper is judged by how far it is from the source just before each jump.

@@ -74,12 +74,12 @@ both.
 | `stepper.py` | the loop's logic, no ROS (listen, turn, walk, brake) |
 | `listen_step.py` | the ROS node on the Pupper: `/sound/bearing` + IMU in, `/nav_cmd_vel` out |
 | `run.sh`, `stop.sh` | start it (dry run unless `--move`), stop it from another terminal |
-| `sim.py` | a simulated room: a sound source that jumps to a new place every minute, noisy bearings with echoes, legs slower than commanded (`python3 sim.py`, `python3 sim.py --runs 50`) |
+| `room_sim.py` | a simulated room: a sound source that jumps to a new place every minute, noisy bearings with echoes, legs slower than commanded (`python3 room_sim.py`, `python3 room_sim.py --runs 50`) |
 | `tests/test_stepper.py` | `python3 -m pytest sound-nav-demo/tests -q` |
 
 ## What has been checked
 
-- In simulation (`sim.py`, 50 runs, the source moving every 60 s): just before each move Pupper was a median
+- In simulation (`room_sim.py`, 50 runs, the source moving every 60 s): just before each move Pupper was a median
   0.30 m from the source, within 1 m 86 % of the time. With `--agree 2`: 0.40 m and 71 % (it waits longer).
 - 6 tests pass.
 - **Not on the robot yet.** The turn rate the legs really reach, the step length on the floor, and how
