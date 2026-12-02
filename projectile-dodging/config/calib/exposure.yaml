@@ -3,8 +3,8 @@ cameras:
     capture:
       auto_exposure: false
       exposure_100us: 30
-      gain: 95
-      wb_temperature: 4386
+      gain: 47
+      wb_temperature: 4562
   elp_right:
     capture:
       auto_exposure: false
