@@ -47,7 +47,7 @@ class Bend:
 
 
 BENDS = {
-    "squat": Bend(drop_m=0.030, down_s=0.20, hold_s=0.40, up_s=0.25),
+    "squat": Bend(drop_m=0.030, down_s=0.20, hold_s=0.70, up_s=0.25),   # held 0.40 s until 1 Dec: too short
     "jump": Bend(drop_m=0.035, down_s=0.12, hold_s=0.06, up_s=0.14),
 }
 

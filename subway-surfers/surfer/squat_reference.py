@@ -29,6 +29,10 @@ a toe lifting), and no falls in 60 jump-then-squat runs. Row 8: 3.4 cm.
 .. warning::
    A real squat (body held low for half a second) needs a policy trained on
    one. This table is the best the walking policy does: a quick, clean dip.
+   On the robot (1 Dec) it bent into the wind-up but came up too soon, so the
+   table now stays down for STAY_S = 0.70 s (was 0.30). Whether the policy
+   follows the longer hold, or rises early anyway, is for the robot (or
+   sim/moves_sim.py --tables) to show.
 
 The kinematic squat (--ik) is kept: forward kinematics of each leg, and
 inverse kinematics that moves every foot straight up toward the body by DROP_M
@@ -53,7 +57,7 @@ JUMP = Path(__file__).resolve().parent.parent / "pupper" / "references" / "jump.
 # The squat from the jump's wind-up (the default).
 DEPTH_ROW = 9       # of the jump's 100 rows: 0.08 s into the jump (12 hopped; see above)
 DOWN_S = 0.25       # going down (the jump does it in 0.11 s)
-STAY_S = 0.30       # staying down
+STAY_S = 0.70       # staying down: 0.30 until 1 Dec looked like a bob into the jump's wind-up, not a squat
 UP_S = 0.25         # coming back up
 
 # The kinematic squat (--ik).

@@ -2,6 +2,7 @@
 
     python3 sim/moves_sim.py                 # jump and squat, 20 simulated robots each
     python3 sim/moves_sim.py --seeds 50 --run 6
+    python3 sim/moves_sim.py --moves run --run 20 --jog sway   # running in place only: drift and turn
 
 Each trial: Pupper stands, runs in place for a moment, and is told to jump (or
 squat) exactly as the server tells it (Surfer.begin, then Surfer.tick 20 times a
@@ -69,13 +70,37 @@ class SimLegs:
         return math.degrees(self.sim.yaw())
 
 
-def run_trial(move: str, cfg: SimCfg, run_s: float = 2.0, after_s: float = 2.5, surfer_cls=None, poses=True):
+def run_in_place(cfg: SimCfg, run_s: float, jog: str = moves.JOG):
+    """Running in place only, for run_s: how far Pupper wandered and turned (dict)."""
+    sim = PupperSim(cfg)
+    legs = SimLegs(sim)
+    surfer = moves.Surfer(legs, lambda m: None, jog=jog)
+    surfer.start(sim.t)
+    start = None
+    next_tick, end = sim.t, sim.t + run_s
+    while sim.t < end and not sim.estop:
+        if sim.t >= next_tick:
+            surfer.tick(sim.t)
+            next_tick += TICK_S
+        sim.step()
+        if start is None and sim.trace:
+            start = sim.trace[-1]
+    last = sim.trace[-1]
+    c, sn = math.cos(math.radians(start.yaw)), math.sin(math.radians(start.yaw))
+    dx, dy = last.x - start.x, last.y - start.y
+    return {"fell": sim.estop, "forward": c * dx + sn * dy, "left": -sn * dx + c * dy,
+            "drift": math.hypot(dx, dy), "turn": last.yaw - start.yaw,
+            "max_turn": max(abs(s.yaw - start.yaw) for s in sim.trace)}
+
+
+def run_trial(move: str, cfg: SimCfg, run_s: float = 2.0, after_s: float = 2.5, surfer_cls=None, poses=True,
+              jog: str = moves.JOG):
     """One move on one simulated robot. Returns the measurements (dict)."""
     sim = PupperSim(cfg)
     legs = SimLegs(sim)
     legs.poses = poses
     shown = []   # (time, message) the game would get
-    surfer = (surfer_cls or moves.Surfer)(legs, lambda m: shown.append((sim.t, m)))
+    surfer = (surfer_cls or moves.Surfer)(legs, lambda m: shown.append((sim.t, m)), jog=jog)
     surfer.start(sim.t)
     stand_h = statistics.mean(s.height for s in sim.trace[-10:]) if sim.trace else float(sim.d.xpos[sim.base][2])
     next_tick = sim.t
@@ -160,10 +185,20 @@ def main():
     ap.add_argument("--run", type=float, default=2.0, help="s of running in place before the move")
     ap.add_argument("--moves", default="jump,squat")
     ap.add_argument("--tables", action="store_true", help="the old reference tables instead of knee bends")
+    ap.add_argument("--jog", choices=["twist", "sway"], default=moves.JOG, help="how to run in place (moves.JOG)")
     args = ap.parse_args()
     poses = not args.tables
     for move in args.moves.split(","):
-        results = [run_trial(move, randomized(s), args.run + 0.037 * s % 0.75, poses=poses) for s in range(args.seeds)]
+        if move == "run":
+            results = [run_in_place(randomized(s), args.run, args.jog) for s in range(args.seeds)]
+            print(f"\nrun in place ({args.jog}) for {args.run:.0f} s: {len(results)} robots, falls {sum(r['fell'] for r in results)}")
+            for key, scale, unit in (("forward", 100, "cm"), ("left", 100, "cm"), ("drift", 100, "cm"),
+                                     ("turn", 1, "deg"), ("max_turn", 1, "deg")):
+                vals = [r[key] * scale for r in results]
+                print(f"  {key:9s} median {statistics.median(vals):6.1f} {unit}  ({min(vals):.1f} .. {max(vals):.1f})")
+            continue
+        results = [run_trial(move, randomized(s), args.run + 0.037 * s % 0.75, poses=poses, jog=args.jog)
+                   for s in range(args.seeds)]
         summarise(move, results, poses)
 
 

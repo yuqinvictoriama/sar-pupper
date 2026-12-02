@@ -48,6 +48,7 @@ import perception
 import real_learned
 import real_perception
 import real_policy
+import moves
 from moves import Position, State, Surfer
 from policy import decide
 from robot_io import RealRobot, SimRobot
@@ -75,12 +76,12 @@ class Player:
     """Pupper as a player: its eyes, its decisions, its legs."""
 
     def __init__(self, robot, source: str, hold: bool, finder: ScreenFinder, game: str = "lane-hound",
-                 model: str | None = None) -> None:
+                 model: str | None = None, jog: str = moves.JOG) -> None:
         self.robot = robot
         self.source = source
         self.finder = finder
         self.game = game               # "lane-hound" (our own game) or "real" (Subway Surfers itself)
-        self.surfer = Surfer(robot, self.emit, hold=hold)
+        self.surfer = Surfer(robot, self.emit, hold=hold, jog=jog)
         self.tracker = perception.RowTracker()
         # The real game: its own eyes and its own decisions (real_perception.py, real_policy.py).
         # With a model (real/train.py makes one from a person's play) the decisions come from
@@ -434,7 +435,8 @@ class Player:
 
 
 player: Player | None = None
-ARGS = argparse.Namespace(sim=True, source="stream", hold=False, view_width=None, rotate=False, game="lane-hound", model=None)
+ARGS = argparse.Namespace(sim=True, source="stream", hold=False, view_width=None, rotate=False, game="lane-hound", model=None,
+                          jog=moves.JOG)
 
 
 @asynccontextmanager
@@ -444,7 +446,7 @@ async def lifespan(_app: FastAPI):
     finder = ScreenFinder(rotate_180=ARGS.rotate)
     if ARGS.view_width:
         finder.view_width_m = ARGS.view_width
-    player = Player(robot, ARGS.source, ARGS.hold, finder, ARGS.game, ARGS.model)
+    player = Player(robot, ARGS.source, ARGS.hold, finder, ARGS.game, ARGS.model, getattr(ARGS, "jog", moves.JOG))
     tasks = [asyncio.create_task(job()) for job in (player.see, player.act, player.report)]
     log.info("ready: %s robot, %s, eyes on the %s%s", robot.mode, ("the real game, learned eyes" if ARGS.model else "the real game") if ARGS.game == "real" else "Lane Hound",
              ARGS.source, ", holding lanes by camera" if ARGS.hold else "")
@@ -537,6 +539,9 @@ def main() -> None:
                         help="real: the pictures are of Subway Surfers itself, sent by real/play.py")
     parser.add_argument("--model", metavar="FILE",
                         help="real game only: decide with this model (made by real/train.py) instead of the colour rules")
+    parser.add_argument("--jog", choices=["twist", "sway"], default=moves.JOG,
+                        help="how Pupper runs in place: twist (a small turn left and right, no sideways speed; "
+                             "the default) or sway (the old sideways speed left and right)")
     parser.add_argument("--host", default="127.0.0.1", help="default: this machine only (use the SSH tunnel)")
     parser.add_argument("--port", type=int, default=8770)
     ARGS = parser.parse_args()

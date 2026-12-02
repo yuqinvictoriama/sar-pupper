@@ -216,6 +216,29 @@ def run_surfer(surfer: moves.Surfer, robot: SimRobot, clock: Clock, seconds: flo
         clock.now += 0.05
 
 
+def headings(commands, start: float = 0.0) -> list[float]:
+    """Where the commanded turns alone would point Pupper (degrees), tick by tick."""
+    out, h = [], start
+    for c in commands:
+        h += c[3] * 0.05
+        out.append(h)
+    return out
+
+
+def run_closed_loop(surfer: moves.Surfer, robot: SimRobot, clock: Clock, seconds: float, turn_bias: float = 0.0,
+                    disturb=None) -> None:
+    """Like run_surfer, but the pretend IMU follows the commands: each tick Pupper turns as told, plus
+    turn_bias deg/s (a robot that turns more one way than the other), plus disturb(t) deg/s if given."""
+    for _ in range(int(round(seconds * 20))):
+        before = len(robot.commands)
+        surfer.tick(clock.now)
+        if len(robot.commands) > before:
+            robot.commands[-1] = (clock.now, *robot.commands[-1][1:])
+            extra = disturb(clock.now) if disturb else 0.0
+            robot.yaw += (robot.commands[-1][3] + turn_bias + extra) * 0.05
+        clock.now += 0.05
+
+
 def test_moves() -> None:
     print("moves: the five moves as speed commands and tables")
     robot, sent, clock = SimRobot(), [], Clock()
@@ -226,12 +249,14 @@ def test_moves() -> None:
 
     surfer.start(clock.now)
     run_surfer(surfer, robot, clock, 1.6)
-    vy = [c[2] for c in robot.commands]
-    check("running in place: a sideways speed of at most RUN_VY, no forward speed",
-          all(abs(c[2]) <= moves.RUN_VY + 1e-9 and c[1] == 0 and c[3] == 0 for c in robot.commands), sorted(set(vy)), "|vy| <= RUN_VY, vx = wz = 0")
-    steps = [abs(b - a) for a, b in zip(vy, vy[1:])]
-    check("... that swings sign smoothly (no jump of 2 x RUN_VY in one tick)", max(steps) < 1.5 * moves.RUN_VY, round(max(steps), 3), "< 1.5 x RUN_VY")
-    check("... and adds up to nowhere", abs(sum(vy)) * 0.05 < 0.03 and min(vy) < 0 < max(vy), round(sum(vy) * 0.05, 3), "0 m (within one tick)")
+    wz = [c[3] for c in robot.commands]
+    check("running in place (the twist): no sideways and no forward speed, ever",
+          all(c[1] == 0 and c[2] == 0 for c in robot.commands), sorted({(c[1], c[2]) for c in robot.commands}), "vx = vy = 0")
+    check("... a turn of JOG_WZ_DEG_S (0.12 rad/s: the lift gait is on) that flips left, right",
+          all(abs(abs(w) - moves.JOG_WZ_DEG_S) < 1e-9 for w in wz) and min(wz) < 0 < max(wz), sorted(set(wz)), f"+-{moves.JOG_WZ_DEG_S}")
+    check("... once a step cycle, and turns no further than JOG_TWIST_DEG either side of where it started",
+          max(abs(h) for h in headings(robot.commands)) <= moves.JOG_TWIST_DEG + 0.4, round(max(abs(h) for h in headings(robot.commands)), 2),
+          f"<= {moves.JOG_TWIST_DEG:.1f} deg")
 
     robot.commands.clear()
     check("shuffle left is accepted", surfer.begin("left", clock.now), False, True)
@@ -261,7 +286,7 @@ def test_moves() -> None:
           sent[-1]["move"] == "jump" and abs(sent[-1]["duration"] - min(moves.SHOW_S, 2 * moves.JUMP_APEX_S)) < 1e-6,
           sent[-1], {"move": "jump", "duration": min(moves.SHOW_S, 2 * moves.JUMP_APEX_S)})
     run_surfer(surfer, robot, clock, 3.0)
-    busy = next(c[0] for c in robot.commands if c[2] != 0) - started
+    busy = next(c[0] for c in robot.commands if c[3] != 0) - started
     check("... and leaves the legs alone until the bob is over (zero speed for its length + RECOVER_S)",
           busy - moves.JUMP_SETTLE_S >= robot.move_seconds("jump") + moves.JUMP_RECOVER_S - 0.06 and [r[1] for r in robot.references] == ["jump"], round(busy - moves.JUMP_SETTLE_S, 2), ">= 1.0 s")
 
@@ -285,9 +310,21 @@ def test_moves() -> None:
     run_surfer(surfer, robot, clock, 0.3)
     check("stop: stands still and goes quiet", surfer.state == moves.State.IDLE and robot.commands == [], len(robot.commands), 0)
 
-    # Keeping the heading with the IMU.
+    # The old sideways sway (jog="sway"), kept to compare on the robot.
     robot, sent, clock = SimRobot(), [], Clock()
-    surfer = moves.Surfer(robot, sent.append)
+    surfer = moves.Surfer(robot, sent.append, jog="sway")
+    surfer.start(clock.now)
+    run_surfer(surfer, robot, clock, 1.6)
+    vy = [c[2] for c in robot.commands]
+    check("sway: a sideways speed of at most RUN_VY, no forward speed, no turn",
+          all(abs(c[2]) <= moves.RUN_VY + 1e-9 and c[1] == 0 and c[3] == 0 for c in robot.commands), sorted(set(vy)), "|vy| <= RUN_VY, vx = wz = 0")
+    steps = [abs(b - a) for a, b in zip(vy, vy[1:])]
+    check("... that swings sign smoothly (no jump of 2 x RUN_VY in one tick)", max(steps) < 1.5 * moves.RUN_VY, round(max(steps), 3), "< 1.5 x RUN_VY")
+    check("... and adds up to nowhere", abs(sum(vy)) * 0.05 < 0.03 and min(vy) < 0 < max(vy), round(sum(vy) * 0.05, 3), "0 m (within one tick)")
+
+    # Keeping the heading with the IMU (shuffles and the sway).
+    robot, sent, clock = SimRobot(), [], Clock()
+    surfer = moves.Surfer(robot, sent.append, jog="sway")
     robot.yaw = 30.0
     surfer.start(clock.now)
     run_surfer(surfer, robot, clock, 0.2)
@@ -306,7 +343,8 @@ def test_moves() -> None:
     robot.yaw = 10.0
     surfer.begin("jump", clock.now)
     run_surfer(surfer, robot, clock, 0.6)
-    check("heading: never turns during a jump", all(c[3] == 0 for c in robot.commands[-12:]), robot.commands[-1][1:], "wz = 0")
+    check("heading: a jump begun 22 degrees off does not swing back mid-jump (it holds the heading it began with)",
+          all(c[3] == 0 for c in robot.commands[-12:]), robot.commands[-1][1:], "wz = 0")
 
     # Holding the lane with the camera.
     robot, sent, clock = SimRobot(), [], Clock()
@@ -326,6 +364,103 @@ def test_moves() -> None:
     check("hold: shuffle right steers right (-vy) toward the lane, not by the clock", robot.commands[-1][2] < -0.2, robot.commands[-1][1:], "-vy")
     run_surfer(surfer, robot, clock, 0.6, moves.Position(left=-moves.LANE_SPACING_M, distance=0.6, facing_right_deg=0.0))
     check("... and ends when the camera says it has arrived", surfer.state == moves.State.RUN, surfer.state.name, "RUN")
+
+
+def test_steady() -> None:
+    print("steady: running in place holds its spot, a jump or squat does not turn, the squat holds")
+    # A busy game without the IMU: running in place between every kind of move.
+    robot, sent, clock = SimRobot(), [], Clock()
+    surfer = moves.Surfer(robot, sent.append)
+    surfer.start(clock.now)
+    run_states = []
+    for move, gap in [("left", 1.3), ("jump", 0.9), ("right", 2.1), ("squat", 0.7), ("jump", 1.75), ("right", 1.1),
+                      ("squat", 2.4), ("left", 0.55), ("jump", 1.0)]:
+        before = len(robot.commands)
+        run_surfer(surfer, robot, clock, gap)
+        run_states += robot.commands[before:]
+        surfer.begin(move, clock.now)
+        run_surfer(surfer, robot, clock, 1.8)
+    check("running in place, all game long: zero sideways and zero forward speed",
+          all(c[1] == 0 and c[2] == 0 for c in run_states), sorted({(c[1], c[2]) for c in run_states}), "vx = vy = 0")
+    sideways = sum(c[2] for c in robot.commands) * 0.05
+    check("... so the only sideways command is the shuffles', and two lefts and two rights add up to nowhere",
+          abs(sideways) < 1e-9 and surfer.lane == 1, round(sideways, 4), "0 m, back in the centre lane")
+    worst = max(abs(h) for h in headings(robot.commands))
+    check("... and with no IMU at all the turns stay centred: never more than JOG_TWIST_DEG off, however moves cut in",
+          worst <= moves.JOG_TWIST_DEG + 0.4, f"{worst:.2f} deg", f"<= {moves.JOG_TWIST_DEG:.1f}")
+
+    # With the IMU, on a robot that turns more one way: 2 deg/s extra to the right, for 20 s.
+    robot, sent, clock = SimRobot(), [], Clock()
+    robot.yaw = 50.0
+    surfer = moves.Surfer(robot, sent.append)
+    surfer.start(clock.now)
+    trail = []
+    for _ in range(400):
+        run_closed_loop(surfer, robot, clock, 0.05, turn_bias=-2.0)
+        trail.append(robot.yaw - 50.0)
+    bound = moves.JOG_TWIST_DEG + 2.0 / moves.JOG_KP + 0.5
+    check("IMU: a robot that turns 2 deg/s right by itself still twists around its starting heading (not 40 deg round)",
+          max(abs(h) for h in trail) <= bound and abs(sum(trail) / len(trail)) <= 2.0 / moves.JOG_KP + 0.3,
+          (round(min(trail), 1), round(max(trail), 1)), f"within +-{bound:.1f} deg")
+
+    # The jump and the squat: no forward, sideways or turn command while the heading holds.
+    for name in ("jump", "squat"):
+        robot, sent, clock = SimRobot(), [], Clock()
+        robot.yaw = -20.0
+        surfer = moves.Surfer(robot, sent.append)
+        surfer.start(clock.now)
+        run_closed_loop(surfer, robot, clock, 1.1)          # mid-twist: the heading is a degree or two off
+        surfer.begin(name, clock.now)
+        robot.commands.clear()
+        while surfer.state != moves.State.RUN:
+            run_closed_loop(surfer, robot, clock, 0.05)
+        trick = robot.commands[:-1]
+        check(f"{name}: zero forward, sideways and turn command from start to finish (Pupper facing the way it began)",
+              len(trick) > 10 and all(c[1:] == (0, 0, 0) for c in trick), sorted({c[1:] for c in trick}), "(0, 0, 0)")
+
+    # A jump that turns Pupper right (the robot, 1 Dec): 40 deg/s for 0.3 s once the table is sent.
+    def right_kick(t0):
+        return lambda t: -40.0 if t0 <= t < t0 + 0.3 else 0.0
+
+    robot, sent, clock = SimRobot(), [], Clock()
+    robot.yaw = 0.0
+    surfer = moves.Surfer(robot, sent.append)
+    surfer.start(clock.now)
+    run_closed_loop(surfer, robot, clock, 0.75)
+    began_at = robot.yaw
+    surfer.begin("jump", clock.now)
+    robot.commands.clear()
+    kick = right_kick(clock.now + moves.JUMP_SETTLE_S)
+    while surfer.state != moves.State.RUN:
+        run_closed_loop(surfer, robot, clock, 0.05, disturb=kick)
+    trick = robot.commands[:-1]
+    left_at = robot.yaw - began_at
+    check("jump turned right: no forward or sideways speed, and the turn command only ever pushes back left",
+          all(c[1] == 0 and c[2] == 0 and c[3] >= 0 for c in trick) and max(c[3] for c in trick) > 0,
+          (min(c[3] for c in trick), round(max(c[3] for c in trick), 1)), "vx = vy = 0, wz >= 0")
+    check("... during the jump, not after landing: it lands less turned than the 12 degrees it was knocked",
+          abs(left_at) < 10.0, f"{left_at:.1f} deg", "under 10 (12 if nothing pushed back, as before)")
+
+    # The squat holds.
+    bend = pose_offsets.BENDS["squat"]
+    check("squat (knee bend): stays down at least 0.6 s (0.40 until 1 Dec)", bend.hold_s >= 0.6, bend.hold_s, ">= 0.6")
+    ref = json.loads(squat_reference.OUT.read_text())
+    table = np.array(ref["table"])
+    jump = np.array(json.loads(squat_reference.JUMP.read_text())["table"])
+    low = [np.allclose(row, jump[squat_reference.DEPTH_ROW], atol=1e-4) for row in table]
+    held = sum(low) * ref["playback_s"] / (len(table) - 1)
+    check("squat (table): holds the bottom of the wind-up at least 0.6 s (0.30 until 1 Dec)", held >= 0.6, f"{held:.2f} s", ">= 0.6")
+    gap = min(p["row_gap_s"] for p in json.loads((ROOT / "game" / "config.json").read_text())["presets"].values())
+    for poses, label, seconds in ((True, "knee bend", bend.seconds), (False, "table", ref["playback_s"])):
+        settle, recover, peak = moves.move_timing("squat", poses)
+        hold = bend.hold_s if poses else squat_reference.STAY_S
+        down = bend.down_s if poses else squat_reference.DOWN_S
+        shown = moves.show_seconds("squat", poses)
+        check(f"squat ({label}): the runner on screen is fully down for the whole hold, centred on its middle",
+              0.7 * shown >= hold - 1e-9 and down <= peak <= down + hold, (round(shown, 2), round(peak, 2)), f"0.7 x shown >= {hold}")
+        busy = settle + seconds + recover
+        check(f"squat ({label}): over in time to shuffle before the next row on the fastest level ({gap} s apart)",
+              busy + moves.SHUFFLE_S <= gap and (poses or busy >= 1.0), f"{busy:.2f} + {moves.SHUFFLE_S} s", f"<= {gap}")
 
 
 def test_jump() -> None:
@@ -512,7 +647,7 @@ def test_camera() -> None:
               [round(z, 1) for z in near], "9.0 +- 1.5")
 
 
-TESTS = {"perception": [test_perception, test_tracker], "policy": [test_policy], "moves": [test_moves],
+TESTS = {"perception": [test_perception, test_tracker], "policy": [test_policy], "moves": [test_moves, test_steady],
          "squat": [test_jump, test_squat], "camera": [test_camera]}
 
 if __name__ == "__main__":

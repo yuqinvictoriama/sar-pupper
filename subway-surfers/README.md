@@ -162,17 +162,39 @@ controller, a learned walking policy, so nothing has to stand up between
 moves (that takes 4 seconds):
 
 - *Run in place*: with no forward speed and a small command, the policy steps
-  on the spot (its own "lift" gait, one step cycle every 0.75 s). A sideways
-  speed of 0.08 m/s that swings sign once a step cycle, eased across over
-  0.3 s rather than flipped, keeps the feet stepping and the body still
-  (simulation, 30 Nov: 35% less sway and 12% less tilt than the old instant
-  0.1 m/s flip).
+  on the spot (its own "lift" gait, one step cycle every 0.75 s). Since 1 Dec
+  that command is a small **turn** (7 deg/s, 0.12 rad/s) that changes direction
+  once a step cycle. The nose swings 2.6 degrees either side of the heading
+  the game started with, steered by the IMU, and no sideways or forward speed
+  is ever sent. The old command was a sideways speed swinging left and right.
+  On the robot it crept back and to the right however it was tuned, and
+  without the camera nothing can see that creep to undo it. A sideways speed
+  asks the policy to move, so any difference between its steps left and right
+  adds up. And while Pupper walks sideways, the controller's heading hold sets
+  the turn command from the IMU's wobble, which flips the stepping pattern
+  forwards and backwards at random. A turn in place asks for zero
+  translation, so the policy holds its position. Any left/right difference
+  shows up as heading instead, which the IMU corrects. `--jog sway` brings
+  back the old sway, to compare on the robot.
 - *Sidestep*: the same gait with a real sideways speed for a fixed time, eased
   in and out over 0.15 s (15% less bounce).
 - *Jump* is now a **bob**: knees bend 3.5 cm and spring straight back up in
   0.32 s; the feet never leave the floor. The real jump was hard on the joints
   and tipped Pupper over on 30 Nov.
-- *Squat*: knees bend 3 cm, hold, and come back up (0.85 s).
+- *Squat*: knees bend 3 cm, hold for 0.7 s, and come back up (1.15 s). The
+  hold was 0.4 s until 1 Dec, which looked like a bob, not a squat. The old
+  table squat (no controller patch) now stays at the bottom of the jump's
+  wind-up for 0.7 s instead of 0.3 s. The game's runner ducks for the whole
+  hold, and the policy decides the squat so that the middle of the hold meets
+  the beam.
+- *No turning in a jump or squat*: the controller's own heading hold only
+  works while Pupper is told to walk. For a jump or squat it is told to stand
+  still, so the hold let go: a jump could turn Pupper with nothing pushing
+  back, and only after landing did the game turn it back. Now, for the whole
+  move, Pupper holds the heading it had when the move began. It uses the
+  controller's own law (turn = 1.5 x error), with zero forward and sideways
+  speed. Facing that heading it sends no turn at all, and it never starts a
+  turn, only pushes back against one.
 - *How the bob and squat work*: a reference table only *shows* the policy a
   motion, and it ignores a crouch it was not trained on, so the old squat was a
   4.7 cm dip that hopped one time in three. Now the controller adds a small
