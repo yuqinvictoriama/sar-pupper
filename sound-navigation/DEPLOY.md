@@ -23,7 +23,7 @@ The address changes with the network (10.16.140.135 on 29 November). On the Pupp
 | Part | Default | Flag |
 |---|---|---|
 | Robot stack: motors, IMU, camera, the velocity mux; **the walking controller `gemini_walk` loaded but not active** (Pupper lies still) | on | |
-| Sound module: `robot/sound_node.py` running the partner's `sound-localization/localize_angle.py` (unchanged) on the DJI receiver; publishes `/sound/bearing` and `/sound/status` | on | `--no-sound` |
+| Sound module: `robot/sound_node.py` running the partner's `sound-localization/localize_angle.py` (unchanged but for the voice-band limit in `audio_utils.py`, 1 Dec) on the DJI receiver; publishes `/sound/bearing` and `/sound/status` | on | `--no-sound` |
 | Navigation: `robot/nav_node.py`, the mission | on, **motion off** | `--motion` (may walk as soon as a search starts) |
 | Pupper's scripted voice: the robot server on port 8000, the mission feed, the event bridge; call-outs from clips or espeak-ng | on | `--no-voice` (silent) |
 | Gemini Live on Pupper's screen (the kiosk) | **off** | `--gemini` |

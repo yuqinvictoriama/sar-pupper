@@ -48,6 +48,10 @@ def gcc_phat_tdoa(mic1: np.ndarray, mic2: np.ndarray, sample_rate: int,
     fft_size = 1 << (2 * len(first) - 1).bit_length()
     cross_power = np.fft.rfft(second, n=fft_size) * np.conj(np.fft.rfft(first, n=fft_size))
     cross_power /= np.maximum(np.abs(cross_power), 1e-12)
+    # Voice band only, as localize_position.py does. Without it, the hard-cut window edges of a sustained call
+    # dominate the whitened spectrum and pull the peak to zero delay (added 1 Dec 2026).
+    frequencies = np.fft.rfftfreq(fft_size, 1.0 / sample_rate)
+    cross_power[(frequencies < 200.0) | (frequencies > min(5000.0, sample_rate / 2.0))] = 0.0
     correlation = np.fft.irfft(cross_power, n=fft_size)
     max_lag = min(int(np.ceil(max_delay_seconds * sample_rate)), len(first) - 1)
     lags = np.arange(-max_lag, max_lag + 1, dtype=int)

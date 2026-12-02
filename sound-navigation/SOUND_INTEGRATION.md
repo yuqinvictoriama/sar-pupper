@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-27. **Partner's code:** `sound-navigation/sound-localization/`, merged in commit `ca06155` (Max's PR #1, "Add DJI sound localization", commit `b006305`). **This work:** the bridge that runs his code inside the demo, the checks made on its output, the settings navigation changed because of what it does, and tests.
 
-**In one paragraph.** His four-microphone script now gives the demo its bearings. It runs **unchanged**, as a child process of a new ROS node (`robot/sound_node.py`), and every bearing it prints goes to `/sound/bearing`. A test checks that his five files are byte for byte what he committed. His conventions were checked end to end on synthetic four-channel calls, and they are right: 0° is the nose, positive is to the right, and navigation converts once. On those synthetic calls, bearings within ±40° of the nose had a median error of 1–2°. In quiet recordings a fault in the correlation step gave roughly one bearing in four an error of 20–90°. The bridge now flags those, and a two-line change in his `audio_utils.py` removes them (measured: 23 of 60 frames affected, then 0 of 60). **Nothing here has run with the DJI receiver or on the Pupper.** The receiver was not plugged in when the Pupper was checked (2026-11-27). The biggest unknowns are whether the four radio channels keep sample-accurate timing, and which process gets the receiver when something else also needs a microphone. (Update, 2026-11-30: the receiver is opened through PipeWire so it can be shared, set up on 29 Nov; the phrase detector is no longer part of the mission, and Gemini, the other listener, is off unless started with `--gemini`.)
+**In one paragraph.** His four-microphone script now gives the demo its bearings. It runs as a child process of a new ROS node (`robot/sound_node.py`), and every bearing it prints goes to `/sound/bearing`. A test checks that his five files are byte for byte what he committed, apart from one change made on 1 Dec 2026: a four-line voice-band limit in `audio_utils.gcc_phat_tdoa` (section 6). His conventions were checked end to end on synthetic four-channel calls, and they are right: 0° is the nose, positive is to the right, and navigation converts once. On those synthetic calls, bearings within ±40° of the nose had a median error of 1–2°. In quiet recordings a fault in the correlation step gave roughly one bearing in four an error of 20–90°. The bridge now flags those, and a change in his `audio_utils.py` removes them (measured: 23 of 60 frames affected, then 0 of 60). That change was made on 1 Dec 2026 (section 6). **Nothing here has run with the DJI receiver or on the Pupper.** The receiver was not plugged in when the Pupper was checked (2026-11-27). The biggest unknowns are whether the four radio channels keep sample-accurate timing, and which process gets the receiver when something else also needs a microphone. (Update, 2026-11-30: the receiver is opened through PipeWire so it can be shared, set up on 29 Nov; the phrase detector is no longer part of the mission, and Gemini, the other listener, is off unless started with `--gemini`.)
 
 ---
 
@@ -37,7 +37,7 @@ CH3 ───────── CH4     BACK         all four at the same height
 DJI receiver (USB, Q mode)
    │ 4 channels, 48 kHz
    ▼
-sound-localization/localize_angle.py      his script, unchanged, a child process
+sound-localization/localize_angle.py      his script, a child process (only change: the voice band, 1 Dec)
    │ stdout: "RMS=… | delays vs CH1: CH2=…, CH3=…, CH4=… samples | bearing=+11.2° | fit magnitude=0.98"
    ▼
 robot/dji_bearing.py                       parses each line, adds two checks, restarts the script if it exits
@@ -102,7 +102,7 @@ Everything here is **off the robot**. His real script ran on synthetic recording
 
 All of `sound-navigation/tests` passes on a laptop: 66 passed, 1 skipped (`python3 -m pytest sound-navigation/tests -q`; the phrase detector's test skips without its model). The 13 new ones:
 
-- his files unchanged since `ca06155`;
+- his files unchanged since `ca06155`, except the voice-band limit added on 1 Dec 2026;
 - parsing his real line format (padding, "uncertain …", caution and status lines ignored, "Selected [n] … with 4 input channel(s)");
 - the checks; `expected_delays` matches his geometry (straight ahead CH2 0, CH3 +32.75, CH4 +32.75 samples; right −16.79, 0, −16.79; CH4 = CH2 + CH3 at every angle);
 - **end to end, his script → bridge → adapter**, at −90, −30, −8, 0, 12, 40, 135 and 180°: every bearing within 6° and of the right sign in navigation's convention;
@@ -135,6 +135,8 @@ In 20 rooms per condition, each with 3 calls from a random bearing within ±40°
 To confirm it, the same 60 quiet-room frames were run through modified copies of his `gcc_phat_tdoa`, kept in a scratch file, not in the repo. Frames with a pair more than 3 samples off: **his: 23 of 60; with a Hann window on the frame: 0; with PHAT limited to 200–4000 Hz: 0; both: 0.** In the noisier condition all four gave 0 of 60.
 
 A real room is never as quiet as −66 dBFS in every band. But voices have little energy above 4 kHz, and the DJI transmitters are low-noise, so the right conditions for this fault are plausible. Until his code changes, the bridge's checks catch it. In the table, no bearing that passed the checks was more than 10° off at 6 m. The one exception was 11.1° in the 2 m elevated case. The cost is that 25 of 60 quiet-room calls at 6 m gave no usable bearing.
+
+**Update, 1 Dec 2026: fixed in his code.** The fault was worse than the table shows for a call that goes on ("Heeelp" rather than a clap). The script starts its window partway through such a call, so both edges cut sound. Simulated sustained calls from 2 m at +45°, −90° and 180°, 16 each, through his real script: within 10° of the truth **6–12 of 16** for a normal call and **1–4 of 16** for a louder one, against **12 of 12** for claps. So the clap test passed while voices failed. `gcc_phat_tdoa` now zeroes the whitened cross-spectrum outside 200–5000 Hz (the same cut `localize_position.py` already makes, with 5 kHz rather than 4 kHz as the top). With it, **every one of those cases is 16 of 16** and claps stay 12 of 12; the quiet-room recordings in `tests/test_sound_integration.py` went from several flagged bearings to all 9 passing the checks, within 4°. Since 30 Nov navigation acts on every bearing (`sound.min_confidence: 0`), so this matters more than when the checks threw the bad ones away. Not yet heard through the DJI receiver.
 
 ### 4.4 Timing offset between radio channels
 
@@ -189,9 +191,9 @@ Before this change the simulator gave **two** bearings per call and never droppe
 
 ## 6. To fix, or to do next
 
-**In his code (recommendations for Max; nothing in his folder was edited):**
+**In his code (recommendations for Max; item 1 was made on 1 Dec 2026, the rest are not):**
 
-1. **Window the frame, or band-limit PHAT, in `gcc_phat_tdoa`.** Either of these took the quiet-room fault from 23 of 60 frames to 0 (4.3):
+1. **Done 1 Dec 2026: band-limit PHAT in `gcc_phat_tdoa` (200–5000 Hz).** Either option below took the quiet-room fault from 23 of 60 frames to 0 (4.3); the band limit is the one made, and it also fixes sustained calls:
    ```python
    first = first * np.hanning(len(first)); second = second * np.hanning(len(second))     # after removing the mean
    # and/or, after normalising cross_power:

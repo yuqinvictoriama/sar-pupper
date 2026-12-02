@@ -55,6 +55,16 @@ def run_script(tmp_path, audio, dji=None, timeout=60):
 
 
 # ------------------------------------------------------------------ his code is untouched
+# ... except the voice-band limit in gcc_phat_tdoa (1 Dec 2026; SOUND_INTEGRATION.md 4.3 and 6), which this
+# test allows and nothing else: audio_utils.py must be his file with exactly those four lines added.
+BAND_LIMIT = b"""    # Voice band only, as localize_position.py does. Without it, the hard-cut window edges of a sustained call
+    # dominate the whitened spectrum and pull the peak to zero delay (added 1 Dec 2026).
+    frequencies = np.fft.rfftfreq(fft_size, 1.0 / sample_rate)
+    cross_power[(frequencies < 200.0) | (frequencies > min(5000.0, sample_rate / 2.0))] = 0.0
+"""
+BAND_LIMIT_AFTER = b"    cross_power /= np.maximum(np.abs(cross_power), 1e-12)\n"
+
+
 def test_partner_runtime_files_are_exactly_as_committed():
     try:
         listed = subprocess.run(["git", "ls-tree", "--name-only", PARTNER_COMMIT, "path-navigation/sound-localization/"],
@@ -70,6 +80,9 @@ def test_partner_runtime_files_are_exactly_as_committed():
             continue
         committed = subprocess.run(["git", "show", "%s:%s" % (PARTNER_COMMIT, name)], cwd=ROOT.parent,
                                    capture_output=True, check=True).stdout
+        if Path(name).name == "audio_utils.py":
+            assert committed.count(BAND_LIMIT_AFTER) == 1
+            committed = committed.replace(BAND_LIMIT_AFTER, BAND_LIMIT_AFTER + BAND_LIMIT)
         assert (ROOT.parent / name).read_bytes() == committed, "%s differs from the partner's commit" % name
 
 
@@ -157,19 +170,15 @@ def test_one_bearing_per_call(tmp_path):
     assert len(got) == 3
 
 
-def test_quiet_room_wrong_pairs_are_caught(tmp_path):
-    """Low background noise: his GCC-PHAT sometimes locks one pair onto a zero-lag peak (SOUND_INTEGRATION.md).
-
-    The bridge's checks must flag those; what passes them is within 12 deg in these recordings.
-    """
+def test_quiet_room_calls_are_located(tmp_path):
+    """Low background noise: before the voice-band limit (1 Dec 2026), his GCC-PHAT locked one pair onto a
+    zero-lag peak in these recordings and the bridge's checks threw those bearings away (SOUND_INTEGRATION.md 4.3).
+    With it, every call passes the checks and is within 6 deg."""
     audio = np.concatenate([recording(25.0, range_m=6.0, calls=3, seed=s, noise=0.0005) for s in (100, 101, 102)])
     got, _ = run_script(tmp_path, audio)
     assert len(got) == 9
-    flagged = [r for r in got if r["check"] != "ok"]
-    assert flagged, "expected the known failure in these recordings; has his gcc_phat_tdoa changed?"
     for r in got:
-        if r["check"] == "ok":
-            assert abs(err(r["bearing"], 25.0)) < 12.0, r
+        assert r["check"] == "ok" and abs(err(r["bearing"], 25.0)) < 6.0, r
 
 
 def test_script_that_cannot_open_four_channels_is_not_alive_and_is_restarted(tmp_path):

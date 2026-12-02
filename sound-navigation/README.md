@@ -258,7 +258,7 @@ any state of a run → RESCUE (the operator's "found")               ARRIVE → 
 
 ## Wiring in the sound module
 
-The sound module is your partner's code in [`sound-localization/`](sound-localization/README.md) (his commit ca06155): a DJI Mic 3 receiver in Q mode with four transmitters at the corners of Pupper's back, and `localize_angle.py`, which prints a bearing each time it hears a sound. **His files are not edited**; a test checks they are byte for byte as he committed them. `robot/sound_node.py` starts his script as it is, reads what it prints (`robot/dji_bearing.py`), and publishes:
+The sound module is your partner's code in [`sound-localization/`](sound-localization/README.md) (his commit ca06155): a DJI Mic 3 receiver in Q mode with four transmitters at the corners of Pupper's back, and `localize_angle.py`, which prints a bearing each time it hears a sound. **His files are not edited, with one exception**: on 1 Dec 2026 `audio_utils.gcc_phat_tdoa` gained a 200–5000 Hz voice-band limit, without which sustained calls were often placed wrongly (`SOUND_INTEGRATION.md` 4.3). A test checks every file is byte for byte as he committed it, apart from those four lines. `robot/sound_node.py` starts his script as it is, reads what it prints (`robot/dji_bearing.py`), and publishes:
 
 | Topic | What |
 |---|---|
@@ -317,7 +317,7 @@ sound-navigation/
                keyword_node.py (the phrase detector; off by default, no longer read by navigation), demo.launch.py,
                demo_mux.yaml, start_demo.sh, stop_demo.sh, env.sh, stand_up.sh, relax.sh, legs.sh (the legs from a
                terminal), start_game.sh, stop_game.sh
-  sound-localization/   the partner's DJI four-microphone scripts, unchanged (his README)
+  sound-localization/   the partner's DJI four-microphone scripts (his README; one change, the voice band, 1 Dec)
   SOUND_INTEGRATION.md  how they were joined to navigation, what was measured, what to fix
   sim/         course_sim.py: the whole run in 2D
   tools/       pupper (the demo from a terminal, on the Pupper), fake_sound.py, sound_replay.py, nav_cmd.sh,
