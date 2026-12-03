@@ -88,8 +88,7 @@ if running '[r]os2_control_node'; then
     echo "      ANOTHER ROBOT STACK IS STILL RUNNING on the Pupper (the demo's or the dodging one). The game needs its own."
     echo "      Lay Pupper down and stop it first, on the Pupper:"
     if running '[n]av_node.py' || running '[d]emo.launch.py'; then
-      echo "        bash ~/sar-pupper/sound-navigation/robot/relax.sh      (if Pupper is standing)"
-      echo "        bash ~/sar-pupper/sound-navigation/stop.sh"
+      echo "        bash ~/sar-pupper/sound-navigation/stop.sh      (does both)"
     else
       echo "        bash ~/sar-pupper/projectile-dodging/robot/stop.sh"
     fi

@@ -137,7 +137,7 @@ def cue(state: str, *, quiet: bool = False, s: float = 0.0, course=None,
                              "Something else? Clear it away, then `pupper resume` (it walks on once the lane is clear).", "go")
     if state == "RESCUE":
         return c("Survivor", "Pupper found you. Put the cardboard down and answer Pupper. Operator: when its line "
-                             "ends, `pupper end` and `pupper motion off`; T1 `bash robot/relax.sh`, then `bash stop.sh`; "
+                             "ends, `pupper end` and `pupper motion off`; T1 `bash stop.sh` (lays Pupper down); "
                              "carry Pupper to the laptop; T3 `sound-navigation/tools/play_game.sh $PUPPER` "
                              "(hold Pupper for homing), then Start on the game's page.", "done")
     if state == "PAUSED" and "walking controller" in (reason or ""):

@@ -100,11 +100,7 @@ python3 tools/pupper end
 python3 tools/pupper motion off
 ```
 
-14. Pupper, T1: lay Pupper down. Wait for `relax: OK ...`. Then stop the demo stack (the game needs its own; section 4, step 12):
-
-```bash
-bash robot/relax.sh
-```
+14. Pupper, T1: lay Pupper down and stop the demo stack, in one command (the game needs its own stack; section 4, step 12). Wait for `4/4 all stopped`, about 5–10 s:
 
 ```bash
 bash stop.sh
@@ -664,17 +660,13 @@ python3 tools/pupper motion off
 
    T4: `IDLE`, `dry run (motion off)`. Navigation sends nothing to the legs in comfort or after `end`, and the game does not need comfort (`play_game.sh` and the player never look at the mission's state), so ending here changes nothing for the game. The demo stack is stopped before the game (step 12). Pupper is still standing.
 
-12. **To the game.** To move Pupper to the laptop, lay it down first (never lift a standing Pupper). Operator, T1 (not STOP):
-
-```bash
-bash robot/relax.sh
-```
-
-   Wait for `relax: OK ...`. Then stop the demo stack, T1. The game runs on its own robot stack (`subway-surfers/surfer/start.sh`, the way it works in RUN_COMPONENTS.md §3), which refuses to start beside the demo's; `play_game.sh` checks and stops with this command if you forget:
+12. **To the game.** To move Pupper to the laptop, lay it down first (never lift a standing Pupper). `stop.sh` does that and then stops the demo stack, so no `relax.sh` is needed before it. Operator, T1 (not STOP). The game runs on its own robot stack (`subway-surfers/surfer/start.sh`, the way it works in RUN_COMPONENTS.md §3), which refuses to start beside the demo's; `play_game.sh` checks, and names this command if you forget:
 
 ```bash
 bash stop.sh
 ```
+
+   Wait for `4/4 all stopped`. If it says `THE LEGS DID NOT RELAX`, hold Pupper by its body.
 
    Carry Pupper, lying, to about 1 m in front of the laptop, facing it, with **0.5 m of clear floor on each side** (it sidesteps) and room to jump. The survivor stands in front of the laptop's webcam.
 
@@ -720,13 +712,13 @@ Restart the stack (`bash stop.sh`, then `bash start.sh --dodge --no-view`, holdi
 
 ## 6. Stopping everything
 
-Pupper, T1, in `~/sar-pupper/sound-navigation`. It first makes the game player let go of the legs, then relaxes them (Pupper settles onto the floor), then stops the launch (navigation, the sound node, terrain, dodging, the robot stack), the sound script (`localize_angle.py`), the voice, the robot server, any Gemini kiosk and the sound-nav side demo. It prints each step (`[stop] 1/6` to `6/6`) and takes about 10 to 60 s:
+Pupper, T1, in `~/sar-pupper/sound-navigation`. It first makes the game player let go of the legs, then relaxes them (Pupper settles onto the floor), then force-kills, all at once, the launch (navigation, the sound node, terrain, dodging, the robot stack), the sound script (`localize_angle.py`), the voice, the robot server, any Gemini kiosk and the sound-nav side demo. It prints each step (`[stop] 1/4` to `4/4`) and should take about 5–10 s (not yet timed on the robot; until 2 Dec it waited 20 s for the launch, which never heard the request to quit, and killed it anyway):
 
 ```bash
 bash stop.sh
 ```
 
-It should end with `[stop] 6/6 all stopped: nothing of the demo is running` (exit 0). If it ends with `6/6 NOT everything stopped:`, it lists exactly what is still running and exits 1: run it again; if that stays, `sudo reboot` with Pupper lying down. (Since the 30 Nov evening; before, it often left nodes running and still said all stopped.) Never pass it an option. Since the commit after `e4f8436` it refuses any option but `--help`, and refuses to run on a Mac; at `e4f8436` itself even `--help` stopped everything. Ctrl+C in T4 (and T5) on the Pupper, and in T3 on the laptop; clear the typed line in STOP (Ctrl+U) or close it.
+It should end with `[stop] 4/4 all stopped: nothing of the demo is running (N s)` (exit 0). If it ends with `4/4 NOT everything stopped:`, it lists exactly what is still running and exits 1: run it again; if that stays, `sudo reboot` with Pupper lying down. (Since the 30 Nov evening; before, it often left nodes running and still said all stopped.) Never pass it an option. Since the commit after `e4f8436` it refuses any option but `--help`, and refuses to run on a Mac; at `e4f8436` itself even `--help` stopped everything. Ctrl+C in T4 (and T5) on the Pupper, and in T3 on the laptop; clear the typed line in STOP (Ctrl+U) or close it.
 
 To switch the robot off afterwards, shut the Pi down before removing the battery (Pupper):
 
