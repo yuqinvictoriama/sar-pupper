@@ -50,7 +50,7 @@ if ! printf '%s' "${PASS[*]:-}" | grep -q -- "--no-sound"; then
     echo "       keeps trying. The cards it sees:"; arecord -l 2>/dev/null | grep "^card" | sed 's/^/         /'
   fi
 fi
-# Pupper's scripted voice (Gemini off): the call-outs recorded on a Mac (macOS say, Samantha), one voice for every
+# Pupper's scripted voice (Gemini off): the call-outs recorded with Piper (an eager male voice, 2 Dec), one voice for every
 # line. The repo's recordings win (30 Nov night: until then cp -n kept older ones on the robot, and the comfort line played
 # in a different, deep voice). A different recording already on the robot is moved to personality/clips/replaced/,
 # not deleted (personality/clips/ is not in git); lines the repo has no recording of are left alone.
