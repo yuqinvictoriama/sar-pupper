@@ -42,6 +42,9 @@ p{margin:0 0 14px}
 .video iframe{width:100%;height:100%;border:0;display:block}
 .cap{color:var(--muted);font-size:14px;margin:6px 0 0}
 figure{margin:24px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+figure.wrap{float:right;width:min(52%,500px);margin:4px 0 16px 28px;padding:14px}
+.eqbox{display:flow-root}
+@media (max-width:700px){figure.wrap{float:none;width:auto;margin:24px 0}}
 figure svg{width:100%;height:auto;display:block}
 svg text{font-family:inherit;fill:var(--fg)}
 svg .m{fill:var(--muted)}
@@ -107,9 +110,7 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
 
 <section id="sound">
   <h2>Navigation through sound</h2>
-  <p>The survivor hides behind a cardboard sheet and calls for help. Pupper is never told where they are. Four wireless microphones on its back hear the same call at slightly different times, and those tiny delays point to the voice.</p>
-
-  <figure>
+  <figure class="wrap">
     <svg viewBox="0 0 720 360" role="img" aria-label="Microphone layout and the same call arriving at four channels">
       <text x="20" y="30" font-size="20" font-weight="600">Pupper from above</text>
       <rect x="100" y="130" width="90" height="176" fill="var(--pale)"/>
@@ -118,7 +119,7 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
       <path d="M145 218 L232 66" stroke="var(--teal)" stroke-width="3.5"/>
       <path d="M232 66 l-12 4 l9 6z" fill="var(--teal)" stroke="var(--teal)" stroke-width="3"/>
       <text x="192" y="58" font-size="14">Caller</text>
-      <text x="152" y="174" font-size="14">30°</text>
+      <text x="112" y="180" font-size="14">30°</text>
       <circle cx="100" cy="130" r="7" fill="var(--ink)"/><text x="58" y="135" font-size="14">CH1</text>
       <circle cx="190" cy="130" r="7" fill="var(--teal)"/><text x="202" y="135" font-size="14">CH2</text>
       <circle cx="100" cy="306" r="7" fill="var(--ink)"/><text x="58" y="311" font-size="14">CH3</text>
@@ -141,15 +142,16 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     </svg>
   </figure>
 
-  <p>The call reaches the front-right microphone first. The extra distance to the front-left one is the 12 cm spacing times the sine of the angle, so the delay between them is:</p>
-  <figure><div class="eq">
+  <p>For sound triangulation, we use four DJI mics, one at each corner of Pupper. The receiver keeps all four channels separate and samples each at 48 kilohertz.</p>
+  <p>The diagram shows Pupper from above, with a simulated caller 30 degrees to its right. The call reaches the front-right mic first. The equation shows why the front-left hears it 0.17 milliseconds later. At 30 degrees, the sound travels six centimeters farther to the front left mic.</p>
+  <figure class="eqbox"><div class="eq">
     <span>t<sub>FL</sub> − t<sub>FR</sub></span><span>≈</span>
     <span class="frac"><span>(0.12 m) sin 30°</span><span>343 m/s</span></span>
     <span>≈</span><span style="font-style:normal">0.17 ms</span>
   </div></figure>
-  <p>Pupper measures these delays between every pair of microphones with GCC-PHAT cross-correlation, limited to the voice band (200 to 5000 Hz), and solves for the bearing.</p>
+  <p>Pupper uses GCC-PHAT (Generalized Cross-Correlation with Phase Transform) to measure those delays and estimate the caller’s direction. That assumes the channels stay in sync and the direct sound is stronger than echoes and background noise.</p>
 
-  <div class="steps">
+  <div class="steps" style="clear:both">
     <div class="step"><b>1. Listen</b>Wait for a call and take its bearing.</div>
     <div class="step"><b>2. Step</b>Turn towards it and take a short 0.3 m step.</div>
     <div class="step"><b>3. Re-aim</b>Stop, listen again and update, until three bearings agree.</div>
