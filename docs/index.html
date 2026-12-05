@@ -47,6 +47,11 @@ figure.wrap{float:right;width:min(52%,500px);margin:4px 0 16px 28px;padding:0;bo
 .eqbox{display:flow-root;background:none;border:0;padding:0;margin:14px 0 18px}
 .eqbox .eq{font-size:18px;padding:0}
 figcaption{color:var(--muted);font-size:14px;margin-top:10px;line-height:1.45}
+table.xl{border-collapse:collapse;font-size:15px;margin:18px 0 4px;font-variant-numeric:tabular-nums}
+.xl th,.xl td{border:1px solid var(--line);padding:6px 14px;text-align:right}
+.xl th:first-child,.xl td:first-child{text-align:left}
+.xl th{background:var(--pale);font-weight:600}
+.xl tr.tot td{font-weight:700;background:var(--pale)}
 table.tbl{border-collapse:collapse;width:100%;font-size:15px;margin:16px 0 4px}
 .tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .tbl th{color:var(--muted);font-weight:600}
@@ -201,23 +206,20 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     <span><i>v</i><sub>c</sub></span><span>=</span><span class="frac"><span><i>g</i></span><span>2<i class="qd">q</i></span></span>
   </div><figcaption><b>Figure 7.</b> Closing speed from the climb rate <i class="qd">q</i>.</figcaption></figure>
   <p>Pupper flies the predicted arc forward and treats the ball as a threat if it passes within 5 cm of its body, plus a margin for sideways uncertainty. It keeps watching while time allows, then fires a 0.25–0.45 s burst along whichever axis clears the path soonest (Table 1).</p>
-  <table class="tbl">
+  <table class="xl">
     <tr><th>Move</th><th>Speed</th><th>Used for</th></tr>
     <tr><td>Backward</td><td>0.80 m/s</td><td>Balls from the side</td></tr>
     <tr><td>Sideways</td><td>0.50 m/s</td><td>Balls from the front or behind</td></tr>
     <tr><td>Forward</td><td>0.45 m/s</td><td>Balls from the side, when backing up is slower</td></tr>
   </table>
   <p class="tcap"><b>Table 1.</b> Dodge moves.</p>
-  <p>In simulation, Pupper dodged 94% of high lobs thrown from 2–3 m and 87% from 3–4 m, with every direction above 90% at close range (Figure 8). Longer throws from the front were the hardest, because the only escape there is the slower sidestep. On the real robot, across real throws, Pupper reacted to <b>93%</b> and successfully dodged <b>77%</b>.</p>
-  <figure>
-    <svg viewBox="0 0 720 340" role="img" aria-label="Simulated high lobs dodged by direction, for throws from 2 to 3 m and 3 to 4 m">
-      <line x1="200" y1="30" x2="200" y2="310" stroke="var(--line)"/><text x="200" y="326" text-anchor="middle" font-size="11" class="m">0%</text><line x1="315" y1="30" x2="315" y2="310" stroke="var(--line)"/><text x="315" y="326" text-anchor="middle" font-size="11" class="m">25%</text><line x1="430" y1="30" x2="430" y2="310" stroke="var(--line)"/><text x="430" y="326" text-anchor="middle" font-size="11" class="m">50%</text><line x1="545" y1="30" x2="545" y2="310" stroke="var(--line)"/><text x="545" y="326" text-anchor="middle" font-size="11" class="m">75%</text><line x1="660" y1="30" x2="660" y2="310" stroke="var(--line)"/><text x="660" y="326" text-anchor="middle" font-size="11" class="m">100%</text>
-      <rect x="200" y="6" width="12" height="10" rx="2" fill="var(--accent)"/><text x="218" y="15" font-size="12">Thrown from 2–3 m</text>
-      <rect x="370" y="6" width="12" height="10" rx="2" fill="var(--grey)"/><text x="388" y="15" font-size="12">Thrown from 3–4 m</text>
-      <text x="188" y="55" text-anchor="end" font-size="13">Straight ahead</text><rect x="200" y="40" width="442" height="10" rx="2" fill="var(--accent)"/><text x="648" y="49" font-size="11" class="m">96%</text><rect x="200" y="52" width="382" height="10" rx="2" fill="var(--grey)"/><text x="588" y="61" font-size="11" class="m">83%</text><text x="188" y="89" text-anchor="end" font-size="13">Front diagonals ±30°</text><rect x="200" y="74" width="423" height="10" rx="2" fill="var(--accent)"/><text x="629" y="83" font-size="11" class="m">92%</text><rect x="200" y="86" width="308" height="10" rx="2" fill="var(--grey)"/><text x="514" y="95" font-size="11" class="m">67%</text><text x="188" y="123" text-anchor="end" font-size="13">Front quarters ±60°</text><rect x="200" y="108" width="423" height="10" rx="2" fill="var(--accent)"/><text x="629" y="117" font-size="11" class="m">92%</text><rect x="200" y="120" width="354" height="10" rx="2" fill="var(--grey)"/><text x="560" y="129" font-size="11" class="m">77%</text><text x="188" y="157" text-anchor="end" font-size="13">Sides ±90°</text><rect x="200" y="142" width="442" height="10" rx="2" fill="var(--accent)"/><text x="648" y="151" font-size="11" class="m">96%</text><rect x="200" y="154" width="442" height="10" rx="2" fill="var(--grey)"/><text x="648" y="163" font-size="11" class="m">96%</text><text x="188" y="191" text-anchor="end" font-size="13">Rear quarters ±120°</text><rect x="200" y="176" width="432" height="10" rx="2" fill="var(--accent)"/><text x="638" y="185" font-size="11" class="m">94%</text><rect x="200" y="188" width="432" height="10" rx="2" fill="var(--grey)"/><text x="638" y="197" font-size="11" class="m">94%</text><text x="188" y="225" text-anchor="end" font-size="13">Rear diagonals ±150°</text><rect x="200" y="210" width="442" height="10" rx="2" fill="var(--accent)"/><text x="648" y="219" font-size="11" class="m">96%</text><rect x="200" y="222" width="442" height="10" rx="2" fill="var(--grey)"/><text x="648" y="231" font-size="11" class="m">96%</text><text x="188" y="259" text-anchor="end" font-size="13">Straight behind</text><rect x="200" y="244" width="460" height="10" rx="2" fill="var(--accent)"/><text x="666" y="253" font-size="11" class="m">100%</text><rect x="200" y="256" width="460" height="10" rx="2" fill="var(--grey)"/><text x="666" y="265" font-size="11" class="m">100%</text><line x1="0" y1="272" x2="710" y2="272" stroke="var(--line)"/><text x="188" y="297" text-anchor="end" font-size="13" font-weight="700">All directions</text><rect x="200" y="282" width="432" height="10" rx="2" fill="var(--accent)"/><text x="638" y="291" font-size="11" class="m">94%</text><rect x="200" y="294" width="400" height="10" rx="2" fill="var(--grey)"/><text x="606" y="303" font-size="11" class="m">87%</text>
-    </svg>
-    <figcaption><b>Figure 8.</b> Simulated high lobs dodged, by the direction the ball comes from.</figcaption>
-  </figure>
+  <p>In simulation, Pupper dodged 94% of high lobs thrown from 2–3 m and 87% from 3–4 m, with every direction above 90% at close range (Table 2). Longer throws from the front were the hardest, because the only escape there is the slower sidestep. On the real robot, across real throws, Pupper reacted to <b>93%</b> and successfully dodged <b>77%</b>.</p>
+  <table class="xl">
+    <tr><th>Ball comes from</th><th>2–3 m</th><th>3–4 m</th></tr>
+    <tr><td>Straight ahead</td><td>96%</td><td>83%</td></tr><tr><td>Front diagonals ±30°</td><td>92%</td><td>67%</td></tr><tr><td>Front quarters ±60°</td><td>92%</td><td>77%</td></tr><tr><td>Sides ±90°</td><td>96%</td><td>96%</td></tr><tr><td>Rear quarters ±120°</td><td>94%</td><td>94%</td></tr><tr><td>Rear diagonals ±150°</td><td>96%</td><td>96%</td></tr><tr><td>Straight behind</td><td>100%</td><td>100%</td></tr>
+    <tr class="tot"><td>All directions</td><td>94%</td><td>87%</td></tr>
+  </table>
+  <p class="tcap"><b>Table 2.</b> Simulated high lobs dodged, by the direction the ball comes from.</p>
 
   <figure><div class="video"><iframe src="https://drive.google.com/file/d/1dG5gDRjuDuVlPLTfJZuIkLFXSZ8fzHPu/preview" title="Ball dodging breakdown" allow="autoplay" allowfullscreen></iframe></div>
   <figcaption><b>Video 3.</b> A dodge at 1/8 speed: Pupper's front camera, an iPad view and the timeline of the decision.</figcaption></figure>
@@ -225,14 +227,15 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
 
 <section id="game">
   <h2>Interactive gameplay</h2>
-  <p>Once the survivor is found, Pupper keeps them company with <strong>Lane Hound</strong>, an endless-runner game. Pupper watches the screen and plays with its body: running in place, sidestepping to change lanes, bobbing over hurdles and squatting under beams, racing a person who plays the same course in front of a webcam (Figure 9).</p>
-  <figure>
+  <figure class="wrap">
     <img src="lane-hound.webp" alt="Lane Hound game page: the human's view and Pupper's view of the same course side by side, with Pupper's vision panel on the right" style="width:100%;height:auto;display:block">
-    <figcaption><b>Figure 9.</b> Lane Hound: the human (left) and Pupper (right) play the same course. The panel on the far right shows the game as Pupper's vision reads it.</figcaption>
+    <figcaption><b>Figure 8.</b> Lane Hound: the human (left) and Pupper (right) play the same course. The panel on the far right shows the game as Pupper's vision reads it.</figcaption>
   </figure>
-  <p>Timing is everything. Each move has to start early enough that the body is in the right place when the obstacle arrives (Figure 10).</p>
+  <p>Once the survivor is found, Pupper keeps them company with <strong>Lane Hound</strong>, an endless-runner game. Pupper watches the screen and plays with its body: running in place, sidestepping to change lanes, bobbing over hurdles and squatting under beams, racing a person who plays the same course in front of a webcam (Figure 8).</p>
 
-  <figure>
+  <p>Timing is everything. Each move has to start early enough that the body is in the right place when the obstacle arrives (Figure 9).</p>
+
+  <figure style="clear:both">
     <svg viewBox="0 0 860 230" role="img" aria-label="Timing of the bob and squat moves relative to the obstacle reaching Pupper">
       <g stroke="var(--line)"><line x1="140" y1="60" x2="840" y2="60"/><line x1="140" y1="130" x2="840" y2="130"/></g>
       <text x="20" y="66" font-size="16" font-weight="600">Bob</text><text x="20" y="84" font-size="13" class="m">hurdle</text>
@@ -263,7 +266,7 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
         <circle cx="597" cy="217" r="5" fill="var(--teal)"/><text x="608" y="221" class="m">body springs back up (simulation)</text>
       </g>
     </svg>
-    <figcaption><b>Figure 10.</b> When each move is decided and executed relative to the obstacle reaching Pupper. The body's lowest point is timed to the obstacle.</figcaption>
+    <figcaption><b>Figure 9.</b> When each move is decided and executed relative to the obstacle reaching Pupper. The body's lowest point is timed to the obstacle.</figcaption>
   </figure>
 
   <p>The game player runs on the Pi 5 as a single asyncio process with three concurrent tasks: perception, control at 50 Hz and status reporting. Perception reads frames from Pupper's camera or streamed from the game page, drops any older than 0.4 s, and finds obstacles by color, since each type has its own hue. Where an obstacle meets the ground gives its depth, and tracking it across frames gives a time to impact for each lane. The policy then starts each move early by that move's lead time, so the body's lowest point lines up with the obstacle.</p>
