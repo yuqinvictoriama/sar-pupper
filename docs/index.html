@@ -50,6 +50,8 @@ table.tbl{border-collapse:collapse;width:100%;font-size:15px;margin:16px 0 4px}
 .tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .tbl th{color:var(--muted);font-weight:600}
 .tcap{color:var(--muted);font-size:14px}
+.qd{position:relative;display:inline-block}
+.qd::before{content:"";position:absolute;left:50%;top:.08em;width:.16em;height:.16em;border-radius:50%;background:currentColor;transform:translateX(-30%)}
 .eqbox figcaption{text-align:center;margin-top:6px}
 @media (max-width:700px){figure.wrap{float:none;width:auto;margin:24px 0}}
 figure svg{width:100%;height:auto;display:block}
@@ -176,7 +178,7 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     <figcaption><b>Figure 3.</b> Dodging state machine. After recovering, Pupper goes back to searching for the next throw.</figcaption>
   </figure>
 
-  <p>To decide whether a ball will collide, we track the center pixel of the ball's blob as a unit ray and follow its direction. For velocity, we track how fast the ball climbs in the frame, <i>q̇</i>: a ball that will hit Pupper climbs in the picture at a steady rate and barely drifts sideways. The ball's size in pixels tells us its distance and gives us <i>p</i><sub>0</sub>. Together, they predict when and where the ball will arrive with the kinematics equation in Figure 4.</p>
+  <p>To decide whether a ball will collide, we track the center pixel of the ball's blob as a unit ray and follow its direction. For velocity, we track how fast the ball climbs in the frame, <i class="qd">q</i>: a ball that will hit Pupper climbs in the picture at a steady rate and barely drifts sideways. The ball's size in pixels tells us its distance and gives us <i>p</i><sub>0</sub>. Together, they predict when and where the ball will arrive with the kinematics equation in Figure 4.</p>
   <figure class="eqbox"><div class="eq">
     <span><i>p</i>(<i>t</i>)</span><span>=</span><span><i>p</i><sub>0</sub> + <i>v</i><sub>0</sub><i>t</i> + ½ <i>g</i> <i>t</i><sup>2</sup></span>
   </div><figcaption><b>Figure 4.</b> Predicted position of the ball <i>t</i> seconds from now.</figcaption></figure>
@@ -196,8 +198,8 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
   </div><figcaption><b>Figure 6.</b> Distance from the ball's apparent angular size <i>θ</i>.</figcaption></figure>
   <p>Speed therefore comes from direction instead. A ball headed for Pupper climbs in the picture at a constant rate, which gives its closing speed (Figure 7).</p>
   <figure class="eqbox"><div class="eq">
-    <span><i>v</i><sub>c</sub></span><span>=</span><span class="frac"><span><i>g</i></span><span>2<i>q̇</i></span></span>
-  </div><figcaption><b>Figure 7.</b> Closing speed from the climb rate <i>q̇</i>.</figcaption></figure>
+    <span><i>v</i><sub>c</sub></span><span>=</span><span class="frac"><span><i>g</i></span><span>2<i class="qd">q</i></span></span>
+  </div><figcaption><b>Figure 7.</b> Closing speed from the climb rate <i class="qd">q</i>.</figcaption></figure>
 
   <h3>Deciding and moving</h3>
   <p>Pupper flies the predicted arc forward and treats the ball as a threat if it passes within 5 cm of its body, plus a margin for sideways uncertainty. It keeps watching while time allows, then fires a 0.25–0.45 s burst along whichever axis clears the path soonest (Table 1).</p>
@@ -254,26 +256,8 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     <figcaption><b>Figure 8.</b> When each move is decided and executed relative to the obstacle reaching Pupper. The body's lowest point is timed to the obstacle.</figcaption>
   </figure>
 
-  <h3>Architecture</h3>
-  <p>The game player runs on the Pi 5 as a single asyncio process (FastAPI and WebSockets) with three concurrent tasks: perception, control at 50 Hz, and status reporting. ROS 2 I/O runs on its own thread, and a simulated robot shares the real robot's interface, so the full loop also runs on a laptop.</p>
-
-  <h3>Perception</h3>
-  <p>Frames come from Pupper's camera or are streamed from the game page; frames older than 0.4 s are dropped, and obstacle distances are advanced by how old each frame is. Each obstacle type has its own saturated hue, so detection is a hue mask scanned up each lane's center line. Depth comes from where the obstacle meets the ground, and a row tracker across frames estimates track speed, giving a time to impact for each lane.</p>
-
-  <h3>Choosing and timing moves</h3>
-  <p>The policy starts each move early by that move's lead time (settle time plus time to its lowest point for a bob or squat, the shuffle time for a lane change), so the body's peak lines up with the obstacle.</p>
-
-  <h3>Moving the body</h3>
-  <p>A non-blocking state machine (run, shuffle, jump, squat) sends one velocity command per tick. Running in place alternates a ±0.08 m/s sideways command every 0.75 s to keep the gait stepping; a lane change is a 0.40 m/s sideways burst with 0.15 s ramps, covering the 0.25 m lane spacing. The IMU holds Pupper's heading while it runs.</p>
-  <p>Bobs and squats needed a change to the walking controller itself. We patched its ROS 2 controller to accept a joint offset Δ<i>q</i>, from leg inverse kinematics for a crouch with each foot under its hip, blended in and out with a smooth envelope <i>u</i>(<i>t</i>) (Figure 9). The policy observes its joints relative to the offset pose, so it doesn't fight the crouch.</p>
-  <figure class="eqbox"><div class="eq">
-    <span><i>q</i><sub>cmd</sub></span><span>=</span><span><i>q</i><sub>policy</sub> + <i>u</i>(<i>t</i>) Δ<i>q</i></span><span style="margin:0 .6em;font-style:normal">,</span><span><i>u</i></span><span>=</span><span>3<i>s</i><sup>2</sup> − 2<i>s</i><sup>3</sup></span>
-  </div><figcaption><b>Figure 9.</b> Crouch offset added to the policy's joint targets, eased in and out.</figcaption></figure>
-  <p>A squat drops 30 mm and holds; a bob drops 35 mm and springs back.</p>
-
-  <h3>Safety and testing</h3>
-  <p>An emergency stop or a fall zeroes all commands, and Pupper only stands again once it is upright and still. In a MuJoCo port of the same controller, randomized back-to-back moves on 30 simulated robots for 20 s each caused no falls, with a worst tilt of 10.9°.</p>
-
+  <p>The game player runs on the Pi 5 as a single asyncio process with three concurrent tasks: perception, control at 50 Hz and status reporting. Perception reads frames from Pupper's camera or streamed from the game page, drops any older than 0.4 s, and finds obstacles by color, since each type has its own hue. Where an obstacle meets the ground gives its depth, and tracking it across frames gives a time to impact for each lane. The policy then starts each move early by that move's lead time, so the body's lowest point lines up with the obstacle.</p>
+  <p>A state machine turns each move into velocity commands: a 0.40 m/s sideways burst to change lanes, and a gentle side-to-side step to run in place. Bobs and squats needed a patch to the walking controller itself, which blends a crouch pose into the policy's joint targets (35 mm for a bob, 30 mm held for a squat). In MuJoCo, 30 simulated robots made random back-to-back moves for 20 s each with no falls.</p>
 </section>
 
 <section id="thanks">
