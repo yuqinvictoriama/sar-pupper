@@ -38,7 +38,7 @@ h3{font-size:20px;margin:32px 0 10px}
 p{margin:0 0 14px}
 .lede{font-size:20px;color:var(--muted);max-width:720px}
 .btn{display:inline-block;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;background:var(--accent);color:#fff;margin-top:8px}
-.video{aspect-ratio:16/9;margin:20px 0 8px;border-radius:12px;overflow:hidden;background:#000}
+.video{aspect-ratio:16/9;margin:0}
 .video iframe{width:100%;height:100%;border:0;display:block}
 .cap{color:var(--muted);font-size:14px;margin:6px 0 0}
 figure{margin:28px 0;padding:0}
@@ -106,7 +106,8 @@ footer{max-width:960px;margin:0 auto;padding:32px 20px 56px;color:var(--muted);f
   <div class="links"><a href="https://github.com/yuqinvictoriama/sar-pupper"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a></div>
   <p class="intro">A Pupper v3 quadruped that hears a call for help, finds the survivor by sound alone, steps out of the way of balls thrown at it on the way, and then keeps the survivor company with a game it plays with its whole body.</p>
   </div>
-  <div class="video"><iframe src="https://www.youtube.com/embed/8qJbQw3qHwI" title="Full demo" allowfullscreen></iframe></div>
+  <figure><div class="video"><iframe src="https://www.youtube.com/embed/8qJbQw3qHwI" title="Full demo" allowfullscreen></iframe></div>
+  <figcaption><b>Video 1.</b> The full search-and-rescue demo.</figcaption></figure>
 
   <h3>Run it yourself</h3>
   <p>Everything lives in one repository. Each part has its own start script and README, and most have tests and simulators that run on a laptop with Python 3.</p>
@@ -161,7 +162,8 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
   </div><figcaption><b>Figure 2.</b> Delay between the front-left and front-right mics for a caller at 30°.</figcaption></figure>
   <p>Pupper uses GCC-PHAT (Generalized Cross-Correlation with Phase Transform) to measure those delays and estimate the caller’s direction. That assumes the channels stay in sync and the direct sound is stronger than echoes and background noise.</p>
 
-  <div class="video" style="clear:both"><iframe src="https://www.youtube.com/embed/DsrH02Aqm4Y" title="Sound triangulation" allowfullscreen></iframe></div>
+  <figure style="clear:both"><div class="video"><iframe src="https://www.youtube.com/embed/DsrH02Aqm4Y" title="Sound triangulation" allowfullscreen></iframe></div>
+  <figcaption><b>Video 2.</b> Pupper locating and walking toward a caller by sound.</figcaption></figure>
 </section>
 
 <section id="dodge">
@@ -207,13 +209,18 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
   <p class="tcap"><b>Table 1.</b> Dodge moves.</p>
   <p>Across real throws, Pupper reacted to <b>93%</b> and successfully dodged <b>77%</b>.</p>
 
-  <div class="video"><iframe src="https://drive.google.com/file/d/1dG5gDRjuDuVlPLTfJZuIkLFXSZ8fzHPu/preview" title="Ball dodging breakdown" allow="autoplay" allowfullscreen></iframe></div>
+  <figure><div class="video"><iframe src="https://drive.google.com/file/d/1dG5gDRjuDuVlPLTfJZuIkLFXSZ8fzHPu/preview" title="Ball dodging breakdown" allow="autoplay" allowfullscreen></iframe></div>
+  <figcaption><b>Video 3.</b> A dodge at 1/8 speed: Pupper's front camera, an iPad view and the timeline of the decision.</figcaption></figure>
 </section>
 
 <section id="game">
   <h2>Interactive gameplay</h2>
-  <p>Once the survivor is found, Pupper keeps them company with <strong>Lane Hound</strong>, an endless-runner game. Pupper watches the screen and plays with its body: running in place, sidestepping to change lanes, bobbing over hurdles and squatting under beams, racing a person who plays the same course in front of a webcam.</p>
-  <p>Timing is everything. Each move has to start early enough that the body is in the right place when the obstacle arrives.</p>
+  <p>Once the survivor is found, Pupper keeps them company with <strong>Lane Hound</strong>, an endless-runner game. Pupper watches the screen and plays with its body: running in place, sidestepping to change lanes, bobbing over hurdles and squatting under beams, racing a person who plays the same course in front of a webcam (Figure 8).</p>
+  <figure>
+    <img src="lane-hound.webp" alt="Lane Hound game page: the human's view and Pupper's view of the same course side by side, with Pupper's vision panel on the right" style="width:100%;height:auto;display:block">
+    <figcaption><b>Figure 8.</b> Lane Hound: the human (left) and Pupper (right) play the same course. The panel on the far right shows the game as Pupper's vision reads it.</figcaption>
+  </figure>
+  <p>Timing is everything. Each move has to start early enough that the body is in the right place when the obstacle arrives (Figure 9).</p>
 
   <figure>
     <svg viewBox="0 0 860 230" role="img" aria-label="Timing of the bob and squat moves relative to the obstacle reaching Pupper">
@@ -246,7 +253,7 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
         <circle cx="597" cy="217" r="5" fill="var(--teal)"/><text x="608" y="221" class="m">body springs back up (simulation)</text>
       </g>
     </svg>
-    <figcaption><b>Figure 8.</b> When each move is decided and executed relative to the obstacle reaching Pupper. The body's lowest point is timed to the obstacle.</figcaption>
+    <figcaption><b>Figure 9.</b> When each move is decided and executed relative to the obstacle reaching Pupper. The body's lowest point is timed to the obstacle.</figcaption>
   </figure>
 
   <p>The game player runs on the Pi 5 as a single asyncio process with three concurrent tasks: perception, control at 50 Hz and status reporting. Perception reads frames from Pupper's camera or streamed from the game page, drops any older than 0.4 s, and finds obstacles by color, since each type has its own hue. Where an obstacle meets the ground gives its depth, and tracking it across frames gives a time to impact for each lane. The policy then starts each move early by that move's lead time, so the body's lowest point lines up with the obstacle.</p>
