@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Search-and-Rescue Pupper</title>
 <meta name="description" content="CS123 final project: a Pupper v3 quadruped that finds a survivor by sound, dodges thrown balls and plays an interactive runner game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#5f5d57;--card:#fff;--line:#e4e1da;--accent:#c2410c;--accent-soft:#fdeee5;--ink:#36506f;--teal:#2f8a78;--pale:#e9edf2;--grey:#a3adba}
-@media (prefers-color-scheme:dark){:root{--bg:#141413;--fg:#ecebe6;--muted:#a4a29a;--card:#1d1d1b;--line:#2e2d2a;--accent:#fb923c;--accent-soft:#2a1d14;--ink:#8fb0d6;--teal:#5cc6ae;--pale:#26303b;--grey:#58667a}}
+:root{--bg:#ffffff;--fg:#2a1a0f;--muted:#6b5546;--card:#ffffff;--line:#ece4dc;--accent:#7a3e17;--accent-soft:#f8f1ea;--ink:#5b3a23;--teal:#2f8a78;--pale:#f3ece4;--grey:#c8b6a5}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:70px}
-body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 "DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 nav{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
 nav .in{max-width:960px;margin:0 auto;padding:0 20px;display:flex;gap:4px;overflow-x:auto;white-space:nowrap}
 nav a{padding:16px 12px;text-decoration:none;color:var(--muted);font-weight:600;font-size:15px;border-bottom:2px solid transparent}
@@ -47,8 +48,15 @@ svg .m{fill:var(--muted)}
 .loop{text-align:center;color:var(--muted);font-size:14px;margin-top:12px}
 pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;overflow-x:auto;font-size:14px}
 code{font-family:ui-monospace,Menlo,monospace}
-.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
-.team div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;font-weight:600;font-size:18px}
+.hero{text-align:center;padding:64px 0 48px}
+.hero h1{font-weight:500;font-size:clamp(32px,5vw,46px);line-height:1.25;margin:0 0 24px}
+.authors{font-size:clamp(18px,2.6vw,23px);margin:0 0 6px}
+.authors span{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.affil{color:var(--muted);font-size:18px;margin:0 0 22px}
+.links{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.links a{display:inline-flex;align-items:center;gap:8px;padding:9px 20px;border-radius:999px;background:var(--fg);color:#fff;text-decoration:none;font-weight:600}
+.links svg{width:18px;height:18px;fill:currentColor}
+.intro{text-align:left;max-width:760px;margin:36px auto 0;font-size:19px}
 a{color:var(--accent)}
 footer{max-width:960px;margin:0 auto;padding:32px 20px 56px;color:var(--muted);font-size:15px}
 </style>
@@ -59,14 +67,18 @@ footer{max-width:960px;margin:0 auto;padding:32px 20px 56px;color:var(--muted);f
   <a href="#sound">Navigation through triangulating sound</a>
   <a href="#dodge">Dodging projectile balls</a>
   <a href="#game">Interactive runner gameplay</a>
-  <a href="#team">Team</a>
+  <a href="#thanks">Acknowledgments</a>
 </div></nav>
 
 <main>
 <section id="home">
-  <div class="kicker">Stanford CS123 · Final project</div>
-  <h1>Search-and-Rescue Pupper</h1>
-  <p class="lede">A Pupper v3 quadruped that hears a call for help, finds the survivor by sound alone, steps out of the way of balls thrown at it on the way, and then keeps the survivor company with a game it plays with its whole body.</p>
+  <div class="hero">
+  <h1>Search-and-Rescue Pupper:<br>Finding, Dodging and Playing on a Quadruped</h1>
+  <p class="authors"><span>Nathan Chan</span>, <span>Victoria Ma</span>, <span>Max Spivakovsky</span>, and <span>Ruikuan Zhu</span></p>
+  <p class="affil">Stanford CS123 · Fall 2026</p>
+  <div class="links"><a href="https://github.com/yuqinvictoriama/sar-pupper"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a></div>
+  <p class="intro">A Pupper v3 quadruped that hears a call for help, finds the survivor by sound alone, steps out of the way of balls thrown at it on the way, and then keeps the survivor company with a game it plays with its whole body.</p>
+  </div>
   <div class="video"><iframe src="https://www.youtube.com/embed/8qJbQw3qHwI" title="Full demo" allowfullscreen></iframe></div>
   <p class="cap">The whole pipeline, start to finish.</p>
 
@@ -77,11 +89,9 @@ cd sar-pupper/projectile-dodging
 python3 -m unittest discover -s tests   # off-robot tests
 python3 tools/sim_report.py             # simulated throws</code></pre>
   <p>On the robot, follow <a href="https://github.com/yuqinvictoriama/sar-pupper/blob/main/stripped-run.md">stripped-run.md</a> for the full demo, or <a href="https://github.com/yuqinvictoriama/sar-pupper/blob/main/RUN_COMPONENTS.md">RUN_COMPONENTS.md</a> to run each part on its own.</p>
-  <a class="btn" href="https://github.com/yuqinvictoriama/sar-pupper">View the code on GitHub</a>
 </section>
 
 <section id="sound">
-  <div class="kicker">Part 1</div>
   <h2>Navigation through triangulating sound</h2>
   <p>The survivor hides behind a cardboard sheet and calls for help. Pupper is never told where they are. Four wireless microphones on its back hear the same call at slightly different times, and those tiny delays point to the voice.</p>
 
@@ -137,7 +147,6 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
 </section>
 
 <section id="dodge">
-  <div class="kicker">Part 2</div>
   <h2>Dodging projectile balls</h2>
   <p>While Pupper searches, teammates throw neon-green foam balls at it. Pupper watches with three cameras, works out where each ball is going, and steps out of its path, from any direction.</p>
 
@@ -164,7 +173,6 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
 </section>
 
 <section id="game">
-  <div class="kicker">Part 3</div>
   <h2>Interactive runner gameplay</h2>
   <p>Once the survivor is found, Pupper keeps them company with <strong>Lane Hound</strong>, an endless-runner game. Pupper watches the screen and plays with its body: running in place, sidestepping to change lanes, bobbing over hurdles and squatting under beams, racing a person who plays the same course in front of a webcam.</p>
   <p>Timing is everything. Each move has to start early enough that the body is in the right place when the obstacle arrives.</p>
@@ -204,14 +212,9 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
   <p class="cap">The squat has to be decided twice as early as the bob, because it must be fully down and held while the beam passes.</p>
 </section>
 
-<section id="team">
-  <div class="kicker">Part 4</div>
-  <h2>Team</h2>
-  <div class="team">
-    <div>Victoria Ma</div>
-    <div>Maxwell Spivakovsky</div>
-    <div>Ruikuan Zhu</div>
-  </div>
+<section id="thanks">
+  <h2>Acknowledgments</h2>
+  <p>Big thanks to the Fall 2026 CS123 instructors and teaching assistants.</p>
 </section>
 </main>
 
