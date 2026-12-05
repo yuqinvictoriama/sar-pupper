@@ -188,10 +188,7 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     <img src="dodge-breakdown.png" alt="Frames from Pupper's front camera and an iPad video at five moments of one throw, on a timeline from first tracking to the ball landing" style="width:100%;height:auto;display:block">
     <figcaption><b>Figure 5.</b> One throw, frame by frame: Pupper's front camera (top) and an iPad video (bottom), on a timeline in milliseconds from the decision to dodge.</figcaption>
   </figure>
-  <h3>Sensing</h3>
   <p>Three global-shutter cameras give a full 360° view: a fisheye at the front and two cameras covering the rear, each in its own process at about 20 frames per second. The ball is found by color, then checked for roundness.</p>
-
-  <h3>Range and speed</h3>
   <p>The ball is 74 mm across, so its apparent size gives its distance (Figure 6). Size is noisy, though: at 2.5 m one pixel shifts the range by up to 15%.</p>
   <figure class="eqbox"><div class="eq">
     <span><i>Z</i></span><span>=</span><span class="frac"><span><i>D</i> / 2</span><span>sin(<i>θ</i> / 2)</span></span>
@@ -200,8 +197,6 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
   <figure class="eqbox"><div class="eq">
     <span><i>v</i><sub>c</sub></span><span>=</span><span class="frac"><span><i>g</i></span><span>2<i class="qd">q</i></span></span>
   </div><figcaption><b>Figure 7.</b> Closing speed from the climb rate <i class="qd">q</i>.</figcaption></figure>
-
-  <h3>Deciding and moving</h3>
   <p>Pupper flies the predicted arc forward and treats the ball as a threat if it passes within 5 cm of its body, plus a margin for sideways uncertainty. It keeps watching while time allows, then fires a 0.25–0.45 s burst along whichever axis clears the path soonest (Table 1).</p>
   <table class="tbl">
     <tr><th>Move</th><th>Speed</th><th>Used for</th></tr>
@@ -210,8 +205,6 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     <tr><td>Forward</td><td>0.45 m/s</td><td>Balls from the side, when backing up is slower</td></tr>
   </table>
   <p class="tcap"><b>Table 1.</b> Dodge moves.</p>
-
-  <h3>Results</h3>
   <p>Across real throws, Pupper reacted to <b>93%</b> and successfully dodged <b>77%</b>.</p>
 
   <div class="video"><iframe src="https://drive.google.com/file/d/1dG5gDRjuDuVlPLTfJZuIkLFXSZ8fzHPu/preview" title="Ball dodging breakdown" allow="autoplay" allowfullscreen></iframe></div>
