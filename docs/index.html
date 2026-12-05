@@ -186,39 +186,28 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     <img src="dodge-breakdown.png" alt="Frames from Pupper's front camera and an iPad video at five moments of one throw, on a timeline from first tracking to the ball landing" style="width:100%;height:auto;display:block">
     <figcaption><b>Figure 5.</b> One throw, frame by frame: Pupper's front camera (top) and an iPad video (bottom), on a timeline in milliseconds from the decision to dodge.</figcaption>
   </figure>
-  <h3>Seeing all the way round</h3>
-  <p>Three global-shutter cameras give Pupper a full 360° view with no gap at the horizon: a fisheye at the chin covering about ±82° either side of the nose, and two ELP cameras on the head yawed ±122.5° to cover the rear. Each camera runs in its own process on its own CPU core, at about 20 frames per second. Before searching for the ball by colour (HSV limits calibrated per camera), each frame is colour-balanced against the room's bright neutral surfaces, and candidate blobs must pass shape tests for roundness and solidity. Blobs that sit still for a second, like a ball lying on the floor, are ignored.</p>
+  <h3>Sensing</h3>
+  <p>Three global-shutter cameras give a full 360° view: a fisheye at the front and two cameras covering the rear, each in its own process at about 20 frames per second. The ball is found by colour, then checked for roundness.</p>
 
-  <h3>Direction and range</h3>
-  <p>The lens model turns the blob's centre pixel into a unit ray, good to about 0.25–0.35°. The blob's area gives the ball's angular diameter <i>θ</i>, and because the ball is known to be 74 mm across, Figure 6 turns that into a distance.</p>
+  <h3>Range and speed</h3>
+  <p>The ball is 74 mm across, so its apparent size gives its distance (Figure 6). Size is noisy, though: at 2.5 m one pixel shifts the range by up to 15%.</p>
   <figure class="eqbox"><div class="eq">
-    <span><i>Z</i></span><span>=</span><span class="frac"><span><i>D</i> / 2</span><span>sin(<i>θ</i> / 2)</span></span><span style="font-style:normal;font-size:.75em;margin-left:1em">D = 0.074 m</span>
-  </div><figcaption><b>Figure 6.</b> Distance to the ball from its apparent size.</figcaption></figure>
-  <p>Range is much less certain than direction: at 2.5 m the ball is only 7 to 11 pixels across, so one pixel moves the estimate by 9 to 15%. That is why the Kalman filter stores each measurement's uncertainty as a long, thin ellipsoid, tight across the ray and loose along it, and why the speed estimate avoids size altogether.</p>
+    <span><i>Z</i></span><span>=</span><span class="frac"><span><i>D</i> / 2</span><span>sin(<i>θ</i> / 2)</span></span>
+  </div><figcaption><b>Figure 6.</b> Distance from the ball's apparent angular size <i>θ</i>.</figcaption></figure>
+  <p>Speed therefore comes from direction instead. A ball headed for Pupper climbs in the picture at a constant rate, which gives its closing speed (Figure 7).</p>
+  <figure class="eqbox"><div class="eq">
+    <span><i>v</i><sub>c</sub></span><span>=</span><span class="frac"><span><i>g</i></span><span>2<i>q̇</i></span></span>
+  </div><figcaption><b>Figure 7.</b> Closing speed from the climb rate <i>q̇</i>.</figcaption></figure>
 
-  <h3>Speed from the climb rate</h3>
-  <p>Let <i>q</i> be the tangent of the ball's elevation angle: its height above the aim point divided by its distance along the floor. For a ball in free flight that will reach Pupper, one factor of the time remaining cancels, and <i>q</i> rises at a constant rate set only by the closing speed <i>v</i><sub>c</sub> (Figure 7).</p>
-  <figure class="eqbox"><div class="eq">
-    <span><i>q̇</i></span><span>=</span><span class="frac"><span><i>g</i></span><span>2<i>v</i><sub>c</sub></span></span><span style="margin:0 .6em">⟹</span><span><i>v</i><sub>c</sub></span><span>=</span><span class="frac"><span><i>g</i></span><span>2<i>q̇</i></span></span>
-  </div><figcaption><b>Figure 7.</b> Closing speed from how fast the ball climbs in the picture.</figcaption></figure>
-  <p>Pupper fits a straight line through <i>q</i> from at least three looks by one camera. A ball held still doesn't climb, and a ball that sails over curves upward, so neither fits the line. The arrival time is the median over looks of <i>t</i><sub>i</sub> + <i>r</i><sub>i</sub> / <i>v</i><sub>c</sub>, and how fast the ball drifts sideways in the picture gives how far to the side it will pass. Pupper then flies the arc forward in 10 ms steps and measures the gap between the ball's surface and a box around its body. Figure 8 is the threat test: the margin widens when Pupper is less sure where the ball will pass sideways (<i>σ</i><sub>lat</sub>).</p>
-  <figure class="eqbox"><div class="eq">
-    <span style="font-style:normal">gap</span><span>≤</span><span style="font-style:normal">0.05 m + 1.5 <i>σ</i><sub>lat</sub></span>
-  </div><figcaption><b>Figure 8.</b> A ball is a threat if its predicted gap to Pupper's body is inside the safety margin.</figcaption></figure>
-
-  <h3>When and where to move</h3>
-  <p>Pupper needs about 0.12 s for its legs to respond, plus the time to walk clear. While there is time to spare it keeps watching, because every extra look sharpens the prediction. It fires once the time left is within 0.6 s of the time it needs, the verdict has been "threat" twice in a row and <i>σ</i><sub>lat</sub> is at most 0.20 m; if time has already run out, it fires at once.</p>
-  <p>The dodge is one short burst along one of Pupper's own axes, whichever gets it off the ball's ground path soonest (Table 1). Diagonals are switched off because they tilted the robot about twice as much. The burst lasts 0.25 to 0.45 s and eases to a stop over 0.2 s; Pupper then holds still until its body is level and steady before searching again.</p>
+  <h3>Deciding and moving</h3>
+  <p>Pupper flies the predicted arc forward and treats the ball as a threat if it passes within 5 cm of its body, plus a margin for sideways uncertainty. It keeps watching while time allows, then fires a 0.25–0.45 s burst along whichever axis clears the path soonest (Table 1).</p>
   <table class="tbl">
-    <tr><th>Move</th><th>Speed</th><th>Why</th></tr>
-    <tr><td>Backward</td><td>0.80 m/s</td><td>Clears soonest, for balls from the side</td></tr>
-    <tr><td>Sideways</td><td>0.50 m/s</td><td>The walking policy's limit, and the gentlest move; the only option for balls from the front or behind</td></tr>
-    <tr><td>Forward</td><td>0.45 m/s</td><td>Kept below 0.5 m/s, where the policy switches to a faster gait that tipped the robot in simulation</td></tr>
+    <tr><th>Move</th><th>Speed</th><th>Used for</th></tr>
+    <tr><td>Backward</td><td>0.80 m/s</td><td>Balls from the side</td></tr>
+    <tr><td>Sideways</td><td>0.50 m/s</td><td>Balls from the front or behind</td></tr>
+    <tr><td>Forward</td><td>0.45 m/s</td><td>Balls from the side, when backing up is slower</td></tr>
   </table>
-  <p class="tcap"><b>Table 1.</b> Dodge moves and their speeds.</p>
-
-  <h3>Cutting the lag</h3>
-  <p>Every millisecond spent seeing the ball is a millisecond less to move. One process per camera took the pipeline from 5–15 frames per second with 130–390 ms lag to about 20 frames per second, typically 50–70 ms from picture to decision during armed throws. A custom velocity mux forwards the dodge command the moment it arrives instead of waiting for the next 50 ms tick. Frames are decoded at half size first and searched near where the ball should be next. Because a ball that will hit climbs in the picture from the start, Pupper can decide while the ball is still rising: in simulated high lobs from 2–3 m, it decided about 0.21 s after release, well before the ball's peak at about 0.39 s.</p>
+  <p class="tcap"><b>Table 1.</b> Dodge moves.</p>
 
   <h3>Results</h3>
   <p>Across real throws, Pupper reacted to <b>93%</b> and successfully dodged <b>77%</b>.</p>
