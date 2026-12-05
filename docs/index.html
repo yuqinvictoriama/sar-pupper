@@ -160,25 +160,29 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
 
 <section id="dodge">
   <h2>Dodging projectiles</h2>
-  <p>While Pupper searches, teammates throw neon-green foam balls at it. Pupper watches with three cameras, works out where each ball is going, and steps out of its path, from any direction.</p>
+  <p>While Pupper searches, teammates throw neon-green foam balls at it. Figure 3 shows the dodging state machine Pupper runs for every throw.</p>
 
   <figure>
-    <div class="sm">
-      <div class="st">SEARCH<small>scan the cameras</small></div><span class="arr">→</span>
-      <div class="st">TRACK<small>follow the ball in 3D</small></div><span class="arr">→</span>
-      <div class="st">THREAT<small>will it hit?</small></div><span class="arr">→</span>
-      <div class="st hot">DODGE<small>step clear</small></div><span class="arr">→</span>
-      <div class="st">RECOVER<small>settle and stand</small></div>
-    </div>
-    <p class="loop">↺ then back to SEARCH for the next throw</p>
+    <svg viewBox="0 0 920 140" role="img" aria-label="Dodging state machine">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+      <rect x="10" y="10" width="150" height="62" rx="6" fill="var(--pale)"/><text x="85" y="38" text-anchor="middle" font-size="15" font-weight="700" letter-spacing="1" style="fill:var(--fg)">SEARCH</text><text x="85" y="58" text-anchor="middle" font-size="12" style="fill:var(--muted)">scan the cameras</text><rect x="197" y="10" width="150" height="62" rx="6" fill="var(--pale)"/><text x="272" y="38" text-anchor="middle" font-size="15" font-weight="700" letter-spacing="1" style="fill:var(--fg)">TRACK</text><text x="272" y="58" text-anchor="middle" font-size="12" style="fill:var(--muted)">follow the ball in 3D</text><rect x="384" y="10" width="150" height="62" rx="6" fill="var(--pale)"/><text x="459" y="38" text-anchor="middle" font-size="15" font-weight="700" letter-spacing="1" style="fill:var(--fg)">THREAT</text><text x="459" y="58" text-anchor="middle" font-size="12" style="fill:var(--muted)">will it hit?</text><rect x="571" y="10" width="150" height="62" rx="6" fill="var(--accent)"/><text x="646" y="38" text-anchor="middle" font-size="15" font-weight="700" letter-spacing="1" style="fill:#fff">DODGE</text><text x="646" y="58" text-anchor="middle" font-size="12" style="fill:#fff">step clear</text><rect x="758" y="10" width="150" height="62" rx="6" fill="var(--pale)"/><text x="833" y="38" text-anchor="middle" font-size="15" font-weight="700" letter-spacing="1" style="fill:var(--fg)">RECOVER</text><text x="833" y="58" text-anchor="middle" font-size="12" style="fill:var(--muted)">settle and stand</text><line x1="164" y1="41" x2="192" y2="41" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#ah)"/><line x1="351" y1="41" x2="379" y2="41" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#ah)"/><line x1="538" y1="41" x2="566" y2="41" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#ah)"/><line x1="725" y1="41" x2="753" y2="41" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#ah)"/>
+      <path d="M833 74 V112 H85 V80" fill="none" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#ah)"/>
+      <text x="459" y="130" text-anchor="middle" font-size="13" class="m">next throw</text>
+    </svg>
+    <figcaption><b>Figure 3.</b> Dodging state machine. After recovering, Pupper goes back to searching for the next throw.</figcaption>
   </figure>
 
-  <div class="steps">
-    <div class="step"><b>See</b>Each camera finds the ball by colour and measures its position and size in the frame.</div>
-    <div class="step"><b>Range</b>A lens model turns that into a direction, and the ball's known size gives its distance.</div>
-    <div class="step"><b>Predict</b>A Kalman filter tracks it in free flight and flies the path forward to see if it will hit.</div>
-    <div class="step"><b>Escape</b>If it will, Pupper picks the step that clears the path fastest.</div>
-  </div>
+  <p>To decide whether a ball will collide, we track the centre pixel of the ball's blob as a unit ray and follow its direction. For velocity, we track how fast the ball climbs in the frame, <i>q̇</i>: a ball that will hit Pupper climbs in the picture at a steady rate and barely drifts sideways. The ball's size in pixels tells us its distance and gives us <i>p</i><sub>0</sub>. Together, they predict when and where the ball will arrive with the kinematics equation in Figure 4.</p>
+  <figure class="eqbox"><div class="eq">
+    <span><i>p</i>(<i>t</i>)</span><span>=</span><span><i>p</i><sub>0</sub> + <i>v</i><sub>0</sub><i>t</i> + ½ <i>g</i> <i>t</i><sup>2</sup></span>
+  </div><figcaption><b>Figure 4.</b> Predicted position of the ball <i>t</i> seconds from now.</figcaption></figure>
+  <p>Since we only see the ball in discrete frames, a Kalman filter combines each real frame with the prediction, weighted by how uncertain each one is, to get a better estimate of the ball's track. If the ball will hit, Pupper dodges orthogonally to its path.</p>
+  <p>Figure 5 breaks down one real throw, from the first frame the ball is tracked to the moment it lands. Pupper decides at 0 ms, starts moving by +100 ms, and the ball goes past without contact.</p>
+  <figure>
+    <img src="dodge-breakdown.png" alt="Frames from Pupper's front camera and an iPad video at five moments of one throw, on a timeline from first tracking to the ball landing" style="width:100%;height:auto;display:block">
+    <figcaption><b>Figure 5.</b> One throw, frame by frame: Pupper's front camera (top) and an iPad video (bottom), on a timeline in milliseconds from the decision to dodge.</figcaption>
+  </figure>
+  <p>Across real throws, Pupper reacted to <b>93%</b> and successfully dodged <b>77%</b>.</p>
 
   <div class="video"><iframe src="https://drive.google.com/file/d/1dG5gDRjuDuVlPLTfJZuIkLFXSZ8fzHPu/preview" title="Ball dodging breakdown" allow="autoplay" allowfullscreen></iframe></div>
 </section>
