@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search-and-Rescue Pupper</title>
+<meta name="description" content="CS123 final project: a Pupper v3 quadruped that finds a survivor by sound, dodges thrown balls and comforts the person it finds.">
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#5f5d57;--card:#fff;--line:#e4e1da;--accent:#c2410c;--accent-soft:#fdeee5}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--fg:#ecebe6;--muted:#a4a29a;--card:#1d1d1b;--line:#2e2d2a;--accent:#fb923c;--accent-soft:#2a1d14}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main,header .in,footer{max-width:900px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line);padding:72px 0 48px}
+.kicker{color:var(--accent);font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:13px}
+h1{font-size:clamp(34px,6vw,54px);line-height:1.1;margin:10px 0 16px}
+.lede{font-size:20px;color:var(--muted);max-width:680px}
+.btns{margin-top:24px;display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;border:1px solid var(--line);color:var(--fg)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+section{padding:48px 0;border-bottom:1px solid var(--line)}
+h2{font-size:28px;margin:0 0 16px}
+h3{margin:0 0 6px;font-size:19px}
+p{margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card .tag{font-size:12px;color:var(--accent);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.card code{font-size:14px}
+.video{aspect-ratio:16/9;background:var(--accent-soft);border:1px dashed var(--accent);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:20px}
+.video iframe{width:100%;height:100%;border:0;border-radius:12px}
+ol.flow{counter-reset:s;list-style:none;padding:0;margin:0}
+ol.flow li{counter-increment:s;position:relative;padding:0 0 18px 48px}
+ol.flow li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:center}
+a{color:var(--accent)}
+code{font-family:ui-monospace,Menlo,monospace;background:var(--accent-soft);padding:1px 5px;border-radius:4px}
+footer{padding:32px 20px 56px;color:var(--muted);font-size:15px}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="kicker">Stanford CS123 · Final project</div>
+  <h1>Search-and-Rescue Pupper</h1>
+  <p class="lede">A Pupper v3 quadruped that hears a call for help, walks towards the voice, steps out of the way of thrown balls on the way, and comforts the survivor once they are found.</p>
+  <div class="btns">
+    <a class="btn primary" href="https://github.com/yuqinvictoriama/sar-pupper">View the code on GitHub</a>
+    <a class="btn" href="#demo">Watch the demo</a>
+  </div>
+</div></header>
+
+<main>
+<section id="demo">
+  <h2>Demo</h2>
+  <!-- To add the video: replace the div below with
+       <div class="video"><iframe src="https://www.youtube.com/embed/VIDEO_ID" allowfullscreen></iframe></div> -->
+  <div class="video">Demo video coming soon</div>
+</section>
+
+<section>
+  <h2>The mission</h2>
+  <p>A survivor hides behind a cardboard sheet somewhere in the room and calls "Help!". Pupper is never told where they are: it has to find them by sound.</p>
+  <ol class="flow">
+    <li><strong>Listen.</strong> Four wireless microphones on Pupper's body pick up the call; the time differences between them give a bearing.</li>
+    <li><strong>Step and listen.</strong> Pupper turns to the bearing, takes a short step, stops and listens again, until several bearings agree.</li>
+    <li><strong>Walk to the voice.</strong> It walks the agreed line, stopping for anything tall in front of it.</li>
+    <li><strong>Dodge.</strong> When teammates throw foam balls, Pupper stands still, spots them with its cameras and steps out of their path.</li>
+    <li><strong>Comfort.</strong> At the cover, the operator confirms the survivor is found and Pupper switches to comforting them, then offers a game.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>How it is built</h2>
+  <div class="grid">
+    <div class="card"><div class="tag">Sound navigation</div><h3>Finding the voice</h3><p>GCC-PHAT time-difference-of-arrival across a four-microphone rectangle, limited to the voice band, with a mission state machine that drives the search.</p><code>sound-navigation/</code></div>
+    <div class="card"><div class="tag">Projectile dodging</div><h3>Seeing the ball</h3><p>Colour detection in three cameras, a 3D Kalman tracker assuming free flight, hit prediction and an escape step chosen from any direction.</p><code>projectile-dodging/</code></div>
+    <div class="card"><div class="tag">Personality</div><h3>What Pupper says</h3><p>Mission events turned into short spoken lines, with recorded voice clips and an optional Gemini Live conversation.</p><code>personality/</code></div>
+    <div class="card"><div class="tag">Comfort game</div><h3>Pupper plays Subway Surfers</h3><p>After the rescue, Pupper watches a screen and runs, sidesteps, jumps and squats to steer the runner.</p><code>subway-surfers/</code></div>
+    <div class="card"><div class="tag">Terrain agility</div><h3>Obstacles by shape</h3><p>Vision that tells bars, slabs and boxes apart by shape, tested in MuJoCo simulation and on real camera frames.</p><code>terrain-agility/</code></div>
+  </div>
+</section>
+
+<section>
+  <h2>Run it yourself</h2>
+  <p>Most components have off-robot tests and simulators that run on a laptop with Python 3. Start with the README in each folder, and see <a href="https://github.com/yuqinvictoriama/sar-pupper/blob/main/stripped-run.md">stripped-run.md</a> for the full demo runbook on the robot.</p>
+</section>
+
+<section>
+  <h2>Team</h2>
+  <p>Victoria Ma · Maxwell Spivakovsky · Ruikuan Zhu</p>
+</section>
+</main>
+
+<footer>Built on <a href="https://github.com/Nate711/pupperv3-monorepo">Pupper v3</a> for Stanford CS123.</footer>
+</body>
+</html>
