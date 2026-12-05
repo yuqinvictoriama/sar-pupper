@@ -43,7 +43,10 @@ p{margin:0 0 14px}
 .cap{color:var(--muted);font-size:14px;margin:6px 0 0}
 figure{margin:24px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
 figure.wrap{float:right;width:min(52%,500px);margin:4px 0 16px 28px;padding:14px}
-.eqbox{display:flow-root}
+.eqbox{display:flow-root;background:none;border:0;padding:0;margin:14px 0 18px}
+.eqbox .eq{font-size:18px;padding:0}
+figcaption{color:var(--muted);font-size:14px;margin-top:10px;line-height:1.45}
+.eqbox figcaption{text-align:center;margin-top:6px}
 @media (max-width:700px){figure.wrap{float:none;width:auto;margin:24px 0}}
 figure svg{width:100%;height:auto;display:block}
 svg text{font-family:inherit;fill:var(--fg)}
@@ -140,25 +143,19 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
       <text x="380" y="305" font-size="14" class="m">Time after first arrival →</text>
       <text x="330" y="345" font-size="13" class="m">Illustrative signals for a caller 30° to the right</text>
     </svg>
+    <figcaption><b>Figure 1.</b> Pupper from above with a simulated caller 30° to its right, and the same call arriving on each of the four channels.</figcaption>
   </figure>
 
   <p>For sound triangulation, we use four DJI mics, one at each corner of Pupper. The receiver keeps all four channels separate and samples each at 48 kilohertz.</p>
-  <p>The diagram shows Pupper from above, with a simulated caller 30 degrees to its right. The call reaches the front-right mic first. The equation shows why the front-left hears it 0.17 milliseconds later. At 30 degrees, the sound travels six centimeters farther to the front left mic.</p>
+  <p>Figure 1 shows Pupper from above, with a simulated caller 30 degrees to its right. The call reaches the front-right mic first. Figure 2 shows why the front-left hears it 0.17 milliseconds later. At 30 degrees, the sound travels six centimeters farther to the front left mic.</p>
   <figure class="eqbox"><div class="eq">
     <span>t<sub>FL</sub> − t<sub>FR</sub></span><span>≈</span>
     <span class="frac"><span>(0.12 m) sin 30°</span><span>343 m/s</span></span>
     <span>≈</span><span style="font-style:normal">0.17 ms</span>
-  </div></figure>
+  </div><figcaption><b>Figure 2.</b> Delay between the front-left and front-right mics for a caller at 30°.</figcaption></figure>
   <p>Pupper uses GCC-PHAT (Generalized Cross-Correlation with Phase Transform) to measure those delays and estimate the caller’s direction. That assumes the channels stay in sync and the direct sound is stronger than echoes and background noise.</p>
 
-  <div class="steps" style="clear:both">
-    <div class="step"><b>1. Listen</b>Wait for a call and take its bearing.</div>
-    <div class="step"><b>2. Step</b>Turn towards it and take a short 0.3 m step.</div>
-    <div class="step"><b>3. Re-aim</b>Stop, listen again and update, until three bearings agree.</div>
-    <div class="step"><b>4. Walk</b>Follow the agreed line to the voice, stopping at anything tall in front.</div>
-  </div>
-
-  <div class="video"><iframe src="https://www.youtube.com/embed/DsrH02Aqm4Y" title="Sound triangulation" allowfullscreen></iframe></div>
+  <div class="video" style="clear:both"><iframe src="https://www.youtube.com/embed/DsrH02Aqm4Y" title="Sound triangulation" allowfullscreen></iframe></div>
 </section>
 
 <section id="dodge">
