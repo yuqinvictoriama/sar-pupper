@@ -40,13 +40,14 @@ ROOT = HERE.parent
 TERRAIN = ROOT.parent / "terrain-agility"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(TERRAIN))
+sys.path.insert(0, str(TERRAIN / "archive" / "walk-around"))
 
 from nav import events as EV  # noqa: E402
 from nav.board import Board  # noqa: E402
 from nav.config import DemoConfig, load_config  # noqa: E402
 from nav.heading import wrap  # noqa: E402
 from nav.mission import ARRIVE, IDLE, REFIX, RESCUE, ZONE1, ZONE2, Mission  # noqa: E402
-from sim.avoid_sim import Rect, to_obstacles  # noqa: E402  (terrain-agility/sim)
+from avoid_sim import Rect, to_obstacles  # noqa: E402  (terrain-agility/archive/walk-around)
 from terrain import state_machine as SM  # noqa: E402
 
 DT = 0.05

@@ -1,8 +1,14 @@
-# Terrain agility: walk around obstacles
+# Terrain agility: obstacle report (walk-around archived)
 
-Pupper sees obstacles in its front fisheye camera and **walks around** anything in its way
-along the shortest clear line, then returns to the heading its driver had. It also publishes
-what it sees (`/terrain/obstacles`), which path navigation uses to find the survivor's cover.
+**In the final project this component only reports what is in front.** Sound navigation runs
+it in `report` mode: Pupper sees obstacles in its front fisheye camera and publishes them
+(`/terrain/obstacles`, `/terrain/scan`, `/terrain/state`), which is how it stops at the
+survivor's cover. It never steers in the demo.
+
+**Not in the final version (archived 2026-12-05):** walking around obstacles. Its simulator,
+tests and walking-speed tool are in `archive/walk-around/` and are not maintained. The
+steering code (`terrain/steering.py`) and `avoid` mode stay in `terrain/` only because the
+state machine and sound navigation's course simulator still import them.
 
 Stepping over low bars and scaling across slabs were dropped from the final demo
 (2026-11-28). That code (crawl planner, step-over node, physics simulation of crossings) is in
@@ -19,10 +25,11 @@ frames from the Pupper's camera. The walk-around has not been verified on the ro
 terrain/      the method, pure Python (no ROS): lens model, floor colour, scan, obstacle gauge
               (used for camera calibration), steering, state machine
 robot/        terrain_node.py (the ROS node) and its launch files
-tools/        floor learning, camera calibration, frame recording, walking-speed test
+tools/        floor learning, camera calibration, frame recording
 config/       terrain.yaml (every parameter), floor_model.json (learned on the robot)
-sim/          a fisheye renderer and a walk-around simulator
+sim/          a fisheye renderer (used by the perception tests)
 tests/        pytest suite (runs on a laptop)
+archive/      walk-around/: not in the final version (simulator, its tests, walking-speed tool)
 ```
 
 `robot/terrain_node.py`: camera → obstacles → steers on `/terrain_cmd_vel`. Silent when
@@ -76,7 +83,7 @@ Pupper **standing** under its walking controller, on the floor you will run on.
    python3 tools/calibrate_camera.py solve --box-height 0.015 --box-depth 0.38 --write
    ```
    For this Pupper expect a camera height near 160 to 170 mm and a pitch near −11°.
-4. **Walking speed** (**moves**; 2 m of clear floor): `python3 tools/walk_forward.py --seconds 5`,
+4. **Walking speed** (archived; only for the walk-around): `python3 archive/walk-around/walk_forward.py --seconds 5`,
    measure the distance, set `steer.speed_scale` to that ÷ 1.5. Measured on 26 November:
    0.80 m, so `speed_scale: 0.533`.
 
@@ -132,5 +139,5 @@ Modes (`/terrain/mode`, `std_msgs/String`): `avoid` walks around (`full` means t
 ```bash
 pip install numpy opencv-python pyyaml pytest
 python3 -m pytest tests -q          # about 30 s
-python3 sim/avoid_sim.py            # a walk-around, with the path length
+python3 archive/walk-around/avoid_sim.py   # archived walk-around simulator
 ```

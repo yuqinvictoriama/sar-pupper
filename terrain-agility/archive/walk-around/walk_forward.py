@@ -4,8 +4,8 @@ robot straight ahead for a while on /terrain_test_cmd_vel, the lowest-priority m
 Terrain agility treats it like any other driver: it steers round or steps over what is in
 the way and hands control back.
 
-    python3 tools/walk_forward.py                 # 0.3 m/s for 12 s
-    python3 tools/walk_forward.py --speed 0.25 --seconds 20
+    python3 archive/walk-around/walk_forward.py                 # 0.3 m/s for 12 s
+    python3 archive/walk-around/walk_forward.py --speed 0.25 --seconds 20
 
 The joystick overrides it at any time; Ctrl-C stops it. Someone must be at the e-stop.
 """

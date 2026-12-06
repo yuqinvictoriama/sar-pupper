@@ -2,8 +2,8 @@
 code, a simple model of the robot's walking (it follows speed commands with a lag and an
 error), and a range scan cast geometrically with the camera's field of view.
 
-    python3 sim/avoid_sim.py                 # one run, printed
-    python3 sim/avoid_sim.py --plot out.png  # with a picture of the path (needs matplotlib)
+    python3 archive/walk-around/avoid_sim.py                 # one run, printed
+    python3 archive/walk-around/avoid_sim.py --plot out.png  # with a picture of the path (needs matplotlib)
 
 It checks the navigation logic - which side, how close, how much longer than the shortest
 way, when it lets go - not perception (tests/test_perception.py does that on rendered
@@ -20,7 +20,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # terrain-agility/
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from terrain.floor_model import BOX_SIDE, OBSTACLE  # noqa: E402
 from terrain.scan import Obstacle  # noqa: E402

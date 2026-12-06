@@ -6,9 +6,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # terrain-agility/
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from sim.avoid_sim import AvoidSimConfig, Rect, run_avoid  # noqa: E402
+from avoid_sim import AvoidSimConfig, Rect, run_avoid  # noqa: E402
 from terrain.steering import LocalMap, SteerConfig, move_points, steer  # noqa: E402
 from terrain.state_machine import AVOID, CRUISE, HOLD  # noqa: E402
 
