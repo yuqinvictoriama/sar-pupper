@@ -64,13 +64,14 @@ table.xl{border-collapse:collapse;font-size:15px;margin:18px 0 4px;font-variant-
 .xl th{background:var(--pale);font-weight:600}
 .xl tr.tot td{font-weight:700;background:var(--pale)}
 .tw{display:flow-root}
-.eqr figcaption{text-wrap:balance}
-figure.wrap.eqr{width:min(36%,290px);margin:0 0 14px 28px}
+.eqs{display:grid;grid-template-columns:1fr 290px;gap:28px}
+.eqs .eqbox{margin:0 0 12px}
+.eqs figcaption{text-wrap:balance}
 figure.wrap.rt{width:min(44%,390px)}
 .rt table{width:100%;margin:0}
 .sim th,.sim tr.tot td{background:var(--accent-soft)}
 .sim th+th,.sim td+td{text-align:center}
-@media (max-width:700px){.tw{display:flex;flex-direction:column}.tw figure.wrap.rt,.tw figure.wrap.eqr{order:1;width:100%;margin:10px 0 22px}}
+@media (max-width:700px){.tw{display:flex;flex-direction:column}.tw figure.wrap.rt{order:1;width:100%;margin:10px 0 22px}.eqs{display:flex;flex-direction:column;gap:0}.eqs>div{display:contents}.eqs .eqbox{margin:10px 0 22px}.o1{order:1}.o2{order:2}.o3{order:3}}
 .t2 table{width:100%;border-collapse:collapse;border:1.5px solid #111;font-size:16px;font-variant-numeric:tabular-nums}
 .t2 th,.t2 td{padding:6px 8px;text-align:center;width:16%}
 .t2 th:first-child,.t2 td:first-child{text-align:left;width:36%}
@@ -225,18 +226,20 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     <img src="dodge-breakdown.png" alt="Frames from Pupper's front camera and an iPad video at five moments of one throw, on a timeline from first tracking to the ball landing" style="width:100%;height:auto;display:block">
     <figcaption><b>Figure 5.</b> One throw, frame by frame: Pupper's front camera (top) and an iPad video (bottom), on a timeline in milliseconds from the decision to dodge.</figcaption>
   </figure>
-  <div class="tw">
-  <figure class="eqbox wrap eqr"><div class="eq">
-    <span><i>Z</i></span><span>=</span><span class="frac"><span><i>D</i> / 2</span><span>sin(<i>θ</i> / 2)</span></span>
-  </div><figcaption><b>Figure 6.</b> Distance from the ball's apparent angular size <i>θ</i>.</figcaption></figure>
+  <div class="eqs">
+  <div>
   <p>We utilize Pupper's native fisheye camera and two ELP 120° global-shutter USB cameras mounted on top of its head. They each process at about 20 frames per second. Color and roundness are used to detect and identify the balls, which are the system's designated projectiles.</p>
   <p>We know that the ball is 74 mm across, so we can calculate its distance given its apparent size via Figure 6.</p>
+  <p class="o2">We calculate speed from how fast the ball climbs the frame, which we call climb rate. A ball headed for Pupper always initially climbs upwards in the picture at a constant rate, and this gives us the closing speed via Figure 7.</p>
   </div>
-  <div class="tw">
-  <figure class="eqbox wrap eqr"><div class="eq">
+  <div>
+  <figure class="eqbox o1"><div class="eq">
+    <span><i>Z</i></span><span>=</span><span class="frac"><span><i>D</i> / 2</span><span>sin(<i>θ</i> / 2)</span></span>
+  </div><figcaption><b>Figure 6.</b> Distance from the ball's apparent angular size <i>θ</i>.</figcaption></figure>
+  <figure class="eqbox o3"><div class="eq">
     <span><i>v</i><sub>c</sub></span><span>=</span><span class="frac"><span><i>g</i></span><span>2<i class="qd">q</i></span></span>
   </div><figcaption><b>Figure 7.</b> Closing speed from the climb rate <i class="qd">q</i>.</figcaption></figure>
-  <p>We calculate speed from how fast the ball climbs the frame, which we call climb rate. A ball headed for Pupper always initially climbs upwards in the picture at a constant rate, and this gives us the closing speed via Figure 7.</p>
+  </div>
   </div>
   <div class="tw">
   <figure class="wrap rt">
