@@ -67,6 +67,7 @@ table.xl{border-collapse:collapse;font-size:15px;margin:18px 0 4px;font-variant-
 .eqs{display:grid;grid-template-columns:1fr 290px;gap:28px}
 .eqs .eqbox{margin:0 0 12px}
 .eqs figcaption{text-wrap:balance}
+@media (min-width:701px){figure.wrap.f8{width:min(42%,360px);margin-bottom:8px}}
 figure.wrap.rt{width:min(44%,390px)}
 .rt table{width:100%;margin:0}
 .sim th,.sim tr.tot td{background:var(--accent-soft)}
@@ -105,8 +106,8 @@ svg .m{fill:var(--muted)}
 pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;overflow-x:auto;font-size:14px}
 code{font-family:ui-monospace,Menlo,monospace}
 .hero{text-align:center;padding:64px 0 48px}
-.hero h1{font-weight:500;font-size:clamp(32px,5vw,46px);line-height:1.25;margin:0 0 24px}
-.hero h1 .sub{display:block;font-size:clamp(12px,3.6vw,30px);line-height:1.35;margin-top:6px;white-space:nowrap}
+.hero h1{font-weight:700;font-size:clamp(32px,5vw,46px);line-height:1.25;margin:0 0 24px}
+.hero h1 .sub{font-weight:500;display:block;font-size:clamp(12px,3.6vw,30px);line-height:1.35;margin-top:6px;white-space:nowrap}
 .authors{font-size:clamp(18px,2.6vw,23px);margin:0 0 6px}
 .authors a,a.plain{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 
@@ -282,14 +283,15 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
 
 <section id="game">
   <h2>Interactive Gameplay</h2>
-  <figure class="wrap">
+  <figure class="wrap f8">
     <img src="lane-hound.webp" alt="Lane Hound game page: the human's view and Pupper's view of the same course side by side, with Pupper's vision panel on the right" style="width:100%;height:auto;display:block">
     <figcaption><b>Figure 8.</b> Lane Hound: the human (left) and Pupper (right) play the same course. The panel on the far right shows the game as Pupper's vision reads it.</figcaption>
   </figure>
-  <p>Once the survivor is found, Pupper keeps them company with Lane Hound, an endless-runner game. Pupper watches the screen and plays with its body: running in place, sidestepping to change lanes, bobbing over hurdles and squatting under beams, racing a person who plays the same course in front of a webcam (Figure 8).</p>
+  <p>Once the survivor is found, Pupper keeps them company with Lane Hound, an endless-runner game. Pupper watches the screen and plays with its body: running in place, sidestepping to change lanes, bobbing over hurdles and squatting under beams, racing a person who plays the same course in front of a webcam (Figure&nbsp;8).</p>
 
-  <p>Timing is extremely important. Each move has to start early enough that the body is in the right place when the obstacle arrives (Figure 9).</p>
+  <p>Timing is extremely important. Each move has to start early enough that the body is in the right place when the obstacle arrives (Figure&nbsp;9).</p>
 
+  <p>The game player runs on the Pi 5 as a single asyncio process with three concurrent tasks: perception, control at 50 Hz and status reporting. Perception reads frames from Pupper's camera or streamed from the game page, drops any older than 0.4 s, and finds obstacles by color, since each type has its own hue. Where an obstacle meets the ground gives its depth, and tracking it across frames gives a time to impact for each lane. The policy then starts each move early by that move's lead time, so the body's lowest point lines up with the obstacle.</p>
   <figure style="clear:both">
     <svg viewBox="0 0 860 230" role="img" aria-label="Timing of the bob and squat moves relative to the obstacle reaching Pupper">
       <g stroke="var(--line)"><line x1="140" y1="60" x2="840" y2="60"/><line x1="140" y1="130" x2="840" y2="130"/></g>
@@ -323,8 +325,6 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     </svg>
     <figcaption><b>Figure 9.</b> When each move is decided and executed relative to the obstacle reaching Pupper. The body's lowest point is timed to the obstacle.</figcaption>
   </figure>
-
-  <p>The game player runs on the Pi 5 as a single asyncio process with three concurrent tasks: perception, control at 50 Hz and status reporting. Perception reads frames from Pupper's camera or streamed from the game page, drops any older than 0.4 s, and finds obstacles by color, since each type has its own hue. Where an obstacle meets the ground gives its depth, and tracking it across frames gives a time to impact for each lane. The policy then starts each move early by that move's lead time, so the body's lowest point lines up with the obstacle.</p>
   <p>A state machine turns each move into velocity commands: a 0.40 m/s sideways burst to change lanes, and a gentle side-to-side step to run in place. Bobs and squats needed a patch to the walking controller itself, which blends a crouch pose into the policy's joint targets (35 mm for a bob, 30 mm held for a squat). In MuJoCo, 30 simulated robots made random back-to-back moves for 20 s each with no falls.</p>
 </section>
 
