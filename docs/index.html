@@ -63,17 +63,12 @@ table.xl{border-collapse:collapse;font-size:15px;margin:18px 0 4px;font-variant-
 .xl th:first-child,.xl td:first-child{text-align:left}
 .xl th{background:var(--pale);font-weight:600}
 .xl tr.tot td{font-weight:700;background:var(--pale)}
-.heat th,.heat td{border:2px solid #fff}
-.heat th,.heat tr.tot td:first-child{background:var(--accent-soft)}
-.heat td[class]{text-align:center;font-weight:600;min-width:96px}
-.heat th+th{text-align:center}
 .tw{display:flow-root}
+figure.wrap.rt{width:min(44%,390px)}
 .rt table{width:100%;margin:0}
-.rt .heat th,.rt .heat td{padding:3px 8px}
-.rt .heat td[class]{min-width:0}
-.heat td small{display:block;font-size:12px;font-weight:400;line-height:1.2}
-.heat .p5,.heat tr.tot .p5{background:#5b3db8;color:#fff}.heat .p4,.heat tr.tot .p4{background:#7556c9;color:#fff}.heat .p3,.heat tr.tot .p3{background:#b9a8e6}.heat .p2,.heat tr.tot .p2{background:#d3c8f0}.heat .p1,.heat tr.tot .p1{background:#ebe5f9}
-@media (max-width:700px){.heat{width:100%}.heat th,.heat td{padding:5px 6px}.heat td[class]{min-width:0}.tw{display:flex;flex-direction:column}.tw figure{order:1}}
+.sim th,.sim tr.tot td{background:var(--accent-soft)}
+.sim th+th,.sim td+td{text-align:center}
+@media (max-width:700px){.tw{display:flex;flex-direction:column}.tw figure.wrap.rt{order:1;width:100%}}
 table.tbl{border-collapse:collapse;width:100%;font-size:15px;margin:16px 0 4px}
 .tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .tbl th{color:var(--muted);font-weight:600}
@@ -234,23 +229,22 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
   </div><figcaption><b>Figure 7.</b> Closing speed from the climb rate <i class="qd">q</i>.</figcaption></figure>
   <div class="tw">
   <figure class="wrap rt">
-  <table class="xl heat">
-    <tr><th>Ball comes from</th><th>2 m</th><th>2.5 m</th><th>3 m</th><th>All</th></tr>
-    <tr><td>Front</td><td class="p2">60%<small>6/10</small></td><td class="p2">60%<small>6/10</small></td><td class="p2">56%<small>5/9</small></td><td class="p2">59%<small>17/29</small></td></tr>
-    <tr><td>Front-left</td><td class="p5">100%<small>10/10</small></td><td class="p4">90%<small>9/10</small></td><td class="p3">78%<small>7/9</small></td><td class="p4">90%<small>26/29</small></td></tr>
-    <tr><td>Front-right</td><td class="p2">67%<small>6/9</small></td><td class="p4">89%<small>8/9</small></td><td class="p1">33%<small>2/6</small></td><td class="p2">67%<small>16/24</small></td></tr>
-    <tr><td>Left</td><td class="p3">78%<small>7/9</small></td><td class="p4">86%<small>6/7</small></td><td class="p5">100%<small>8/8</small></td><td class="p4">88%<small>21/24</small></td></tr>
-    <tr><td>Right</td><td class="p4">86%<small>12/14</small></td><td class="p2">65%<small>11/17</small></td><td class="p3">76%<small>13/17</small></td><td class="p3">75%<small>36/48</small></td></tr>
-    <tr><td>Back-left</td><td class="p3">78%<small>7/9</small></td><td class="p4">90%<small>9/10</small></td><td class="p2">67%<small>6/9</small></td><td class="p3">79%<small>22/28</small></td></tr>
-    <tr><td>Back-right</td><td class="p4">90%<small>9/10</small></td><td class="p5">100%<small>9/9</small></td><td class="p5">100%<small>8/8</small></td><td class="p5">96%<small>26/27</small></td></tr>
-    <tr><td>Back</td><td class="p1">33%<small>3/9</small></td><td class="p4">89%<small>8/9</small></td><td class="p3">70%<small>7/10</small></td><td class="p2">64%<small>18/28</small></td></tr>
-    <tr class="tot"><td>All directions</td><td class="p3">75%<small>60/80</small></td><td class="p3">81%<small>66/81</small></td><td class="p3">74%<small>56/76</small></td><td class="p3">77%<small>182/237</small></td></tr>
+  <table class="xl sim">
+    <tr><th>Ball comes from</th><th>2-3 m</th><th>3-4 m</th></tr>
+    <tr><td>Straight ahead</td><td>96%</td><td>83%</td></tr>
+    <tr><td>Front diagonals ±30°</td><td>92%</td><td>67%</td></tr>
+    <tr><td>Front quarters ±60°</td><td>92%</td><td>77%</td></tr>
+    <tr><td>Sides ±90°</td><td>96%</td><td>96%</td></tr>
+    <tr><td>Rear quarters ±120°</td><td>94%</td><td>94%</td></tr>
+    <tr><td>Rear diagonals ±150°</td><td>96%</td><td>96%</td></tr>
+    <tr><td>Straight behind</td><td>100%</td><td>100%</td></tr>
+    <tr class="tot"><td>All directions</td><td>94%</td><td>87%</td></tr>
   </table>
-  <figcaption><b>Table 1.</b> Real-robot dodge rate by throw direction and distance, with throws dodged out of on-target throws.</figcaption>
+  <figcaption><b>Table 1.</b> Simulated lobs dodged, by the direction the ball comes from.</figcaption>
   </figure>
   <p>Pupper utilizes trajectory predictions to make a decision before impact. It treats the ball as a threat if it passes within 5 cm of its body, plus a margin for sideways uncertainty. It keeps watching while time allows, then fires a <span style="white-space:nowrap">0.25-0.45 s</span> burst along whichever axis clears the path soonest.</p>
-  <p>In simulation, Pupper dodged 94% of high lobs thrown from 2-3 m and 87% from 3-4 m, with every direction above 90% at close range. Longer throws from the front were the hardest, because the only escape there is the slower sidestep.</p>
-  <p>We performed 237 scored on-target throws on the real robot, all waist-height lobs. Pupper reacted to 93% and successfully dodged 77%. Table 1 shows the dodge rate for each direction and distance.</p>
+  <p>Table 1 shows simulation results. In sim, Pupper dodged 94% of high lobs thrown from 2-3 m and 87% from 3-4 m, with every direction above 90% at close range. Longer throws from the front were the hardest, because the only escape there is the slower sidestep.</p>
+  <p>We performed 237 scored on-target throws on the real robot, all waist-height lobs. Pupper reacted to 93% and successfully dodged 77%.</p>
   </div>
 
   <figure><div class="video"><iframe src="https://www.youtube.com/embed/XwOf2B1jbrU" title="Ball dodging" allowfullscreen></iframe></div>
