@@ -73,11 +73,9 @@ figure.wrap.rt{width:min(44%,390px)}
 .sim th,.sim tr.tot td{background:var(--accent-soft)}
 .sim th+th,.sim td+td{text-align:center}
 @media (max-width:700px){.tw{display:flex;flex-direction:column}.tw figure.wrap.rt{order:1;width:100%;margin:10px 0 22px}.eqs{display:flex;flex-direction:column;gap:0}.eqs>div{display:contents}.eqs .eqbox{margin:10px 0 22px}.o1{order:1}.o2{order:2}.o3{order:3}}
-.t2 table{width:100%;border-collapse:collapse;border:1.5px solid #111;font-size:16px;font-variant-numeric:tabular-nums}
-.t2 th,.t2 td{padding:6px 8px;text-align:center;width:16%}
-.t2 th:first-child,.t2 td:first-child{text-align:left;width:36%}
-.t2 tr:first-child th{border-bottom:1.5px solid #111}.t2 .tot td{font-weight:700;border-top:1.5px solid #111}
-@media (max-width:700px){.t2 table{font-size:14px}.t2 th,.t2 td{padding:6px 4px}}
+.t2 table{width:100%;margin:0}
+.t2 th,.t2 td{width:16%}.t2 th:first-child,.t2 td:first-child{width:36%}
+@media (max-width:700px){.t2 table{font-size:14px}.t2 th,.t2 td{padding:6px 5px}}
 table.tbl{border-collapse:collapse;width:100%;font-size:15px;margin:16px 0 4px}
 .tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .tbl th{color:var(--muted);font-weight:600}
@@ -262,7 +260,7 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
   <p>We ran 240 planned waist-height lobs on the real robot, 10 from each direction and distance, and scored 212 on-target throws. Pupper reacted to 93% and successfully dodged 77% (Table 2).</p>
   </div>
   <figure class="t2">
-  <table>
+  <table class="xl sim">
     <tr><th>Ball comes from</th><th>2 m</th><th>2.5 m</th><th>3 m</th><th>All distances</th></tr>
     <tr><td>Front</td><td style="background:#cfd9fa">60%</td><td style="background:#cfd9fa">60%</td><td style="background:#d3ddfb">56%</td><td style="background:#d0dafa">59%</td></tr>
     <tr><td>Front-left</td><td style="background:#9a84e4">100%</td><td style="background:#a89deb">90%</td><td style="background:#b8bbf3">78%</td><td style="background:#a89deb">90%</td></tr>
@@ -272,7 +270,7 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     <tr><td>Back-left</td><td style="background:#b8bbf3">78%</td><td style="background:#a89deb">90%</td><td style="background:#c6d2f9">67%</td><td style="background:#b7b8f2">79%</td></tr>
     <tr><td>Back-right</td><td style="background:#a89deb">90%</td><td style="background:#9a84e4">100%</td><td style="background:#9a84e4">100%</td><td style="background:#9f8ee7">96%</td></tr>
     <tr><td>Back</td><td style="background:#eef4ff">33%</td><td style="background:#a9a0eb">89%</td><td style="background:#c3cff8">70%</td><td style="background:#cad5f9">64%</td></tr>
-    <tr class=tot><td>All directions</td><td style="background:#bec5f5">74%</td><td style="background:#ada7ed">86%</td><td style="background:#c0caf7">72%</td><td style="background:#b9bef3">77%</td></tr>
+    <tr class="tot"><td>All directions</td><td>74%</td><td>86%</td><td>72%</td><td>77%</td></tr>
   </table>
   <figcaption><b>Table 2.</b> Breakdown by direction (real). Dodged ÷ (dodged + hit). Each box is based on 6-10 throws.</figcaption>
   </figure>
