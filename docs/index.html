@@ -52,8 +52,10 @@ p{margin:0 0 14px}
 .cap{color:var(--muted);font-size:14px;margin:6px 0 0}
 figure{margin:28px 0;padding:0}
 figure.wrap.sm3{width:min(34%,280px)}
-figure.wrap{float:right;width:min(52%,500px);margin:4px 0 16px 28px;padding:0;border:0;background:none;border-radius:0}
+figure.wrap{float:right;clear:right;width:min(52%,500px);margin:4px 0 16px 28px;padding:0;border:0;background:none;border-radius:0}
 .eqbox{display:flow-root;background:none;border:0;padding:0;margin:14px 0 18px}
+.vars{font-size:14px;color:var(--muted);text-align:center;margin:4px 0 0;line-height:1.5}
+.vars span{display:block}
 .eqbox .eq{font-size:18px;padding:0}
 figcaption{color:var(--muted);font-size:14px;margin-top:10px;line-height:1.45}
 table.xl{border-collapse:collapse;font-size:15px;margin:18px 0 4px;font-variant-numeric:tabular-nums}
@@ -61,14 +63,20 @@ table.xl{border-collapse:collapse;font-size:15px;margin:18px 0 4px;font-variant-
 .xl th:first-child,.xl td:first-child{text-align:left}
 .xl th{background:var(--pale);font-weight:600}
 .xl tr.tot td{font-weight:700;background:var(--pale)}
+.heat th,.heat td{border:2px solid #fff}
+.heat th,.heat tr.tot td:first-child{background:var(--accent-soft)}
+.heat td[class]{text-align:center;font-weight:600;min-width:96px}
+.heat th+th{text-align:center}
+.heat .p5{background:#6a4bc4;color:#fff}.heat .p4{background:#7a5dcd;color:#fff}.heat .p3{background:#b9a8e6}.heat .p2{background:#d3c8f0}.heat .p1{background:#e6dff7}
+.heat tr.tot .p4{background:#7a5dcd}.heat tr.tot .p3{background:#b9a8e6}
 table.tbl{border-collapse:collapse;width:100%;font-size:15px;margin:16px 0 4px}
 .tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .tbl th{color:var(--muted);font-weight:600}
-.tcap{color:var(--muted);font-size:14px}
+.tcap{margin-bottom:22px;color:var(--muted);font-size:14px}
 .qd{position:relative;display:inline-block}
 .qd::before{content:"";position:absolute;left:50%;top:.08em;width:.16em;height:.16em;border-radius:50%;background:currentColor;transform:translateX(-30%)}
 .eqbox figcaption{text-align:center;margin-top:6px}
-@media (max-width:700px){figure.wrap{float:none;width:auto;margin:24px 0}}
+@media (max-width:700px){figure.wrap{float:none;width:auto;margin:24px 0}figure.wrap.sm3{width:min(100%,280px);margin:24px auto}}
 figure svg{width:100%;height:auto;display:block}
 svg text{font-family:inherit;fill:var(--fg)}
 svg .m{fill:var(--muted)}
@@ -90,8 +98,9 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:8px;paddin
 code{font-family:ui-monospace,Menlo,monospace}
 .hero{text-align:center;padding:64px 0 48px}
 .hero h1{font-weight:500;font-size:clamp(32px,5vw,46px);line-height:1.25;margin:0 0 24px}
+.hero h1 .sub{display:block;font-size:clamp(12px,3.6vw,30px);line-height:1.35;margin-top:6px;white-space:nowrap}
 .authors{font-size:clamp(18px,2.6vw,23px);margin:0 0 6px}
-.authors a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.authors a,a.plain{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 
 .affil{color:var(--muted);font-size:18px;margin:0 0 22px}
 .links{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
@@ -100,41 +109,44 @@ code{font-family:ui-monospace,Menlo,monospace}
 .intro{text-align:left;max-width:760px;margin:36px auto 0;font-size:19px}
 a{color:var(--accent)}
 footer{max-width:960px;margin:0 auto;padding:32px 20px 56px;color:var(--muted);font-size:15px}
+#ball{position:fixed;left:0;top:0;width:clamp(44px,7vw,84px);z-index:30;pointer-events:none;visibility:hidden}
+#ball svg{display:block;width:100%}
 </style>
 </head>
 <body>
 <nav aria-label="Sections">
   <a href="#home"><i></i><span>Home</span></a>
-  <a href="#sound"><i></i><span>Navigation through sound</span></a>
-  <a href="#dodge"><i></i><span>Dodging projectiles</span></a>
-  <a href="#game"><i></i><span>Interactive gameplay</span></a>
+  <a href="#sound"><i></i><span>Sound Triangulation</span></a>
+  <a href="#dodge"><i></i><span>Projectile Dodging</span></a>
+  <a href="#game"><i></i><span>Interactive Gameplay</span></a>
   <a href="#thanks"><i></i><span>Acknowledgments</span></a>
 </nav>
 <button id="mbtn" aria-label="Menu" aria-expanded="false" aria-controls="mnav"><i></i><i></i><i></i></button>
-<div id="mnav"><a href="#home">Home</a><a href="#sound">Navigation through sound</a><a href="#dodge">Dodging projectiles</a><a href="#game">Interactive gameplay</a><a href="#thanks">Acknowledgments</a></div>
+<div id="mnav"><a href="#home">Home</a><a href="#sound">Sound Triangulation</a><a href="#dodge">Projectile Dodging</a><a href="#game">Interactive Gameplay</a><a href="#thanks">Acknowledgments</a></div>
 
 <main>
 <section id="home">
   <div class="hero">
-  <h1>Help Me, Pupper!<br>Search-and-Rescue Capabilities on a Quadruped</h1>
+  <h1>Help Me, Pupper!<span class="sub">Search-and-Rescue Capabilities on a Quadruped</span></h1>
   <p class="authors"><span>Nathan Chan</span>, <a href="https://yuqinvictoriama.github.io/">Victoria Ma</a>, <span>Max Spivakovsky</span>, and <span>Ruikuan Zhu</span></p>
-  <p class="affil">Stanford CS123 · Fall 2026</p>
+  <p class="affil">Stanford <a class="plain" href="https://cs123-stanford.readthedocs.io/en/latest/">CS123</a> · Fall 2026</p>
   <div class="links"><a href="https://github.com/yuqinvictoriama/sar-pupper"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a></div>
-  <p class="intro">A Pupper v3 quadruped that hears a call for help, finds the survivor by sound alone, steps out of the way of balls thrown at it on the way, and then keeps the survivor company with a game it plays with its whole body.</p>
+  <p class="intro">We developed a Pupper v3 quadruped that hears a call for help, finds the survivor by following the direction of the sound alone, quickly dodges projectiles (balls) thrown at it, and then comforts the survivor with a game the robot plays with its whole body.</p>
   </div>
   <figure><div class="video"><iframe src="https://www.youtube.com/embed/8qJbQw3qHwI" title="Full demo" allowfullscreen></iframe></div>
   <figcaption><b>Video 1.</b> The full search-and-rescue demo.</figcaption></figure>
 
   <h3>Run it yourself</h3>
+  <p>If you want to run it yourself, clone the repo and run the following:</p>
 <pre><code>git clone https://github.com/yuqinvictoriama/sar-pupper
 cd sar-pupper/projectile-dodging
 python3 -m unittest discover -s tests   # off-robot tests
 python3 tools/sim_report.py             # simulated throws</code></pre>
-  <p>On the robot, follow <a href="https://github.com/yuqinvictoriama/sar-pupper/blob/main/stripped-run.md">stripped-run.md</a> for the full demo, or <a href="https://github.com/yuqinvictoriama/sar-pupper/blob/main/RUN_COMPONENTS.md">RUN_COMPONENTS.md</a> to run each part on its own.</p>
+  <p><a href="https://github.com/yuqinvictoriama/sar-pupper/blob/main/stripped-run.md">stripped-run.md</a> has the full demo. <a href="https://github.com/yuqinvictoriama/sar-pupper/blob/main/RUN_COMPONENTS.md">RUN_COMPONENTS.md</a> lets you run each of the three parts (sound triangulation, projectile dodging, interactive gameplay) on its own.</p>
 </section>
 
 <section id="sound">
-  <h2>Navigation through sound</h2>
+  <h2>Sound Triangulation</h2>
   <figure class="wrap">
     <svg viewBox="0 0 720 360" role="img" aria-label="Microphone layout and the same call arriving at four channels">
       <text x="20" y="30" font-size="20" font-weight="600">Pupper from above</text>
@@ -168,22 +180,23 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     <figcaption><b>Figure 1.</b> Pupper from above with a simulated caller 30° to its right, and the same call arriving on each of the four channels.</figcaption>
   </figure>
 
-  <p>For sound triangulation, we use four DJI mics, one at each corner of Pupper. The receiver keeps all four channels separate and samples each at 48 kilohertz.</p>
-  <p>Figure 1 shows Pupper from above, with a simulated caller 30 degrees to its right. The call reaches the front-right mic first. Figure 2 shows why the front-left hears it 0.17 milliseconds later. At 30 degrees, the sound travels six centimeters farther to the front left mic.</p>
+  <p>For sound triangulation, we use four DJI mics, one at each corner of Pupper. The receiver keeps the four channels separate and samples each at 48 kHz.</p>
+  <p>We'll demonstrate the logic via example. Figure 1 shows Pupper from above, with a simulated caller 30 degrees to its right. The front-right mic (CH2) hears it first, followed by the front-left (CH1) 0.17 ms later, then the rear-right (CH4) 0.59 ms later, then finally the rear-left (CH3) 0.77 ms later.</p>
+  <figure class="wrap"><div class="video"><iframe src="https://www.youtube.com/embed/DsrH02Aqm4Y" title="Sound triangulation" allowfullscreen></iframe></div>
+  <figcaption><b>Video 2.</b> Pupper locating and walking toward a caller by sound.</figcaption></figure>
   <figure class="eqbox"><div class="eq">
     <span>t<sub>FL</sub> − t<sub>FR</sub></span><span>≈</span>
     <span class="frac"><span>(0.12 m) sin 30°</span><span>343 m/s</span></span>
     <span>≈</span><span style="font-style:normal">0.17 ms</span>
-  </div><figcaption><b>Figure 2.</b> Delay between the front-left and front-right mics for a caller at 30°.</figcaption></figure>
-  <p>Pupper uses GCC-PHAT (Generalized Cross-Correlation with Phase Transform) to measure those delays and estimate the caller’s direction. That assumes the channels stay in sync and the direct sound is stronger than echoes and background noise.</p>
+  </div>
+  <p class="vars"><span><i>t</i><sub>FL</sub> = time the call reaches the front-left mic</span><span><i>t</i><sub>FR</sub> = time the call reaches the front-right mic</span><span>0.12 m = distance between the two mics</span><span>343 m/s = speed of sound</span></p><figcaption><b>Figure 2.</b> Delay between the front-left and front-right mics for a caller at 30°.</figcaption></figure>
+  <p>Pupper uses GCC-PHAT (generalized cross-correlation with phase transform) to measure those delays and estimate the caller's direction. Our assumptions are that the channels stay in sync, and that the caller's sound is louder than background noise and echoes.</p>
 
-  <figure style="clear:both"><div class="video"><iframe src="https://www.youtube.com/embed/DsrH02Aqm4Y" title="Sound triangulation" allowfullscreen></iframe></div>
-  <figcaption><b>Video 2.</b> Pupper locating and walking toward a caller by sound.</figcaption></figure>
 </section>
 
 <section id="dodge">
-  <h2>Dodging projectiles</h2>
-  <p>While Pupper searches, teammates throw neon-green foam balls at it. Figure 3 shows the dodging state machine Pupper runs for every throw.</p>
+  <h2>Projectile Dodging</h2>
+  <p>We challenge Pupper's search journey with flying projectiles (neon-green foam balls). Figure 3 shows the state machine for the dodge node.</p>
 
   <figure class="wrap sm3">
     <svg viewBox="0 0 270 400" role="img" aria-label="Dodging state machine: search, track, threat, dodge, recover, then back to search">
@@ -205,44 +218,38 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
     <img src="dodge-breakdown.png" alt="Frames from Pupper's front camera and an iPad video at five moments of one throw, on a timeline from first tracking to the ball landing" style="width:100%;height:auto;display:block">
     <figcaption><b>Figure 5.</b> One throw, frame by frame: Pupper's front camera (top) and an iPad video (bottom), on a timeline in milliseconds from the decision to dodge.</figcaption>
   </figure>
-  <p>Three global-shutter cameras give a full 360° view: a fisheye at the front and two cameras covering the rear, each in its own process at about 20 frames per second. The ball is found by color, then checked for roundness.</p>
-  <p>The ball is 74 mm across, so its apparent size gives its distance (Figure 6). Size is noisy, though: at 2.5 m one pixel shifts the range by up to 15%.</p>
+  <p>We utilize Pupper's native fisheye camera and two ELP 120° global-shutter USB cameras mounted on top of its head. They each process at about 20 frames per second. Color and roundness are used to detect and identify the balls, which are the system's designated projectiles.</p>
+  <p>We know that the ball is 74 mm across, so we can calculate its distance given its apparent size via Figure 6.</p>
   <figure class="eqbox"><div class="eq">
     <span><i>Z</i></span><span>=</span><span class="frac"><span><i>D</i> / 2</span><span>sin(<i>θ</i> / 2)</span></span>
   </div><figcaption><b>Figure 6.</b> Distance from the ball's apparent angular size <i>θ</i>.</figcaption></figure>
-  <p>Speed therefore comes from direction instead. A ball headed for Pupper climbs in the picture at a constant rate, which gives its closing speed (Figure 7).</p>
+  <p>We calculate speed from how fast the ball climbs the frame, which we call climb rate. A ball headed for Pupper always initially climbs upwards in the picture at a constant rate, and this gives us the closing speed via Figure 7.</p>
   <figure class="eqbox"><div class="eq">
     <span><i>v</i><sub>c</sub></span><span>=</span><span class="frac"><span><i>g</i></span><span>2<i class="qd">q</i></span></span>
   </div><figcaption><b>Figure 7.</b> Closing speed from the climb rate <i class="qd">q</i>.</figcaption></figure>
-  <p>Pupper flies the predicted arc forward and treats the ball as a threat if it passes within 5 cm of its body, plus a margin for sideways uncertainty. It keeps watching while time allows, then fires a 0.25–0.45 s burst along whichever axis clears the path soonest (Table 1).</p>
-  <table class="xl">
-    <tr><th>Move</th><th>Speed</th><th>Used for</th></tr>
-    <tr><td>Backward</td><td>0.80 m/s</td><td>Balls from the side</td></tr>
-    <tr><td>Sideways</td><td>0.50 m/s</td><td>Balls from the front or behind</td></tr>
-    <tr><td>Forward</td><td>0.45 m/s</td><td>Balls from the side, when backing up is slower</td></tr>
+  <p>Pupper utilizes trajectory predictions to make a decision before impact. It treats the ball as a threat if it passes within 5 cm of its body, plus a margin for sideways uncertainty. It keeps watching while time allows, then fires a <span style="white-space:nowrap">0.25-0.45 s</span> burst along whichever axis clears the path soonest.</p>
+  <p>Table 1 shows simulation results. In sim, Pupper dodged 94% of high lobs thrown from 2-3 m and 87% from 3-4 m, with every direction above 90% at close range. Longer throws from the front were the hardest, because the only escape there is the slower sidestep.</p>
+  <table class="xl heat">
+    <tr><th>Ball comes from</th><th>2-3 m</th><th>3-4 m</th></tr>
+    <tr><td>Straight ahead</td><td class="p5">96%</td><td class="p3">83%</td></tr><tr><td>Front diagonals ±30°</td><td class="p4">92%</td><td class="p1">67%</td></tr><tr><td>Front quarters ±60°</td><td class="p4">92%</td><td class="p2">77%</td></tr><tr><td>Sides ±90°</td><td class="p5">96%</td><td class="p5">96%</td></tr><tr><td>Rear quarters ±120°</td><td class="p4">94%</td><td class="p4">94%</td></tr><tr><td>Rear diagonals ±150°</td><td class="p5">96%</td><td class="p5">96%</td></tr><tr><td>Straight behind</td><td class="p5">100%</td><td class="p5">100%</td></tr>
+    <tr class="tot"><td>All directions</td><td class="p4">94%</td><td class="p3">87%</td></tr>
   </table>
-  <p class="tcap"><b>Table 1.</b> Dodge moves.</p>
-  <p>In simulation, Pupper dodged 94% of high lobs thrown from 2–3 m and 87% from 3–4 m, with every direction above 90% at close range (Table 2). Longer throws from the front were the hardest, because the only escape there is the slower sidestep. On the real robot, across real throws, Pupper reacted to <b>93%</b> and successfully dodged <b>77%</b>.</p>
-  <table class="xl">
-    <tr><th>Ball comes from</th><th>2–3 m</th><th>3–4 m</th></tr>
-    <tr><td>Straight ahead</td><td>96%</td><td>83%</td></tr><tr><td>Front diagonals ±30°</td><td>92%</td><td>67%</td></tr><tr><td>Front quarters ±60°</td><td>92%</td><td>77%</td></tr><tr><td>Sides ±90°</td><td>96%</td><td>96%</td></tr><tr><td>Rear quarters ±120°</td><td>94%</td><td>94%</td></tr><tr><td>Rear diagonals ±150°</td><td>96%</td><td>96%</td></tr><tr><td>Straight behind</td><td>100%</td><td>100%</td></tr>
-    <tr class="tot"><td>All directions</td><td>94%</td><td>87%</td></tr>
-  </table>
-  <p class="tcap"><b>Table 2.</b> Simulated high lobs dodged, by the direction the ball comes from.</p>
+  <p class="tcap"><b>Table 1.</b> Simulated high lobs dodged, by the direction the ball comes from.</p>
+  <p>In throws on the real robot, Pupper reacted to 93% and successfully dodged 77%.</p>
 
   <figure><div class="video"><iframe src="https://www.youtube.com/embed/XwOf2B1jbrU" title="Ball dodging" allowfullscreen></iframe></div>
   <figcaption><b>Video 3.</b> A dodge at 1/8 speed: Pupper's front camera, an iPad view and the timeline of the decision.</figcaption></figure>
 </section>
 
 <section id="game">
-  <h2>Interactive gameplay</h2>
+  <h2>Interactive Gameplay</h2>
   <figure class="wrap">
     <img src="lane-hound.webp" alt="Lane Hound game page: the human's view and Pupper's view of the same course side by side, with Pupper's vision panel on the right" style="width:100%;height:auto;display:block">
     <figcaption><b>Figure 8.</b> Lane Hound: the human (left) and Pupper (right) play the same course. The panel on the far right shows the game as Pupper's vision reads it.</figcaption>
   </figure>
-  <p>Once the survivor is found, Pupper keeps them company with <strong>Lane Hound</strong>, an endless-runner game. Pupper watches the screen and plays with its body: running in place, sidestepping to change lanes, bobbing over hurdles and squatting under beams, racing a person who plays the same course in front of a webcam (Figure 8).</p>
+  <p>Once the survivor is found, Pupper keeps them company with Lane Hound, an endless-runner game. Pupper watches the screen and plays with its body: running in place, sidestepping to change lanes, bobbing over hurdles and squatting under beams, racing a person who plays the same course in front of a webcam (Figure 8).</p>
 
-  <p>Timing is everything. Each move has to start early enough that the body is in the right place when the obstacle arrives (Figure 9).</p>
+  <p>Timing is extremely important. Each move has to start early enough that the body is in the right place when the obstacle arrives (Figure 9).</p>
 
   <figure style="clear:both">
     <svg viewBox="0 0 860 230" role="img" aria-label="Timing of the bob and squat moves relative to the obstacle reaching Pupper">
@@ -284,10 +291,11 @@ python3 tools/sim_report.py             # simulated throws</code></pre>
 
 <section id="thanks">
   <h2>Acknowledgments</h2>
-  <p>We'd like to express our gratitude toward the Fall 2026 CS123 instructors and teaching assistants.</p>
+  <p>We'd like to express our gratitude toward the Fall 2026 <a class="plain" href="https://cs123-stanford.readthedocs.io/en/latest/">CS123</a> instructors and teaching assistants.</p>
 </section>
 </main>
 
+<div id="ball" aria-hidden="true"><svg viewBox="0 0 100 100"><defs><radialGradient id="bg" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ecff7a"/><stop offset=".6" stop-color="#cdec2f"/><stop offset="1" stop-color="#9dbb17"/></radialGradient></defs><circle cx="50" cy="50" r="48" fill="url(#bg)"/><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M20 13 Q48 50 20 87"/><path d="M80 13 Q52 50 80 87"/></g></svg></div>
 
 <script>
 const mb=document.getElementById('mbtn'),mn=document.getElementById('mnav');
@@ -296,6 +304,21 @@ mn.querySelectorAll('a').forEach(a=>a.onclick=()=>{mn.classList.remove('open');m
 const links=[...document.querySelectorAll('nav a')],mlinks=[...mn.querySelectorAll('a')];
 const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
 addEventListener('scroll',()=>{let i=0;secs.forEach((s,k)=>{if(s.getBoundingClientRect().top<120)i=k});links.forEach((a,k)=>a.classList.toggle('on',k===i));mlinks.forEach((a,k)=>a.classList.toggle('on',k===i))},{passive:true});
+// A tennis ball flies across the screen each time the reader scrolls into Projectile Dodging
+(()=>{
+  const ball=document.getElementById('ball'),sec=document.getElementById('dodge');
+  if(!ball.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  let armed=true;
+  const throwBall=()=>{
+    const w=innerWidth,h=innerHeight,b=ball.offsetWidth,n=24,frames=[];
+    for(let i=0;i<=n;i++){const t=i/n,x=-b+(w+2*b)*t,y=h*(.5-1.3*t+1.35*t*t);frames.push({transform:`translate(${x}px,${y}px) rotate(${t*720}deg)`,visibility:'visible'})}
+    ball.animate(frames,{duration:900,easing:'linear'});
+  };
+  const check=()=>{const r=sec.getBoundingClientRect(),h=innerHeight;
+    if(armed&&r.top<h*.6&&r.bottom>h*.4){armed=false;throwBall()}
+    else if(r.top>h||r.bottom<0)armed=true};
+  addEventListener('scroll',check,{passive:true});check();
+})();
 </script>
 </body>
 </html>
